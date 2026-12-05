@@ -144,7 +144,15 @@
     if (mobile) mobile.innerHTML = `<a href="/" class="login-link" data-logout>Sign out</a>` + dashboard;
   }
 
-  // ---------- 7. Small public headers (Ads, Hall): add Home + the user's dashboard ----------
+  // ---------- 7. Notifications bell (donor and "needs blood" pages) ----------
+  // js/notifications.js adds the bell next to the profile menu and fills the dropdown.
+  if (user && (role === "Donor" || role === "Recipient") && menu) {
+    const script = document.createElement("script");
+    script.src = "/js/notifications.js";
+    document.head.appendChild(script);
+  }
+
+  // ---------- 8. Small public headers (Ads, Hall): add Home + the user's dashboard ----------
   document.querySelectorAll("[data-extra-nav]").forEach((el) => {
     const cls = el.dataset.extraNav;   // the CSS class the links of that page use
     let html = `<a class="${cls}" href="/">Home</a>`;

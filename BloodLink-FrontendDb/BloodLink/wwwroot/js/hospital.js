@@ -176,7 +176,7 @@ $("exportReport").addEventListener("click",()=>{
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bloodlink-donation-verification-report.csv";a.click();URL.revokeObjectURL(url);toast("Donation verification CSV exported.");
 });
 $("dismissAlert").addEventListener("click",()=>{const b=$("overview").querySelector(".alert-banner");if(!b)return;if(reduceMotion){b.remove();return}b.animate([{opacity:1,transform:"none",height:b.offsetHeight+"px",marginBottom:"20px"},{opacity:0,transform:"translateX(30px)",height:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"}],{duration:450,easing:"cubic-bezier(.22,.8,.2,1)"}).onfinish=()=>b.remove();});
-$("notificationButton").addEventListener("click",()=>{const low=BLOOD_TYPES.filter(t=>(Number(inventory[t])||0)<15).length,pending=records.filter(r=>r.status!=="Verified").length;const due=typeof window.hallPaymentsDue==="function"?window.hallPaymentsDue():0;const apPend=typeof apptPendingCount==="function"?apptPendingCount():0;toast(`You have ${low} low-stock alert${low===1?"":"s"}, ${pending} record${pending===1?"":"s"} awaiting verification${apPend?`, ${apPend} appointment request${apPend===1?"":"s"} to review`:""}${due?` and ${due} hall booking${due===1?"":"s"} ready for payment`:""}.`)});
+// Notifications bell → see the end of this file (hospitalNotifications).
 $("menuButton").addEventListener("click",()=>{
  const opened=$("sidebar").classList.toggle("open");
  $("menuButton").setAttribute("aria-expanded",String(opened));
@@ -242,6 +242,7 @@ async function loadDashboard(){
   fillProfile(profile);inventory=inv;records=recs;donors=donorList;
   renderRecords();renderInventory();renderDonors();
  }catch(err){toast(err.message)}
+ hospitalNotifications.refresh();   // update the red dot on the bell
 }
 
 /* =====================================================================
@@ -509,7 +510,7 @@ const apptDate=(s,long)=>{if(!s)return "—";const d=new Date(s+"T12:00:00");ret
 const apptTime=t=>{if(!/^\d{2}:\d{2}$/.test(t||""))return "—";const [h,m]=t.split(":").map(Number);return `${h%12||12}:${apptPad(m)} ${h<12?"AM":"PM"}`};
 const myAppts=()=>appts;   // the server returns only this hospital's appointments
 const apptPendingCount=()=>myAppts().filter(a=>a.status==="Pending").length;
-async function loadAppointments(){try{appts=await Api.get("/api/hospital/appointments")}catch(err){toast(err.message)}renderAppointments()}
+async function loadAppointments(){try{appts=await Api.get("/api/hospital/appointments")}catch(err){toast(err.message)}renderAppointments();hospitalNotifications.refresh()}
 
 function apptStatusPill(s){const m={Pending:["pending","Pending"],Approved:["verified","Confirmed"],Completed:["matched","Completed"],Declined:["declined","Declined"],Cancelled:["stopped","Cancelled"]}[s]||["pending",s];return `<span class="status-pill ${m[0]}">${m[1]}</span>`}
 function apptEligPill(e){const s=e&&e.state;return s==="ok"?'<span class="status-pill fulfilled">Eligible</span>':s==="review"?'<span class="status-pill pending">Needs review</span>':'<span class="status-pill stopped">—</span>'}
@@ -657,3 +658,34 @@ HospitalOnboarding.start(startDashboard);
 
 // Open a section directly from the URL (e.g. /Hospital#ads from the public page).
 (function(){const h=location.hash.slice(1);if(h&&document.querySelector(`.nav-item[data-section="${CSS.escape(h)}"]`))navigate(h)})();
+
+/* ---------------- Notifications dropdown (click the bell) ----------------
+   Uses js/notifications.js. This function returns the list shown in the dropdown;
+   it runs every time the bell is clicked, so the list is always up to date. */
+function hospitalNotificationItems(){
+ const list=[];
+ // 1. Blood types with less than 15 units.
+ BLOOD_TYPES.filter(t=>(Number(inventory[t])||0)<15).forEach(t=>list.push({
+  id:`low-${t}-${Number(inventory[t])||0}`,icon:"🩸",tone:"red",
+  title:`${t} is running low`,text:`Only ${Number(inventory[t])||0} units left`,
+  onClick:()=>navigate("inventory")}));
+ // 2. New appointment requests from donors.
+ appts.filter(a=>a.status==="Pending").forEach(a=>list.push({
+  id:`appt-${a.id}`,icon:"📅",tone:"amber",
+  title:"New appointment request",text:`${a.donor.name} · ${a.requestedDate} ${a.requestedTime}`,time:a.createdAt,
+  onClick:()=>navigate("appointments")}));
+ // 3. Donation records that still need verification.
+ const pending=records.filter(r=>r.status!=="Verified").length;
+ if(pending)list.push({
+  id:`records-${pending}`,icon:"✓",tone:"blue",
+  title:`${pending} donation record${pending===1?"":"s"} to verify`,text:"Check them in Donation verification",
+  onClick:()=>navigate("donation-records")});
+ // 4. Hall bookings approved by the admin and waiting for payment.
+ const due=typeof window.hallPaymentsDue==="function"?window.hallPaymentsDue():0;
+ if(due)list.push({
+  id:`hall-${due}`,icon:"🏛",tone:"green",
+  title:`${due} hall booking${due===1?"":"s"} ready for payment`,text:"Approved — pay to confirm the booking",
+  onClick:()=>navigate("hall-bookings")});
+ return list;
+}
+const hospitalNotifications=Notifications.attach($("notificationButton"),hospitalNotificationItems);
