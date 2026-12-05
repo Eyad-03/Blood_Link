@@ -16,8 +16,8 @@ namespace BloodLink.Controllers
     //   PUT  /api/hospital/ads/{id}/stop  stop an ad
     //
     // PAYMENT: a new ad is saved with AwaitingPayment = true, so it is hidden until it is paid.
-    // The payment step (POST /api/payments/ad/{id}) is not written yet — add it later,
-    // and when the payment succeeds set: ad.AwaitingPayment = false.
+    // The payment step is POST /api/payments/ad/{id} (PaymentsController.cs).
+    // When the payment succeeds it sets: ad.AwaitingPayment = false.
     public class AdsController : BaseController
     {
         // Same plans as ads-data.js: days on the page and price in JOD.

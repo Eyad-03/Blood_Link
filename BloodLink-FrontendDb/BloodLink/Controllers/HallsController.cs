@@ -14,8 +14,8 @@ namespace BloodLink.Controllers
     //   GET  /api/halls/bookings/mine         my booking requests
     //
     // PAYMENT: after the admin approves a booking, the user pays it.
-    // The payment step (POST /api/payments/hall-booking/{id}) is not written yet — add it later,
-    // and when the payment succeeds set: booking.Status = HallBookingStatus.Paid; booking.PaidAt = DateTime.UtcNow;
+    // The payment step is POST /api/payments/hall-booking/{id} (PaymentsController.cs).
+    // When the payment succeeds it sets: booking.Status = HallBookingStatus.Paid; booking.PaidAt = DateTime.UtcNow;
     public class HallsController : BaseController
     {
         public HallsController(BloodLinkDbContext db) : base(db) { }

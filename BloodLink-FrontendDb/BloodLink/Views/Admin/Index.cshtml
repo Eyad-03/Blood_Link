@@ -62,7 +62,14 @@
   <button class="icon-button menu-button" id="menuButton" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div class="page-crumb"><span>Admin console</span><span class="crumb-sep">/</span><b id="crumbTitle">Overview</b></div>
   <div class="top-actions">
-    <button class="icon-button notification-button" id="notificationButton" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
+    <!-- Notifications: click the bell → the list drops down (admin.js → renderNotifications) -->
+    <div class="notif-wrap">
+      <button class="icon-button notification-button" id="notificationButton" aria-label="Notifications" aria-expanded="false" aria-controls="notifMenu"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
+      <div class="notif-menu" id="notifMenu" hidden>
+        <div class="notif-head"><b>Notifications</b><span id="notifCount">0</span></div>
+        <div class="notif-list" id="notifList"></div>
+      </div>
+    </div>
     <div class="user-divider"></div>
     <div class="user-info"><b>Site Admin</b><small>Super administrator</small></div>
     <div class="user-avatar">SA</div>

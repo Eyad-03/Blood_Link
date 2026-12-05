@@ -101,17 +101,29 @@ function renderOverview(){
  $("kpiActiveBar").style.width=`${share}%`;$("kpiActiveHint").textContent=`${share}% of all registered organizations`;
 
  // Action queue — oldest first
- const items=[
+ const items=pendingItems().slice(0,6);
+ $("queueCount").textContent=`${total} item${total===1?"":"s"}`;
+ $("actionQueue").innerHTML=items.length?items.map(queueItemHtml).join("")
+  :`<div class="queue-empty"><span>${ICON.check}</span><b>Nothing waiting</b><small>New registrations, bookings and reports will appear here.</small></div>`;
+ $("activityLog").innerHTML=activity.slice(0,8).map(a=>`<li><span class="t-dot" style="--c:${a.color}">${ICON[a.icon]||ICON.check}</span><div><b>${esc(a.text)}</b><small>${timeAgo(a.at)}</small></div></li>`).join("")||'<li><div></div><small>No activity yet.</small></li>';
+ updateBookingChart(c.bookings);
+ renderNotifications();
+}
+
+// Everything waiting for the admin (accounts, bookings, new reports) — oldest first.
+// Used by the "Action queue" on the overview AND by the notifications dropdown.
+function pendingItems(){
+ const c=counts();
+ return [
   ...c.pendingAcc.map(a=>({kind:"account",id:a.id,title:a.name,sub:`${a.type} · ${a.city} · ${a.docs.length}/3 documents`,at:a.registeredAt})),
   ...c.todoBookings.map(b=>({kind:"booking",id:b.id,title:`${b.organization} → ${b.hallName}`,sub:b.status==="Paid"?"Paid — ready to mark completed":`${b.eventType} · ${fmtDate(b.eventDate)} · ${b.attendees} people`,at:b.createdAt})),
   ...c.openReports.filter(r=>r.status==="New").map(r=>({kind:"report",id:r.id,title:r.title,sub:`${r.category} · from ${r.from}`,at:r.createdAt}))
- ].sort((a,b)=>new Date(a.at)-new Date(b.at)).slice(0,6);
- $("queueCount").textContent=`${total} item${total===1?"":"s"}`;
- $("actionQueue").innerHTML=items.length?items.map(i=>`<div class="queue-item" data-open="${i.kind}" data-id="${esc(i.id)}" role="button" tabindex="0"><span class="q-icon ${i.kind}">${ICON[i.kind]}</span><div><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></div><span class="q-age ${hoursSince(i.at)>48?"late":""}">${timeAgo(i.at)}</span></div>`).join("")
-  :`<div class="queue-empty"><span>${ICON.check}</span><b>Nothing waiting</b><small>New registrations, bookings and reports will appear here.</small></div>`;
+ ].sort((a,b)=>new Date(a.at)-new Date(b.at));
+}
 
- $("activityLog").innerHTML=activity.slice(0,8).map(a=>`<li><span class="t-dot" style="--c:${a.color}">${ICON[a.icon]||ICON.check}</span><div><b>${esc(a.text)}</b><small>${timeAgo(a.at)}</small></div></li>`).join("")||'<li><div></div><small>No activity yet.</small></li>';
- updateBookingChart(c.bookings);
+// One row (same look in the Action queue and in the dropdown). Clicking it opens the item (data-open).
+function queueItemHtml(i){
+ return `<div class="queue-item" data-open="${i.kind}" data-id="${esc(i.id)}" role="button" tabindex="0"><span class="q-icon ${i.kind}">${ICON[i.kind]}</span><div><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></div><span class="q-age ${hoursSince(i.at)>48?"late":""}">${timeAgo(i.at)}</span></div>`;
 }
 
 /* ---------------- Accounts ---------------- */
@@ -416,7 +428,23 @@ $("clearBookingFilter").addEventListener("click",()=>{bookingFilter="";renderBoo
 $("accountSearch").addEventListener("input",renderAccounts);$("userSearch").addEventListener("input",renderUsers);$("bookingSearch").addEventListener("input",renderBookings);$("reportSearch").addEventListener("input",renderReports);
 $("menuButton").addEventListener("click",()=>{const o=$("sidebar").classList.toggle("open");$("menuButton").setAttribute("aria-expanded",String(o))});
 document.addEventListener("click",e=>{if(window.innerWidth<=760&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuButton").contains(e.target)){$("sidebar").classList.remove("open");$("menuButton").setAttribute("aria-expanded","false")}});
-$("notificationButton").addEventListener("click",()=>{const c=counts();toast(`${c.pendingAcc.length} account${c.pendingAcc.length===1?"":"s"} to verify, ${c.todoBookings.length} booking${c.todoBookings.length===1?"":"s"} to process, ${c.openReports.filter(r=>!r.read).length} unread report${c.openReports.filter(r=>!r.read).length===1?"":"s"}.`)});
+/* ---------------- Notifications dropdown ---------------- */
+// Fills the dropdown with everything waiting (newest first).
+function renderNotifications(){
+ const items=pendingItems().reverse();
+ $("notifCount").textContent=items.length;
+ $("notificationButton").classList.toggle("has-new",items.length>0);   // red dot only when something is waiting
+ $("notifList").innerHTML=items.length?items.map(queueItemHtml).join("")
+  :`<div class="queue-empty"><span>${ICON.check}</span><b>All caught up</b><small>No new notifications.</small></div>`;
+}
+function openNotifications(){$("notifMenu").hidden=false;$("notificationButton").setAttribute("aria-expanded","true")}
+function closeNotifications(){$("notifMenu").hidden=true;$("notificationButton").setAttribute("aria-expanded","false")}
+// Click the bell → open / close.
+$("notificationButton").addEventListener("click",e=>{e.stopPropagation();$("notifMenu").hidden?openNotifications():closeNotifications()});
+// Click anywhere else, or on one of the notifications → close.
+document.addEventListener("click",e=>{if(!$("notifMenu").hidden&&(!$("notifMenu").contains(e.target)||e.target.closest("[data-open]")))closeNotifications()});
+// Esc key → close.
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNotifications()});
 // "Sign out" is handled by api.js (the button has data-logout).
 
 function renderAll(){renderOverview();renderUsers();renderAccounts();renderBookings();renderReports()}

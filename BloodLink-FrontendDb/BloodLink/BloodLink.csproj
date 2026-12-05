@@ -5,6 +5,7 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<RootNamespace>BloodLink</RootNamespace>
+		<UserSecretsId>bloodlink-dev-secrets</UserSecretsId>
 	</PropertyGroup>
 
 	<ItemGroup>
