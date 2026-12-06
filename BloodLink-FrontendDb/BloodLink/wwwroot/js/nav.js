@@ -102,6 +102,9 @@
   if (!localStorage.getItem("bloodlinkToken")) user = null;
   const role = user && NAV[user.role] ? user.role : "Guest";
   const nav = NAV[role];
+  // The first page of the signed-in user. If the role is unknown (e.g. an old copy of this file
+  // in the browser cache), go to the home page instead of a broken "/undefined" link.
+  const home = nav.home || "/";
 
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
@@ -151,7 +154,7 @@
 
   // ---------- 6. Home page buttons ----------
   if (user) {
-    const dashboard = `<a href="${nav.home}" class="nav-cta" data-magnetic>My dashboard <span>→</span></a>`;
+    const dashboard = `<a href="${home}" class="nav-cta" data-magnetic>My dashboard <span>→</span></a>`;
     const actions = document.querySelector(".navbar .nav-actions");
     if (actions) actions.innerHTML = dashboard;
     const mobile = document.querySelector(".navbar .nav-mobile-actions");
@@ -170,7 +173,7 @@
   document.querySelectorAll("[data-extra-nav]").forEach((el) => {
     const cls = el.dataset.extraNav;   // the CSS class the links of that page use
     let html = `<a class="${cls}" href="/">Home</a>`;
-    html += user ? `<a class="${cls}" href="${nav.home}">My dashboard</a>` : `<a class="${cls}" href="/Account/Login">Log in</a>`;
+    html += user ? `<a class="${cls}" href="${home}">My dashboard</a>` : `<a class="${cls}" href="/Account/Login">Log in</a>`;
     el.insertAdjacentHTML("afterbegin", html);
   });
 })();
