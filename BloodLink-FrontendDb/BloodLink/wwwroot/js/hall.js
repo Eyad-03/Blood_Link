@@ -21,7 +21,8 @@ function showToast(message) {
   $("toast").textContent = message;
   $("toast").classList.add("show");
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => $("toast").classList.remove("show"), 3600);
+  // Long messages stay a bit longer so there is time to read them
+  showToast.timer = setTimeout(() => $("toast").classList.remove("show"), Math.max(3600, message.length * 70));
 }
 function openModal(id) { $(id).classList.remove("hidden"); document.body.style.overflow = "hidden"; }
 function closeModal(id) {
@@ -176,9 +177,9 @@ function showTab(tab) {
 }
 
 /* ---------------- List your venue (request to the conference supervisor) ---------------- */
+// Signing in is NOT required to send this request.
 function openVenueForm() {
-  if (!Api.isLoggedIn()) { showToast("Please sign in to list your venue."); setTimeout(() => Api.requireLogin(), 900); return; }
-  // Fill the contact fields with the signed-in user (they can change them)
+  // If someone is signed in, fill the contact fields with their name and email (they can change them)
   const user = Api.getUser(), form = $("venueForm");
   if (user && !form.elements.contactName.value) form.elements.contactName.value = user.name || "";
   if (user && !form.elements.email.value) form.elements.email.value = user.email || "";
@@ -220,18 +221,27 @@ $("venueForm").addEventListener("submit", async e => {
   });
 
   const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
-  try { await Api.upload("/api/venues/requests", request); }
+  let sent;
+  try { sent = await Api.upload("/api/venues/requests", request); }
   catch (err) { showToast(err.message); return; }
   finally { btn.disabled = false; }
 
+  const email = form.elements.email.value.trim();
   form.reset();
   form.querySelectorAll(".file-name").forEach(el => el.textContent = "Choose a file");
   $("photoPreview").classList.add("hidden");
   closeModal("venueModal");
-  await loadRequests();
-  showTab("venues");
-  openModal("requestsModal");
-  showToast("Your venue was sent to the conference supervisor. You will see the decision here.");
+
+  if (Api.isLoggedIn()) {
+    // Signed in → show the request in "My Requests" → "My venues"
+    await loadRequests();
+    showTab("venues");
+    openModal("requestsModal");
+    showToast("Your venue was sent to the conference supervisor. You will see the decision here.");
+  } else {
+    // Guest → there is no "My Requests", so tell them how they will hear back
+    showToast(`Request ${sent.id} was sent to the conference supervisor. We will contact you at ${email}.`);
+  }
 });
 
 /* ---------------- Payment (Visa with Stripe, stripe-pay.js) ---------------- */
@@ -350,7 +360,10 @@ $("myBookingsBtn").addEventListener("click", async () => {
 })();
 window.addEventListener("scroll", () => document.querySelector(".topbar").classList.toggle("scrolled", scrollY > 10), { passive: true });
 
+/* ---------------- This page does not need "Find Donors" in the navbar ---------------- */
+document.querySelectorAll('.main-nav a[href="/Donor/Search"]').forEach(link => link.remove());
+
 /* ---------------- Start ---------------- */
 renderHalls(); renderRequests(); loadHalls(); loadRequests();
 // A link like /Hall#list-venue opens the form directly
-if (location.hash === "#list-venue" && Api.isLoggedIn()) openVenueForm();
+if (location.hash === "#list-venue") openVenueForm();

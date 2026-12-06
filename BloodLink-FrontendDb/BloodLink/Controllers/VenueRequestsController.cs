@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BloodLink.Controllers
 {
     // "List your venue": a hall owner asks to add their hall to the site.
-    //   POST /api/venues/requests              send the request (form + photo + documents)
+    //   POST /api/venues/requests              send the request (form + photo + documents) — no sign-in needed
     //   GET  /api/venues/requests/mine         my requests and their status
     //   GET  /api/venues/documents/{docId}     open one uploaded document
     //   GET  /api/venues/photo/{requestId}     the cover photo of the hall
@@ -34,7 +34,8 @@ namespace BloodLink.Controllers
             this.env = env;
         }
 
-        [Authorize]
+        // Anyone can send it — signing in is NOT required.
+        // (A guest cannot follow it in "My Requests"; the supervisor contacts them by email / phone.)
         [HttpPost("/api/venues/requests")]
         [RequestSizeLimit(5 * UploadStorage.MaxBytes + 1_000_000)]   // photo + 4 files of 10 MB + the form
         public async Task<IActionResult> Create([FromForm] VenueRequestForm form)
@@ -72,7 +73,7 @@ namespace BloodLink.Controllers
             // ---- 3. Save the request (so it gets an Id) ----
             var request = new VenueRequest
             {
-                RequestedById = CurrentUserId,
+                RequestedById = CurrentUserId == 0 ? null : CurrentUserId,   // null = sent by a guest
                 Name = form.Name.Trim(),
                 OwnerName = form.OwnerName.Trim(),
                 EntityType = form.EntityType,
