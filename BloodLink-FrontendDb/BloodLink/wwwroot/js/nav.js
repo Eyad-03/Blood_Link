@@ -79,6 +79,20 @@
         { icon: "▦", text: "Admin console", small: "Accounts, bookings, reports", href: "/Admin" },
         { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
       ]
+    },
+    ConferenceSupervisor: {
+      label: "Conference supervisor",
+      home: "/Conference",
+      main: [
+        { text: "Home", href: "/" },
+        { text: "Conference desk", href: "/Conference" },
+        { text: "Halls", href: "/Hall" },
+        { text: "Health events", href: "/Home/Ads" }
+      ],
+      dropdown: [
+        { icon: "▦", text: "Conference desk", small: "Hall booking requests", href: "/Conference" },
+        { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
+      ]
     }
   };
 

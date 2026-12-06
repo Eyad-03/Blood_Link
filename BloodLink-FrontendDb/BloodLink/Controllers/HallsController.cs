@@ -13,7 +13,8 @@ namespace BloodLink.Controllers
     //   POST /api/halls/bookings              send a booking request
     //   GET  /api/halls/bookings/mine         my booking requests
     //
-    // PAYMENT: after the admin approves a booking, the user pays it.
+    // APPROVAL: the conference supervisor approves / rejects bookings (ConferencePanelController.cs).
+    // PAYMENT: after the supervisor approves a booking, the user pays it.
     // The payment step is POST /api/payments/hall-booking/{id} (PaymentsController.cs).
     // When the payment succeeds it sets: booking.Status = HallBookingStatus.Paid; booking.PaidAt = DateTime.UtcNow;
     public class HallsController : BaseController

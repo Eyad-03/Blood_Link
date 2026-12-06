@@ -2,7 +2,8 @@ namespace BloodLink.Models.Entities
 {
     // All enums are stored in the database as text (see BloodLinkDbContext).
 
-    public enum UserRole { Donor, Recipient, Hospital, Admin }
+    // ConferenceSupervisor = "Conference supervisor": receives the hall booking requests and approves / rejects them.
+    public enum UserRole { Donor, Recipient, Hospital, Admin, ConferenceSupervisor }
 
     public enum AccountStatus { Active, Suspended }
 

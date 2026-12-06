@@ -14,6 +14,7 @@
 |-----------|-----------------------|-----------------|
 | Admin     | admin@bloodlink.jo    | Admin@123       |
 | Hospital  | hospital@alhayat.jo   | Hospital@123    |
+| Conference supervisor | conference@bloodlink.jo | Conference@123 |
 | Recipient | ahmad@example.com     | Recipient@123   |
 | Donor     | lina@example.com (و omar@, zaid@, noor@ … @example.com) | Donor@123 |
 

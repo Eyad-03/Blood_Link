@@ -16,7 +16,7 @@
   const TOKEN_KEY = "bloodlinkToken";
   const USER_KEY = "bloodlinkUser";
   // The first page of each role (same as AuthController.HomePageFor).
-  const HOME_PAGES = { Donor: "/Donor/Requests", Recipient: "/Donor/Search", Hospital: "/Hospital", Admin: "/Admin" };
+  const HOME_PAGES = { Donor: "/Donor/Requests", Recipient: "/Donor/Search", Hospital: "/Hospital", Admin: "/Admin", ConferenceSupervisor: "/Conference" };
 
   function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } }
   function getUser() { try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); } catch { return null; } }

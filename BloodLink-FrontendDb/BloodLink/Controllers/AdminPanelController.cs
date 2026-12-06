@@ -12,7 +12,7 @@ namespace BloodLink.Controllers
     // (AdminController only returns the page; this controller sends the data.)
     //   accounts = hospitals / centers waiting for verification
     //   users    = donors and recipients
-    //   bookings = hall booking requests
+    //   bookings = hall booking requests (view only — the conference supervisor decides)
     //   reports  = "Report an issue" inbox
     [Authorize(Roles = "Admin")]
     public class AdminPanelController : BaseController
@@ -191,44 +191,14 @@ namespace BloodLink.Controllers
 
         // ---------------- Hall bookings ----------------
 
+        // The admin can only SEE the bookings (details + status).
+        // Approving / rejecting is done by the conference supervisor → ConferencePanelController.cs
         [HttpGet("/api/admin/bookings")]
         public IActionResult Bookings()
         {
             var list = db.HallBookings.Include(b => b.Hall).Include(b => b.Documents)
                 .OrderByDescending(b => b.CreatedAt).ToList();
             return Json(list.Select(HallsController.ToJson));
-        }
-
-        // action: approve | reject-booking | complete
-        [HttpPut("/api/admin/bookings/{id}")]
-        public IActionResult DecideBooking(int id, [FromBody] AdminDecisionForm form)
-        {
-            var booking = db.HallBookings.Find(id);
-            if (booking == null) return Error("Booking not found.", 404);
-
-            if (form.Action == "approve")
-            {
-                booking.Status = HallBookingStatus.Approved;
-                booking.AdminNote = string.IsNullOrWhiteSpace(form.Note) ? "Your request has been approved. You can now pay to confirm." : form.Note;
-                LogAdminAction($"Approved booking {id}", "check", "#13895f");
-            }
-            else if (form.Action == "reject-booking")
-            {
-                if (string.IsNullOrWhiteSpace(form.Note)) return Error("Add a short reason for the requester.");
-                booking.Status = HallBookingStatus.Rejected;
-                booking.AdminNote = form.Note;
-                LogAdminAction($"Rejected booking {id}", "x", "#d41d3d");
-            }
-            else if (form.Action == "complete")
-            {
-                booking.Status = HallBookingStatus.Completed;
-                booking.AdminNote = string.IsNullOrWhiteSpace(form.Note) ? "Your booking has been processed and completed." : form.Note;
-                LogAdminAction($"Marked booking {id} as completed", "star", "#6a4bc4");
-            }
-            else return Error("Unknown action.");
-
-            db.SaveChanges();
-            return Json(new { ok = true });
         }
 
         // ---------------- Reports ----------------

@@ -223,6 +223,7 @@ namespace BloodLink.Controllers
             if (role == UserRole.Donor) return "/Donor/Requests";
             if (role == UserRole.Recipient) return "/Donor/Search";
             if (role == UserRole.Hospital) return "/Hospital";
+            if (role == UserRole.ConferenceSupervisor) return "/Conference";
             return "/Admin";
         }
     }

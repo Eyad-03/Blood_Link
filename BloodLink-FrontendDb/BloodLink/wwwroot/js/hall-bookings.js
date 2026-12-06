@@ -195,7 +195,7 @@
   payDlg.addEventListener("cancel", e => { if (isProcessing()) e.preventDefault(); });
   byId("hbPayButton").addEventListener("click", pay);
 
-  // Refresh when the user comes back to the tab (the admin may have approved a booking).
+  // Refresh when the user comes back to the tab (the conference supervisor may have approved a booking).
   window.addEventListener("focus", loadRequests);
 
   window.renderHallBookings = render;

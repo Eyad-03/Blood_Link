@@ -1,7 +1,8 @@
 /* =====================================================================
    BloodLink Admin Console
    - Account verification for hospitals / centers (inactive until activated)
-   - Hall booking processing (shares storage with /Hall → "My Requests")
+   - Hall bookings: VIEW ONLY (details + status). The conference supervisor
+     approves / rejects them on /Conference (conference.js).
    - Incoming reports inbox
    Data comes from the server (Controllers/Api/AdminApiController.cs) — see loadAll().
    ===================================================================== */
@@ -65,7 +66,8 @@ const BOOKING_CLASS={"Pending approval":"pending","Approved":"approved","Paid":"
 const bookingPill=s=>`<span class="status-pill ${BOOKING_CLASS[s]||"pending"}">${esc(s)}</span>`;
 const reportPill=s=>`<span class="status-pill ${s==="New"?"new":s==="In review"?"review":"resolved"}">${esc(s)}</span>`;
 const prioTag=p=>`<span class="prio ${p}">${p[0].toUpperCase()+p.slice(1)} priority</span>`;
-const bookingNeedsAction=b=>b.status==="Pending approval"||b.status==="Paid";
+// Bookings still in progress (the conference supervisor handles them — the admin only watches).
+const bookingNeedsAction=b=>b.status==="Pending approval"||b.status==="Approved"||b.status==="Paid";
 
 /* ---------------- Overview ---------------- */
 function counts(){
@@ -82,8 +84,8 @@ function renderOverview(){
  const c=counts();
  const hour=new Date().getHours();
  $("adminGreeting").childNodes[0].textContent=hour<12?"Good morning, ":hour<18?"Good afternoon, ":"Good evening, ";
- const total=c.pendingAcc.length+c.todoBookings.length+c.openReports.length;
- $("heroSummary").textContent=total?`${total} item${total===1?"":"s"} waiting for you across verification, bookings and reports.`:"All queues are clear. Nice work.";
+ const total=c.pendingAcc.length+c.openReports.length;   // bookings are handled by the conference supervisor
+ $("heroSummary").textContent=total?`${total} item${total===1?"":"s"} waiting for you across verification and reports.`:"All queues are clear. Nice work.";
  $("sideQueueText").textContent=total?`${total} items in queue`:"All queues clear";
  $("navAccounts").textContent=c.pendingAcc.length;$("navBookings").textContent=c.todoBookings.length;$("navReports").textContent=c.openReports.length;
  ["navAccounts","navBookings","navReports"].forEach(id=>$(id).hidden=$(id).textContent==="0");
@@ -110,13 +112,13 @@ function renderOverview(){
  renderNotifications();
 }
 
-// Everything waiting for the admin (accounts, bookings, new reports) — oldest first.
+// Everything waiting for the admin (accounts, new reports) — oldest first.
 // Used by the "Action queue" on the overview AND by the notifications dropdown.
 function pendingItems(){
  const c=counts();
  return [
   ...c.pendingAcc.map(a=>({kind:"account",id:a.id,title:a.name,sub:`${a.type} · ${a.city} · ${a.docs.length}/3 documents`,at:a.registeredAt})),
-  ...c.todoBookings.map(b=>({kind:"booking",id:b.id,title:`${b.organization} → ${b.hallName}`,sub:b.status==="Paid"?"Paid — ready to mark completed":`${b.eventType} · ${fmtDate(b.eventDate)} · ${b.attendees} people`,at:b.createdAt})),
+  // (Hall bookings are not here: the conference supervisor handles them.)
   ...c.openReports.filter(r=>r.status==="New").map(r=>({kind:"report",id:r.id,title:r.title,sub:`${r.category} · from ${r.from}`,at:r.createdAt}))
  ].sort((a,b)=>new Date(a.at)-new Date(b.at));
 }
@@ -222,7 +224,7 @@ function renderBookings(){
   <td>${fmtDate(r.eventDate)}<small class="cell-subtext">${esc(r.eventTime||"")}</small></td>
   <td>${Number(r.attendees)||0}</td><td><b>${Number(r.price)||0}</b> JOD</td>
   <td>${bookingPill(r.status)}</td>
-  <td><button class="record-action ${bookingNeedsAction(r)?"verify":"print"}" data-open="booking" data-id="${esc(r.id)}">${bookingNeedsAction(r)?"Process":"View"}</button></td></tr>`).join("")
+  <td><button class="record-action print" data-open="booking" data-id="${esc(r.id)}">View</button></td></tr>`).join("")
   ||'<tr><td colspan="8" class="empty-records">No booking requests here.</td></tr>';
 }
 function bookingDrawer(r){
@@ -243,12 +245,11 @@ function bookingDrawer(r){
   <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d,i)=>`<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}</small></div><button class="record-action print" data-preview="${i}">Preview</button></div>`).join("")||'<p class="hint">No documents attached.</p>'}</div></section>
   ${r.status==="Completed"?`<section class="drawer-section"><div class="final-banner done"><span>${ICON.star}</span><div><b>Booking completed</b><br>${esc(r.adminNote||"The requester can see this booking as completed.")}</div></div></section>`
    :r.status==="Rejected"?`<section class="drawer-section"><div class="final-banner no"><span>${ICON.x}</span><div><b>Request rejected</b><br>${esc(r.adminNote||"No reason recorded.")}</div></div></section>`
-   :`<section class="drawer-section"><h3>Message to requester <small>${r.status==="Pending approval"?"required to reject":"optional"}</small></h3><textarea class="note-field" id="decisionNote" placeholder="Shown in the user's “My Requests”…"></textarea>${r.adminNote?`<p class="hint"><b>Last message sent:</b> ${esc(r.adminNote)}</p>`:""}
-     <p class="hint">${r.status==="Approved"?"Approved — the requester can now pay. You can also mark it completed if it was settled offline.":r.status==="Paid"?"Payment received. Mark as completed once the booking is processed.":"Approving unlocks payment for the requester."}</p></section>`}
+   :`<section class="drawer-section"><h3>Decision <small>view only</small></h3>
+     <div class="final-banner info"><span>${ICON.inbox}</span><div><b>Handled by the conference supervisor</b><br>${r.status==="Pending approval"?"Waiting for the supervisor to approve or reject it.":r.status==="Approved"?"Approved by the supervisor — waiting for the requester to pay.":"Paid — the supervisor will mark it as completed."}</div></div>
+     ${r.adminNote?`<p class="hint"><b>Last message sent to the requester:</b> ${esc(r.adminNote)}</p>`:""}</section>`}
   <div style="height:20px"></div>`;
- const foot=r.status==="Pending approval"?`<button class="ghost-button danger" data-act="reject-booking">Reject</button><button class="primary-button success" data-act="approve">Approve request <span>→</span></button>`
-  :r.status==="Approved"?`<button class="ghost-button danger" data-act="reject-booking">Reject</button><button class="primary-button violet" data-act="complete">Mark as completed <span>→</span></button>`
-  :r.status==="Paid"?`<button class="primary-button violet" data-act="complete">Mark as completed <span>→</span></button>`:"";
+ const foot="";   // no buttons: the admin can only look at bookings
  return{body,foot};
 }
 
@@ -344,11 +345,7 @@ $("drawer").addEventListener("click",async e=>{
   if(a==="suspend-user"&&!note){shakeField($("decisionNote"),"Write the suspension reason so it is on record.");return}
   url=`/api/admin/users/${encodeURIComponent(id)}`;
   done=a==="suspend-user"?`${u.name} was suspended.`:`${u.name} is active again.`;
- }else{
-  if(a==="reject-booking"&&!note){shakeField($("decisionNote"),"Add a short reason for the requester.");return}
-  url=`/api/admin/bookings/${encodeURIComponent(id)}`;
-  done={approve:`${id} approved — payment is now unlocked for the requester.`,"reject-booking":`${id} rejected.`,complete:`${id} marked completed — the user will see it in My Requests.`}[a];
- }
+ }else return;   // bookings: view only (the conference supervisor decides)
  try{await Api.put(url,{action:a,note})}catch(err){toast(err.message);return}
  if(["activate","reactivate-user","approve","complete"].includes(a))bloodBurst(a==="complete"?"#6a4bc4":"#13895f");
  toast(done);

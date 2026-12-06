@@ -147,6 +147,7 @@
 .final-banner.ok{background:var(--green-soft);color:var(--green)}.final-banner.ok span{background:#fff}
 .final-banner.no{background:#fff0f1;color:var(--red)}.final-banner.no span{background:#fff}
 .final-banner.done{background:#efeafc;color:#6a4bc4}.final-banner.done span{background:#fff}
+.final-banner.info{background:var(--blue-soft);color:var(--blue)}.final-banner.info span{background:#fff}
 
 /* ---------- Document preview ---------- */
 .doc-modal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(15,12,25,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}

@@ -7,12 +7,19 @@ namespace BloodLink.Data
     // so you can sign in and try every page straight away.
     //
     //   Admin      admin@bloodlink.jo      / Admin@123
+    //   Conference supervisor  conference@bloodlink.jo / Conference@123
     //   Hospital   hospital@alhayat.jo     / Hospital@123   (Al Hayat Hospital)
     //   Recipient  ahmad@example.com       / Recipient@123
     //   Donors     lina@example.com, omar@example.com, ...  / Donor@123
     public static class DbInitializer
     {
         public static void Seed(BloodLinkDbContext db)
+        {
+            AddDemoData(db);
+            AddConferenceSupervisor(db);   // runs every time, adds the account only if it is missing
+        }
+
+        private static void AddDemoData(BloodLinkDbContext db)
         {
             if (db.Users.Any()) return;   // already seeded
 
@@ -90,6 +97,19 @@ namespace BloodLink.Data
                 Fee = 90, Vat = 14.40m, TotalPaid = 104.40m, Views = 260
             });
 
+            db.SaveChanges();
+        }
+
+        // The demo "conference supervisor" (handles hall booking requests).
+        // It is added on its own, so databases that were created before this role also get it.
+        private static void AddConferenceSupervisor(BloodLinkDbContext db)
+        {
+            const string email = "conference@bloodlink.jo";
+            if (db.Users.Any(u => u.Email == email)) return;
+
+            var user = new User { FullName = "Conference Supervisor", Email = email, Role = UserRole.ConferenceSupervisor, Status = AccountStatus.Active };
+            user.PasswordHash = new PasswordHasher<User>().HashPassword(user, "Conference@123");
+            db.Users.Add(user);
             db.SaveChanges();
         }
     }
