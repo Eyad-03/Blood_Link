@@ -149,7 +149,6 @@ function venueStatusInfo(status) {
   return ["Rejected", "rejected"];
 }
 function renderRequests() {
-  $("requestCount").textContent = myRequests.length + myVenues.length;
   $("bookingTabCount").textContent = myRequests.length;
   $("venueTabCount").textContent = myVenues.length;
 
@@ -353,11 +352,6 @@ document.querySelectorAll('input[type="file"]').forEach(input => input.addEventL
   const name = input.parentElement.querySelector(".file-name");
   if (name) name.textContent = input.files[0]?.name || "Choose a file";
 }));
-$("myBookingsBtn").addEventListener("click", async () => {
-  if (!Api.isLoggedIn()) { showToast("Please sign in to see your requests."); return; }
-  await loadRequests();
-  openModal("requestsModal");
-});
 
 /* ---------------- Navbar: profile menu + shadow when scrolling ---------------- */
 (function profileMenu() {
@@ -370,8 +364,11 @@ $("myBookingsBtn").addEventListener("click", async () => {
 })();
 window.addEventListener("scroll", () => document.querySelector(".topbar").classList.toggle("scrolled", scrollY > 10), { passive: true });
 
-/* ---------------- This page does not need "Find Donors" in the navbar ---------------- */
+/* ---------------- Links this page does not need ---------------- */
+// "Find Donors" in the navbar
 document.querySelectorAll('.main-nav a[href="/Donor/Search"]').forEach(link => link.remove());
+// "My hall requests" and "My profile" in the profile menu
+document.querySelectorAll('#profileDropdown a[href="/Hall/Requests"], #profileDropdown a[href="/Account/Profile"]').forEach(link => link.remove());
 
 /* ---------------- Start ---------------- */
 renderHalls(); renderRequests(); loadHalls(); loadRequests();
