@@ -11,6 +11,11 @@
      GET /api/conference/halls           the halls
      PUT /api/conference/bookings/{id}   { action: approve | reject-booking | complete, note }
 
+   New venues ("List your venue" on the Hall page):
+     GET /api/conference/venue-requests       requests to add a hall
+     PUT /api/conference/venue-requests/{id}  { action: approve | reject, note }
+       approve → the hall is created and appears on the Hall page
+
    The admin console only SHOWS these bookings — it cannot change them.
    ===================================================================== */
 const $ = id => document.getElementById(id);
@@ -53,10 +58,11 @@ const ICON = {
 /* ---------------- Data from the server ---------------- */
 let bookings = [];   // GET /api/conference/bookings
 let halls = [];      // GET /api/conference/halls
+let venueRequests = [];   // GET /api/conference/venue-requests
 
 async function loadAll() {
   try {
-    [bookings, halls] = await Promise.all([Api.get("/api/conference/bookings"), Api.get("/api/conference/halls")]);
+    [bookings, halls, venueRequests] = await Promise.all([Api.get("/api/conference/bookings"), Api.get("/api/conference/halls"), Api.get("/api/conference/venue-requests")]);
   } catch (err) { toast(err.message); }
   renderAll();
   bell.refresh();   // update the red dot on the bell
@@ -90,15 +96,18 @@ function renderOverview() {
   const pending = byStatus("Pending approval"), approved = byStatus("Approved"), paid = byStatus("Paid");
   const completed = byStatus("Completed"), rejected = byStatus("Rejected");
   const all = bookings.length || 1;
-  const todo = pending.length + paid.length;
+  const newVenues = venueRequests.filter(v => v.status === "Pending").length;
+  const todo = pending.length + paid.length + newVenues;
 
   const hour = new Date().getHours();
   $("greeting").childNodes[0].textContent = hour < 12 ? "Good morning, " : hour < 18 ? "Good afternoon, " : "Good evening, ";
   $("heroSummary").textContent = todo
-    ? `${pending.length} new request${pending.length === 1 ? "" : "s"} to review and ${paid.length} paid booking${paid.length === 1 ? "" : "s"} to complete.`
+    ? `${pending.length} new request${pending.length === 1 ? "" : "s"} to review, ${paid.length} paid booking${paid.length === 1 ? "" : "s"} to complete and ${newVenues} new venue${newVenues === 1 ? "" : "s"} to check.`
     : "No requests waiting. Nice work.";
   $("sideQueueText").textContent = todo ? `${todo} item${todo === 1 ? "" : "s"} waiting` : "All requests handled";
-  $("navRequests").textContent = todo; $("navRequests").hidden = todo === 0;
+  const bookingTodo = pending.length + paid.length;
+  $("navRequests").textContent = bookingTodo; $("navRequests").hidden = bookingTodo === 0;
+  $("navVenues").textContent = newVenues; $("navVenues").hidden = newVenues === 0;
   $("navSchedule").textContent = upcomingEvents().length;
 
   // The 4 numbers
@@ -204,12 +213,109 @@ function renderHalls() {
   }).join("") || '<tr><td colspan="8" class="empty-records">No halls yet.</td></tr>';
 }
 
+/* ---------------- New venue requests ---------------- */
+const VENUE_PILL = { Pending: ["pending", "Under review"], Approved: ["approved", "Approved · listed"], Rejected: ["rejected", "Rejected"] };
+const venuePill = s => `<span class="status-pill ${VENUE_PILL[s]?.[0] || "pending"}">${esc(VENUE_PILL[s]?.[1] || s)}</span>`;
+function renderVenues() {
+  const q = $("venueSearch").value.trim().toLowerCase();
+  const list = venueRequests
+    .filter(v => !q || [v.id, v.name, v.ownerName, v.governorate, v.contactName].some(x => String(x || "").toLowerCase().includes(q)))
+    .sort((a, b) => ((b.status === "Pending") - (a.status === "Pending")) || new Date(b.createdAt) - new Date(a.createdAt));
+  $("venuesBody").innerHTML = list.map(v => `<tr>
+    <td><span class="request-id">${esc(v.id)}</span><small class="cell-subtext">${timeAgo(v.createdAt)}</small></td>
+    <td><div class="org-cell">${avatar(v.name || "?")}<div><b>${esc(v.name)}</b><small>${esc(v.entityType)}</small></div></div></td>
+    <td>${esc(v.ownerName)}<small class="cell-subtext">${esc(v.contactName)}</small></td>
+    <td>${esc(v.governorate)}</td>
+    <td>${Number(v.capacity) || 0} people</td>
+    <td><b>${Number(v.price) || 0}</b> JOD</td>
+    <td>${venuePill(v.status)}</td>
+    <td><button class="record-action ${v.status === "Pending" ? "verify" : "print"}" data-open-venue="${v.number}">${v.status === "Pending" ? "Review" : "View"}</button></td>
+  </tr>`).join("") || '<tr><td colspan="8" class="empty-records">No venue requests yet.</td></tr>';
+}
+
+let openVenueId = null;
+async function openVenueDrawer(number) {
+  const v = venueRequests.find(x => x.number === Number(number));
+  if (!v) return;
+  openId = null; openVenueId = v.number;
+  const docs = v.documents || [];
+  const decision = v.status === "Approved"
+    ? `<div class="final-banner done"><span>${ICON.check}</span><div><b>Venue approved and listed</b><br>${esc(v.note || "The hall is now on the booking page.")}</div></div>`
+    : v.status === "Rejected"
+    ? `<div class="final-banner no"><span>${ICON.x}</span><div><b>Request rejected</b><br>${esc(v.note || "No reason recorded.")}</div></div>`
+    : `<h3>Message to the venue owner <small>required to reject</small></h3>
+       <textarea class="note-field" id="decisionNote" placeholder="Shown in the owner's “My Requests”…"></textarea>
+       <p class="hint">Approving creates the hall on the booking page with this photo, price and capacity.</p>`;
+
+  $("drawerBody").innerHTML = `
+    <header class="drawer-head"><svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
+      <div class="org-cell">${avatar(v.name || "?", true)}<div><h2 id="drawerTitle">${esc(v.name)}</h2><p>${esc(v.id)} · ${esc(v.ownerName)}</p></div></div>${venuePill(v.status)}</header>
+    <section class="drawer-section"><h3>Venue photo</h3><div id="venuePhoto" style="height:190px;border-radius:14px;background:#f4f2f6;overflow:hidden"></div></section>
+    <section class="drawer-section"><h3>Venue details</h3><div class="info-grid">
+      <div><span>Entity type</span><b>${esc(v.entityType)}</b></div>
+      <div><span>Governorate</span><b>${esc(v.governorate)}</b></div>
+      <div class="wide"><span>Address</span><b>${esc(v.location)}</b></div>
+      <div><span>Capacity</span><b>${Number(v.capacity) || 0} people</b></div>
+      <div><span>Price</span><b>${Number(v.price) || 0} JOD / event</b></div>
+      <div class="wide"><span>Event types</span><b>${v.events.map(esc).join(", ") || "—"}</b></div>
+      <div class="wide"><span>Facilities</span><b>${v.features.map(esc).join(", ") || "—"}</b></div>
+      <div class="wide"><span>Description</span><b>${esc(v.description) || "—"}</b></div>
+    </div></section>
+    <section class="drawer-section"><h3>Contact person</h3><div class="info-grid">
+      <div><span>Name</span><b>${esc(v.contactName)}</b></div>
+      <div><span>Job title</span><b>${esc(v.contactRole) || "—"}</b></div>
+      <div><span>Phone</span><b>${esc(v.phone)}</b></div>
+      <div><span>Email</span><b>${esc(v.email)}</b></div>
+    </div></section>
+    <section class="drawer-section"><h3>Documents <small>${docs.length} attached</small></h3><div class="doc-list">${docs.map((d, i) => `<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}</small></div><button class="record-action print" data-venue-doc="${i}">Open</button></div>`).join("") || '<p class="hint">No documents attached.</p>'}</div></section>
+    <section class="drawer-section">${decision}</section>
+    <div style="height:20px"></div>`;
+  $("drawerFoot").innerHTML = v.status === "Pending"
+    ? `<button class="ghost-button danger" data-venue-act="reject">Reject</button><button class="primary-button success" data-venue-act="approve">Approve &amp; list venue <span>→</span></button>`
+    : "";
+
+  drawEcg($("drawerBody"));
+  $("drawerBody").scrollTop = 0;
+  $("drawer").classList.add("open"); $("drawerBackdrop").classList.add("open");
+  $("drawer").setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden";
+
+  // The photo needs our token (the venue is not public yet) → Api.file
+  try {
+    const url = URL.createObjectURL(await Api.file(v.photoUrl));
+    $("venuePhoto").innerHTML = `<img src="${url}" alt="${esc(v.name)}" style="width:100%;height:100%;object-fit:cover">`;
+  } catch { $("venuePhoto").innerHTML = '<p class="hint" style="padding:16px">The photo could not be loaded.</p>'; }
+}
+
+// Approve / reject a venue request and open its documents
+$("drawer").addEventListener("click", async e => {
+  if (!openVenueId) return;
+  const v = venueRequests.find(x => x.number === openVenueId);
+
+  const doc = e.target.closest("[data-venue-doc]");
+  if (doc) { openBookingDoc({ ...v.documents[doc.dataset.venueDoc], uploaded: true }, v.ownerName, "/api/venues/documents/"); return; }
+
+  const button = e.target.closest("[data-venue-act]");
+  if (!button) return;
+  const action = button.dataset.venueAct, note = $("decisionNote")?.value.trim() || "";
+  if (action === "reject" && !note) { shakeField($("decisionNote"), "Add a short reason for the venue owner."); return; }
+
+  // PUT /api/conference/venue-requests/{id}
+  try { await Api.put(`/api/conference/venue-requests/${v.number}`, { action, note }); }
+  catch (err) { toast(err.message); return; }
+
+  if (action === "approve") bloodBurst("#13895f");
+  toast(action === "approve" ? `${v.name} is now listed on the booking page.` : `${v.id} rejected.`);
+  const number = v.number;
+  await loadAll();
+  openVenueDrawer(number);   // show the new status
+});
+
 /* ---------------- Drawer: one request ---------------- */
 let openId = null;
 function openDrawer(id) {
   const r = bookings.find(b => b.id === id);
   if (!r) return;
-  openId = id;
+  openId = id; openVenueId = null;
 
   // Progress steps
   const flow = ["Pending approval", "Approved", "Paid", "Completed"];
@@ -259,7 +365,7 @@ function openDrawer(id) {
   $("drawer").setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden";
 }
 function closeDrawer() {
-  openId = null;
+  openId = null; openVenueId = null;
   $("drawer").classList.remove("open"); $("drawerBackdrop").classList.remove("open");
   $("drawer").setAttribute("aria-hidden", "true"); document.body.style.overflow = "";
 }
@@ -298,14 +404,14 @@ $("drawer").addEventListener("click", async e => {
    GET /api/halls/documents/{id} returns the real uploaded file (needs our token, so we use Api.file).
    PDF and images open inside the page; Word files get a Download button. */
 let docUrl = null;
-async function openBookingDoc(d, owner) {
+async function openBookingDoc(d, owner, baseUrl = "/api/halls/documents/") {
   // Old requests (sent before file upload was added) only have the file name.
   if (!d.uploaded) {
     showDoc(d.label, d.fileName, owner, `<p class="hint">This request was sent before file upload was added, so only the file name was saved. Ask the requester to send the file again.</p>`);
     return;
   }
   let blob;
-  try { blob = await Api.file(`/api/halls/documents/${d.id}`); } catch (err) { toast(err.message); return; }
+  try { blob = await Api.file(`${baseUrl}${d.id}`); } catch (err) { toast(err.message); return; }
   if (docUrl) URL.revokeObjectURL(docUrl);
   docUrl = URL.createObjectURL(blob);
   const view = blob.type.startsWith("image/") ? `<img src="${docUrl}" alt="${esc(d.label)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#f7f6fa">`
@@ -368,8 +474,17 @@ function updateCharts() {
 }
 
 /* ---------------- Notifications bell (js/notifications.js) ---------------- */
-const bell = Notifications.attach($("notificationButton"), () =>
-  bookings.filter(needsAction).map(b => ({
+const bell = Notifications.attach($("notificationButton"), () => [
+  ...venueRequests.filter(v => v.status === "Pending").map(v => ({
+    id: `venue-${v.number}`,
+    icon: "🏛",
+    tone: "amber",
+    title: `New venue: ${v.name}`,
+    text: `${v.ownerName} · ${v.governorate} · ${v.capacity} people`,
+    time: v.createdAt,
+    onClick: () => { navigate("venues"); openVenueDrawer(v.number); }
+  })),
+  ...bookings.filter(needsAction).map(b => ({
     id: `conf-${b.id}-${b.status}`,
     icon: b.status === "Paid" ? "💳" : "📥",
     tone: b.status === "Paid" ? "blue" : "amber",
@@ -378,10 +493,10 @@ const bell = Notifications.attach($("notificationButton"), () =>
     time: b.createdAt,
     onClick: () => openDrawer(b.id)
   }))
-);
+]);
 
 /* ---------------- Navigation between sections ---------------- */
-const LABELS = { overview: "Overview", requests: "Booking requests", schedule: "Event schedule", halls: "Halls" };
+const LABELS = { overview: "Overview", requests: "Booking requests", schedule: "Event schedule", venues: "New venue requests", halls: "Halls" };
 function navigate(section) {
   if (!LABELS[section]) section = "overview";
   document.querySelectorAll(".page-section").forEach(el => { const on = el.id === section; el.classList.toggle("hidden-section", !on); el.classList.toggle("visible", on); });
@@ -401,19 +516,22 @@ document.addEventListener("click", e => {
   const card = e.target.closest("[data-go-status]");
   if (card) { statusFilter = card.dataset.goStatus; renderRequests(); navigate("requests"); return; }
   const open = e.target.closest("[data-open]");
-  if (open) openDrawer(open.dataset.open);
+  if (open) { openDrawer(open.dataset.open); return; }
+  const openVenue = e.target.closest("[data-open-venue]");
+  if (openVenue) openVenueDrawer(openVenue.dataset.openVenue);
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.matches?.(".queue-item")) e.target.click();
-  if (e.key === "Escape") { if ($("docModal").classList.contains("open")) closeDoc(); else if (openId) closeDrawer(); }
+  if (e.key === "Escape") { if ($("docModal").classList.contains("open")) closeDoc(); else if (openId || openVenueId) closeDrawer(); }
 });
 $("pipeline").addEventListener("click", e => { const s = e.target.closest("[data-stage]"); if (!s) return; statusFilter = statusFilter === s.dataset.stage ? "" : s.dataset.stage; renderRequests(); });
 $("clearBookingFilter").addEventListener("click", () => { statusFilter = ""; renderRequests(); });
 $("bookingSearch").addEventListener("input", renderRequests);
+$("venueSearch").addEventListener("input", renderVenues);
 $("menuButton").addEventListener("click", () => { const o = $("sidebar").classList.toggle("open"); $("menuButton").setAttribute("aria-expanded", String(o)); });
 // "Sign out" is handled by api.js (the button has data-logout).
 
-function renderAll() { renderOverview(); renderRequests(); renderSchedule(); renderHalls(); }
+function renderAll() { renderOverview(); renderRequests(); renderSchedule(); renderVenues(); renderHalls(); }
 
 /* ---------------- Motion layer (same as the admin console) ---------------- */
 let toastTimer;

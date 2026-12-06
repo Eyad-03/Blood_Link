@@ -27,6 +27,9 @@ namespace BloodLink.Models.Entities
 
     public enum HallBookingStatus { PendingApproval, Approved, Paid, Rejected, Completed }
 
+    // A request to add a new hall to the site (reviewed by the conference supervisor).
+    public enum VenueRequestStatus { Pending, Approved, Rejected }
+
     public enum AdPlan { Basic, Featured, Premium }
 
     public enum ReportPriority { Low, Medium, High }

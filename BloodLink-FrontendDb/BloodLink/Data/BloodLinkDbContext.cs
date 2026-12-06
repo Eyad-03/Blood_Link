@@ -21,6 +21,8 @@ namespace BloodLink.Data
         public DbSet<Hall> Halls => Set<Hall>();
         public DbSet<HallBooking> HallBookings => Set<HallBooking>();
         public DbSet<HallBookingDocument> HallBookingDocuments => Set<HallBookingDocument>();
+        public DbSet<VenueRequest> VenueRequests => Set<VenueRequest>();
+        public DbSet<VenueRequestDocument> VenueRequestDocuments => Set<VenueRequestDocument>();
         public DbSet<Advertisement> Advertisements => Set<Advertisement>();
         public DbSet<Report> Reports => Set<Report>();
         public DbSet<ReportAttachment> ReportAttachments => Set<ReportAttachment>();
@@ -40,6 +42,7 @@ namespace BloodLink.Data
             builder.Properties<EligibilityState>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<DonationRecordStatus>().HaveConversion<string>().HaveMaxLength(30);
             builder.Properties<HallBookingStatus>().HaveConversion<string>().HaveMaxLength(20);
+            builder.Properties<VenueRequestStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<AdPlan>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<ReportPriority>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<ReportStatus>().HaveConversion<string>().HaveMaxLength(20);
@@ -141,6 +144,16 @@ namespace BloodLink.Data
             b.Entity<HallBookingDocument>()
                 .HasOne(d => d.HallBooking).WithMany(h => h.Documents)
                 .HasForeignKey(d => d.HallBookingId).OnDelete(DeleteBehavior.Cascade);
+
+            // Requests to add a new hall (reviewed by the conference supervisor)
+            b.Entity<VenueRequest>(e =>
+            {
+                e.HasOne(v => v.RequestedBy).WithMany().HasForeignKey(v => v.RequestedById).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(v => v.Status);
+            });
+            b.Entity<VenueRequestDocument>()
+                .HasOne(d => d.VenueRequest).WithMany(v => v.Documents)
+                .HasForeignKey(d => d.VenueRequestId).OnDelete(DeleteBehavior.Cascade);
 
             // ---------- Ads ----------
             b.Entity<Advertisement>(e =>

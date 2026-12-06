@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14151f">
-<meta name="description" content="BloodLink conference supervisor dashboard — hall booking requests">
+<meta name="description" content="BloodLink conference supervisor dashboard — hall booking requests and new venue requests">
 <title>Conference Desk | BloodLink</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
@@ -38,6 +38,7 @@
     <a class="nav-item active" href="#overview" data-section="overview"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
     <a class="nav-item" href="#requests" data-section="requests"><span><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg></span> Booking requests <b class="nav-count" id="navRequests">0</b></a>
     <a class="nav-item" href="#schedule" data-section="schedule"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg></span> Event schedule <b class="nav-count neutral" id="navSchedule">0</b></a>
+    <a class="nav-item" href="#venues" data-section="venues"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M12 11v6M9 14h6"/></svg></span> New venue requests <b class="nav-count" id="navVenues">0</b></a>
     <a class="nav-item" href="#halls" data-section="halls"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5"/></svg></span> Halls</a>
   </nav>
   <div class="nav-caption">SITE</div>
@@ -121,6 +122,12 @@
 <section class="page-section hidden-section" id="schedule">
   <div class="subpage-heading"><div><span class="section-kicker">CALENDAR</span><h1>Event schedule</h1><p>Upcoming events in the halls (approved, paid and completed bookings).</p></div></div>
   <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>DATE</th><th>VENUE</th><th>EVENT</th><th>ORGANIZATION</th><th>ATTENDEES</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="scheduleBody"></tbody></table></div></section>
+</section>
+
+<!-- ============ NEW VENUE REQUESTS ("List your venue" on the Hall page) ============ -->
+<section class="page-section hidden-section" id="venues">
+  <div class="subpage-heading"><div><span class="section-kicker">VENUES</span><h1>New venue requests</h1><p>Hall owners ask to add their halls to the site. Approving a request creates the hall on the booking page right away.</p></div><input id="venueSearch" class="search-input" placeholder="Search venue, owner, city…"></div>
+  <section class="panel table-panel"><div class="panel-heading"><div><span class="section-kicker">REQUESTS</span><h2>Requests to add a hall</h2></div></div><div class="table-wrap"><table><thead><tr><th>REQUEST</th><th>VENUE</th><th>OWNER</th><th>CITY</th><th>CAPACITY</th><th>PRICE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="venuesBody"></tbody></table></div></section>
 </section>
 
 <!-- ============ HALLS ============ -->
