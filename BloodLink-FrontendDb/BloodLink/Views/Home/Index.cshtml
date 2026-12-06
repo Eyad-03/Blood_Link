@@ -30,7 +30,6 @@
       <a class="active" href="#hero" data-target="hero">Home</a>
       <a href="#blood-types" data-target="blood-types">Blood types</a>
       <a href="#venues" data-target="venues">Venues</a>
-      <a href="/Hall/List">List your venue</a>
       <a href="/Home/Ads">Announcements</a>
       <a href="#about" data-target="about">About us</a>
       <div class="nav-mobile-actions"><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Join BloodLink <span>→</span></a></div>
@@ -257,7 +256,6 @@
           </ol>
           <div class="venue-actions">
             <a class="button button-primary" href="/Hospital#hall-browse" data-magnetic>Book a venue (hospitals) <span class="arrow" aria-hidden="true">→</span></a>
-            <a class="text-cta" href="/Hall/List">Own a hall? List it <span>→</span></a>
           </div>
         </div>
 
@@ -304,6 +302,17 @@
             </div>
           </a>
         </div>
+      </div>
+
+      <!-- For hall owners: a banner under the venues that opens the "List your venue" page -->
+      <div class="venue-owner reveal-section">
+        <span class="venue-owner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>
+        <div class="venue-owner-text">
+          <span class="eyebrow light">For hall owners</span>
+          <h3>Own a hall? List it on BloodLink.</h3>
+          <p>Send your venue to the conference supervisor. Once approved, hospitals can book it for donation campaigns. It's free, and no account is needed.</p>
+        </div>
+        <a class="button button-white" href="/Hall/List" data-magnetic>List your venue <span aria-hidden="true">→</span></a>
       </div>
     </section>
 

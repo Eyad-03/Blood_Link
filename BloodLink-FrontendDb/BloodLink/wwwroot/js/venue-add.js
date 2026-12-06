@@ -24,16 +24,17 @@ if (user) {
   form.elements.email.value = user.email || "";
 }
 
-// Show the chosen file name next to each upload row
-form.querySelectorAll('input[type="file"]').forEach(input => input.addEventListener("change", () => {
-  const name = input.parentElement.querySelector(".file-name");
-  if (name) name.textContent = input.files[0]?.name || "Choose a file";
+// Show the chosen file name on each document row (and turn the row green)
+form.querySelectorAll("input[data-doc]").forEach(input => input.addEventListener("change", () => {
+  input.parentElement.querySelector(".file-name").textContent = input.files[0]?.name || "Choose a file";
+  input.parentElement.classList.toggle("has-file", !!input.files[0]);
 }));
 
-// Show the chosen photo before sending it
+// Show the chosen photo inside the photo box before sending it
 form.elements.photo.addEventListener("change", e => {
   const file = e.target.files[0], box = $("photoPreview");
   box.classList.toggle("hidden", !file);
+  e.target.parentElement.classList.toggle("has-file", !!file);
   if (file) box.querySelector("img").src = URL.createObjectURL(file);
 });
 
@@ -73,10 +74,11 @@ form.addEventListener("submit", async e => {
     + `They will review the details and documents and contact you at ${form.elements.email.value.trim()}.`;
   form.reset();
   form.querySelectorAll(".file-name").forEach(el => el.textContent = "Choose a file");
+  form.querySelectorAll(".has-file").forEach(el => el.classList.remove("has-file"));
   $("photoPreview").classList.add("hidden");
   $("venueFormCard").classList.add("hidden");
   $("venueDone").classList.remove("hidden");
-  window.scrollTo({ top: $("venueDone").offsetTop - 100, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 // "List another venue" → show the empty form again
@@ -86,13 +88,15 @@ $("venueAnother").addEventListener("click", () => {
   $("venueFormCard").classList.remove("hidden");
 });
 
-/* ---------------- Navbar: profile menu + shadow when scrolling ---------------- */
-(function profileMenu() {
-  const menu = $("profileMenu"), toggle = $("profileMenuToggle"), dropdown = $("profileDropdown");
-  const setOpen = open => { dropdown.hidden = !open; menu.classList.toggle("is-open", open); toggle.setAttribute("aria-expanded", String(open)); };
-  toggle.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); setOpen(dropdown.hidden); });
-  dropdown.addEventListener("click", e => e.stopPropagation());
-  document.addEventListener("click", e => { if (!menu.contains(e.target)) setOpen(false); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !dropdown.hidden) { setOpen(false); toggle.focus(); } });
-})();
-window.addEventListener("scroll", () => document.querySelector(".topbar").classList.toggle("scrolled", scrollY > 10), { passive: true });
+/* ---------------- Side panel: mark the step you are filling now ---------------- */
+// When a form section (1, 2 or 3) is in the middle of the screen, its step on the left becomes "active".
+const steps = document.querySelectorAll(".va-steps li");
+const watcher = new IntersectionObserver(entries => entries.forEach(entry => {
+  if (!entry.isIntersecting) return;
+  steps.forEach(li => li.classList.toggle("active", li.dataset.step === entry.target.id));
+}), { rootMargin: "-45% 0px -45% 0px" });
+document.querySelectorAll(".va-section").forEach(section => watcher.observe(section));
+steps[0].classList.add("active");
+
+// Clicking a step scrolls to its section
+steps.forEach(li => li.addEventListener("click", () => $(li.dataset.step).scrollIntoView({ behavior: "smooth" })));

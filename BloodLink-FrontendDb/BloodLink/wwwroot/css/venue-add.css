@@ -1,0 +1,142 @@
+/* =====================================================================
+   "List your venue" page (/Hall/List — Views/Hall/List.cshtml, venue-add.js)
+   A form-only page: a red side panel on the left and the form on the right.
+   The colors and fonts are the same as the Home page (home.css).
+   ===================================================================== */
+:root{
+  --red:#c91835;--red-dark:#a70e2a;--red-soft:#fbe9ec;
+  --ink:#1f1e29;--muted:#6c6d79;--line:#e4e7ef;--bg:#f6f7fb;--green:#13895f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ---------- page layout ---------- */
+.va-page{display:grid;grid-template-columns:minmax(300px,400px) 1fr;min-height:100vh}
+
+/* ---------- side panel (stays in place while the form scrolls) ---------- */
+.va-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:34px;padding:34px 36px;overflow-y:auto;color:#fff;
+  background:radial-gradient(circle at 110% -10%,#ee224455 0,transparent 45%),linear-gradient(160deg,#c91835 0%,#8f0b23 100%)}
+.va-side-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.va-brand{display:flex;align-items:center;gap:10px;font:800 19px Manrope,sans-serif}
+.va-logo{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#fff;color:var(--red)}
+.va-logo svg{width:20px;height:20px}
+.va-back{font-size:13px;font-weight:700;opacity:.85;padding:8px 12px;border-radius:10px;background:#ffffff1a;transition:background .2s}
+.va-back:hover{opacity:1;background:#ffffff2e}
+.va-kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:20px;background:#ffffff22}
+.va-side h1{margin:16px 0 12px;font:800 clamp(28px,2.6vw,36px)/1.12 Manrope,sans-serif;letter-spacing:-.03em}
+.va-side-copy p{margin:0;opacity:.85;line-height:1.7}
+
+.va-steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.va-steps li{cursor:pointer;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;transition:background .25s}
+.va-steps li>span{display:grid;place-items:center;flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff66;font-weight:800;transition:.25s}
+.va-steps b{display:block;font-size:15px}
+.va-steps small{display:block;opacity:.75;font-size:13px}
+.va-steps li.active{background:#ffffff1f}
+.va-steps li.active>span{background:#fff;color:var(--red);border-color:#fff}
+
+.va-perks{list-style:none;margin:auto 0 0;padding:18px 0 0;border-top:1px solid #ffffff2e;display:grid;gap:8px;font-size:14px;opacity:.9}
+
+/* ---------- form side ---------- */
+.va-main{padding:48px clamp(16px,5vw,64px) 30px;min-width:0}
+.va-card{max-width:760px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 20px 50px #1f1e290d;overflow:hidden}
+.va-head{padding:30px 34px 22px;border-bottom:1px solid var(--line)}
+.va-head h2{margin:0 0 6px;font:800 26px Manrope,sans-serif;letter-spacing:-.02em}
+.va-head p{margin:0;color:var(--muted);font-size:14px}
+em{color:var(--red);font-style:normal}
+
+.va-section{padding:28px 34px;border-bottom:1px solid var(--line);scroll-margin-top:20px}
+.va-section h3{display:flex;align-items:center;gap:10px;margin:0 0 20px;font:800 18px Manrope,sans-serif}
+.va-section h3 span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--red-soft);color:var(--red);font-size:14px}
+.va-hint{margin:-12px 0 18px;color:var(--muted);font-size:13px}
+
+/* inputs */
+.va-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.va-grid label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#454554}
+.va-grid .full{grid-column:1/-1}
+.va-grid input,.va-grid select,.va-grid textarea{width:100%;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fbfcfe;font-size:14px;font-weight:500;outline:0;transition:border-color .2s,box-shadow .2s,background .2s}
+.va-grid textarea{resize:vertical}
+.va-grid input:focus,.va-grid select:focus,.va-grid textarea:focus{border-color:#e48a99;background:#fff;box-shadow:0 0 0 4px #c9183514}
+
+/* event / facility chips (checkboxes) */
+.va-choice{margin:22px 0}
+.va-choice>span{display:block;margin-bottom:10px;font-size:13px;font-weight:700;color:#454554}
+.va-chips{display:flex;flex-wrap:wrap;gap:8px}
+.va-chips label{cursor:pointer}
+.va-chips input{position:absolute;opacity:0;pointer-events:none}
+.va-chips span{display:inline-flex;padding:9px 14px;border:1px solid var(--line);border-radius:30px;background:#fff;font-size:13px;font-weight:600;color:#55556a;transition:.2s}
+.va-chips label:hover span{border-color:#e9a3af}
+.va-chips input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+.va-chips input:checked+span::before{content:"✓ "}
+.va-chips input:focus-visible+span{outline:3px solid #c9183550;outline-offset:2px}
+
+/* the photo box */
+.va-photo{position:relative;display:block;border:2px dashed #e6b3bc;border-radius:16px;background:#fff8f9;cursor:pointer;overflow:hidden;transition:border-color .2s,background .2s}
+.va-photo:hover{border-color:var(--red);background:#fff2f4}
+.va-photo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.va-photo-empty{display:grid;justify-items:center;gap:4px;padding:30px 18px;text-align:center}
+.va-photo-empty i{display:grid;place-items:center;width:50px;height:50px;margin-bottom:6px;border-radius:14px;background:#fff;color:var(--red);font-style:normal;font-size:22px;box-shadow:0 6px 16px #c918351f}
+.va-photo-empty small{color:var(--muted);font-size:13px}
+.va-photo-preview{display:block;position:relative}
+.va-photo-preview img{display:block;width:100%;height:230px;object-fit:cover}
+.va-photo-preview small{position:absolute;left:12px;bottom:12px;padding:6px 10px;border-radius:8px;background:#1f1e29cc;color:#fff;font-size:12px}
+.va-photo.has-file .va-photo-empty{display:none}
+
+/* the documents */
+.va-docs{display:grid;gap:10px;margin-top:14px}
+.va-doc{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;cursor:pointer;transition:border-color .2s,background .2s}
+.va-doc:hover{border-color:#e9a3af;background:#fffafb}
+.va-doc input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.va-doc i{display:grid;place-items:center;flex:0 0 auto;width:38px;height:38px;border-radius:11px;background:var(--red-soft);color:var(--red);font-style:normal;font-weight:800}
+.va-doc>span{flex:1;min-width:0}
+.va-doc b{display:block;font-size:14px}
+.va-doc small{display:block;color:var(--muted);font-size:12.5px}
+.va-doc .file-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--red);padding:6px 10px;border-radius:8px;background:var(--red-soft)}
+.va-doc.has-file{border-color:#9fd8c0;background:#f3fbf7}
+.va-doc.has-file i{background:#dcf3e8;color:var(--green);font-size:0}   /* hide the ↑ ... */
+.va-doc.has-file i::after{content:"✓";font-size:16px}                 /* ... and show ✓ */
+.va-doc.has-file .file-name{background:#dcf3e8;color:var(--green)}
+
+/* confirm + buttons */
+.va-confirm{display:flex;gap:10px;align-items:flex-start;padding:22px 34px 0;color:#55556a;font-size:13.5px;line-height:1.6;cursor:pointer}
+.va-confirm input{margin-top:4px;accent-color:var(--red);width:16px;height:16px;flex:0 0 auto}
+.va-actions{display:flex;justify-content:flex-end;gap:10px;padding:22px 34px 30px}
+.va-actions.center{justify-content:center;padding:6px 0 0}
+.va-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border:1px solid transparent;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.va-btn-primary{background:linear-gradient(135deg,#d6233f,#a70e2a);color:#fff;box-shadow:0 12px 26px #c9183540}
+.va-btn-primary:hover{transform:translateY(-1px);box-shadow:0 16px 32px #c9183555}
+.va-btn-primary:disabled{opacity:.6;cursor:wait;transform:none}
+.va-btn-light{background:#fff;border-color:var(--line);color:#55556a}
+.va-btn-light:hover{border-color:#e9a3af;color:var(--red)}
+
+/* "request sent" card */
+.va-done{padding:54px 34px;text-align:center}
+.va-done-mark{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:#dcf3e8;color:var(--green);font-size:34px;font-weight:800}
+.va-done h2{margin:0 0 10px;font:800 26px Manrope,sans-serif}
+.va-done p{max-width:480px;margin:0 auto 24px;color:var(--muted);line-height:1.7}
+
+.va-copy{margin:26px 0 0;text-align:center;color:#9a9aa8;font-size:12.5px}
+
+/* small message at the bottom */
+.toast{position:fixed;left:22px;bottom:22px;z-index:2100;max-width:min(440px,calc(100% - 44px));padding:13px 17px;border-radius:12px;background:#1f1e29;color:#fff;font-size:14px;box-shadow:0 12px 34px #1f1e2940;opacity:0;transform:translateY(8px);pointer-events:none;transition:.25s}
+.toast.show{opacity:1;transform:none}
+
+/* ---------- tablets and phones: the panel goes on top ---------- */
+@media (max-width:900px){
+  .va-page{grid-template-columns:1fr}
+  .va-side{position:static;height:auto;gap:22px;padding:22px 16px 26px}
+  .va-steps,.va-perks{display:none}
+  .va-main{padding:20px 16px 26px}
+}
+@media (max-width:600px){
+  .va-grid{grid-template-columns:1fr}
+  .va-head,.va-section{padding:22px 18px}
+  .va-confirm{padding:20px 18px 0}
+  .va-actions{padding:20px 18px 24px;flex-direction:column-reverse}
+  .va-actions .va-btn{width:100%}
+  .va-doc{flex-wrap:wrap}
+  .va-doc>span{flex-basis:calc(100% - 52px)}   /* text takes the row, the file name goes under it */
+  .va-doc .file-name{max-width:100%;margin-left:52px}
+}
