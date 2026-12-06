@@ -9,8 +9,8 @@
   <title>Venue Booking | BloodLink Community</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/hall.css">
-  <link rel="stylesheet" href="/css/chatbot.css">
+  <link rel="stylesheet" href="/css/hall.css" asp-append-version="true">
+  <link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +20,7 @@
     </a>    <nav data-extra-nav="nav-link"><a class="nav-link active" href="#halls">Explore Venues</a><a class="nav-link" href="#steps">How It Works</a></nav>
     <button class="my-bookings" id="myBookingsBtn">My Requests <span id="requestCount">0</span></button>
   </header>
-  <script src="/js/nav.js"></script>
+  <script src="/js/nav.js" asp-append-version="true"></script>
 
   <main>
     <section class="hero">
@@ -126,10 +126,10 @@
     </section>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="/js/api.js"></script>
-  <script src="/js/stripe-pay.js"></script>
-  <script src="/js/hall.js"></script>
+  <script src="/js/api.js" asp-append-version="true"></script>
+  <script src="/js/stripe-pay.js" asp-append-version="true"></script>
+  <script src="/js/hall.js" asp-append-version="true"></script>
   <!-- BloodLink assistant (chatbot) — button at the bottom right -->
-  <script src="/js/chatbot.js" defer></script>
+  <script src="/js/chatbot.js" asp-append-version="true" defer></script>
 </body>
 </html>

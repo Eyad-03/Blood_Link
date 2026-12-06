@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@@400;500;600;700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="/css/donate.css">
-  <link rel="stylesheet" href="/css/chatbot.css">
+<link rel="stylesheet" href="/css/donate.css" asp-append-version="true">
+  <link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
 </head>
 <body>
 <header class="topbar">
@@ -41,7 +41,7 @@
     </div>
   </nav>
 </header>
-<script src="/js/nav.js"></script>
+<script src="/js/nav.js" asp-append-version="true"></script>
 <main class="shell">
   <section class="hero">
     <div><span class="eyebrow"><i></i> DONOR VOLUNTEER FORM</span><h1>Your donation can<br><em>give someone more time.</em></h1><p>Tell us when you're available and share an approximate location so nearby people can find a willing donor.</p><div class="hero-points"><span>✓ You choose when to be available</span><span>✓ You control location sharing</span></div></div>
@@ -136,8 +136,8 @@
 
 <div class="modal-backdrop" id="successModal" hidden><section class="success-modal" role="dialog" aria-modal="true" aria-labelledby="successTitle"><div class="success-check">✓</div><span class="eyebrow">DONOR OFFER SAVED</span><h2 id="successTitle">Thank you for stepping up.</h2><p>Your donor offer has been saved. You are now visible to people who need blood.</p><div class="success-summary" id="successSummary"></div><button class="primary-button" id="closeSuccess">Back to page</button></section></div>
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>
-<script src="/js/api.js"></script>
-<script src="/js/donate.js"></script>
+<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/donate.js" asp-append-version="true"></script>
 <script>
 (() => {
   const menu = document.getElementById('profileMenu');
@@ -169,5 +169,5 @@
 })();
 </script>
   <!-- BloodLink assistant (chatbot) — button at the bottom right -->
-  <script src="/js/chatbot.js" defer></script>
+  <script src="/js/chatbot.js" asp-append-version="true" defer></script>
 </body></html>

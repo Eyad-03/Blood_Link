@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@@400;500;600;700&family=Manrope:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@@1.5.3/dist/MarkerCluster.css" crossorigin="">
-  <link rel="stylesheet" href="/css/donorSearch.css">
-  <link rel="stylesheet" href="/css/chatbot.css">
+  <link rel="stylesheet" href="/css/donorSearch.css" asp-append-version="true">
+  <link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
 </head>
 <body>
   <!-- Blood-vessel scroll progress -->
@@ -49,7 +49,7 @@
       </div>
     </nav>
   </header>
-  <script src="/js/nav.js"></script>
+  <script src="/js/nav.js" asp-append-version="true"></script>
 
   <main class="page-shell">
     <!-- ================= HERO ================= -->
@@ -233,8 +233,8 @@
 
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="/js/api.js"></script>
-<script src="/js/donorSearch.js"></script>
+<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/donorSearch.js" asp-append-version="true"></script>
 <script>
 (() => {
   const menu = document.getElementById('profileMenu');
@@ -266,6 +266,6 @@
 })();
 </script>
   <!-- BloodLink assistant (chatbot) — button at the bottom right -->
-  <script src="/js/chatbot.js" defer></script>
+  <script src="/js/chatbot.js" asp-append-version="true" defer></script>
 </body>
 </html>

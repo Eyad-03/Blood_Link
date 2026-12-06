@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700;800&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/donorRequests.css">
-  <link rel="stylesheet" href="/css/chat.css">
-  <link rel="stylesheet" href="/css/chatbot.css">
+  <link rel="stylesheet" href="/css/donorRequests.css" asp-append-version="true">
+  <link rel="stylesheet" href="/css/chat.css" asp-append-version="true">
+  <link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
 </head>
 <body>
 <header class="topbar">
@@ -42,7 +42,7 @@
     </div>
   </nav>
 </header>
-<script src="/js/nav.js"></script>
+<script src="/js/nav.js" asp-append-version="true"></script>
 
 <main class="page">
   <section class="welcome">
@@ -115,9 +115,9 @@
   </section>
 </div>
 <div class="toast" id="toast" role="status"></div>
-<script src="/js/api.js"></script>
-<script src="/js/chat.js"></script>
-<script src="/js/donorRequests.js"></script>
+<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/chat.js" asp-append-version="true"></script>
+<script src="/js/donorRequests.js" asp-append-version="true"></script>
 <script>
 (() => {
   const menu = document.getElementById('profileMenu');
@@ -144,6 +144,6 @@
 })();
 </script>
   <!-- BloodLink assistant (chatbot) — button at the bottom right -->
-  <script src="/js/chatbot.js" defer></script>
+  <script src="/js/chatbot.js" asp-append-version="true" defer></script>
 </body>
 </html>

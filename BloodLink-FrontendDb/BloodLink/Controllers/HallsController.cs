@@ -56,6 +56,11 @@ namespace BloodLink.Controllers
         [RequestSizeLimit(3 * UploadStorage.MaxBytes + 1_000_000)]   // 3 files of 10 MB + the form
         public async Task<IActionResult> Book([FromForm] HallBookingForm form)
         {
+            // The new page sends a form with files. An old copy of hall.js (kept in the browser cache)
+            // sends JSON instead, so nothing is read and the hall id is 0 → tell the user to refresh.
+            if (!Request.HasFormContentType)
+                return Error("This page is out of date. Press Ctrl + Shift + R and try again.");
+
             var hall = db.Halls.Find(form.HallId);
             if (hall == null) return Error("Hall not found.", 404);
 
