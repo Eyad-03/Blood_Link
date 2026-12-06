@@ -77,8 +77,8 @@ function navigate(section){
    if(el.id==="overview")el.style.display=active?"block":"none";
  });
  document.querySelectorAll(".nav-item").forEach(a=>a.classList.toggle("active",
-   a.dataset.section===section || (section==="all-requests"&&a.dataset.section==="donation-records") || (section==="inventory"&&a.dataset.section==="overview")));
- const labels={overview:"Overview","donation-records":"Donation verification",requests:"Donation verification",inventory:"Blood inventory",donors:"Donor directory",reports:"Reports & analytics",profile:"Hospital profile",settings:"Settings","all-requests":"All blood requests",ads:"Advertisements","hall-bookings":"Hall bookings",appointments:"Donation appointments"};
+   a.dataset.section===section || (section==="all-requests"&&a.dataset.section==="donation-records") || (section==="hall-browse"&&a.dataset.section==="hall-bookings") || (section==="inventory"&&a.dataset.section==="overview")));
+ const labels={overview:"Overview","donation-records":"Donation verification",requests:"Donation verification",inventory:"Blood inventory",donors:"Donor directory",reports:"Reports & analytics",profile:"Hospital profile",settings:"Settings","all-requests":"All blood requests",ads:"Advertisements","hall-bookings":"Hall bookings","hall-browse":"Book a hall",appointments:"Donation appointments"};
  $("crumbTitle").textContent=labels[section]||"Overview";
  if(section==="donation-records"||section==="all-requests")renderRecords();
  if(section==="inventory")renderInventory();

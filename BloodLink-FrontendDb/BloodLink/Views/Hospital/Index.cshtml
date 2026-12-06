@@ -180,12 +180,12 @@
 <section class="page-section hidden-section" id="hall-bookings">
   <div class="subpage-heading">
     <div><span class="section-kicker">EVENT VENUES</span><h1>Hall bookings</h1><p>Track venue requests for donation campaigns and awareness events, and pay for approved bookings.</p></div>
-    <div class="heading-actions"><a class="primary-button" href="/Hall#halls">＋ Book a hall</a></div>
+    <div class="heading-actions"><button class="primary-button" type="button" data-go-browse>＋ Book a hall</button></div>
   </div>
 
   <div class="metrics-grid hb-metrics">
     <article class="metric-card"><div class="metric-label">TOTAL REQUESTS</div><div class="metric-value" id="hbTotal">0</div><div class="metric-foot">All venue requests</div></article>
-    <article class="metric-card"><div class="metric-label">PENDING REVIEW</div><div class="metric-value" id="hbPending">0</div><div class="metric-foot"><span class="trend warning">Awaiting provider</span></div></article>
+    <article class="metric-card"><div class="metric-label">PENDING REVIEW</div><div class="metric-value" id="hbPending">0</div><div class="metric-foot"><span class="trend warning">Awaiting supervisor</span></div></article>
     <article class="metric-card hb-metric-pay"><div class="metric-label">PAYMENT AVAILABLE</div><div class="metric-value" id="hbApproved">0</div><div class="metric-foot"><span class="trend pay">● Ready to pay</span><span id="hbDueTotal">0 JOD due</span></div></article>
     <article class="metric-card"><div class="metric-label">CONFIRMED BOOKINGS</div><div class="metric-value" id="hbPaid">0</div><div class="metric-foot"><span class="trend positive">✓ Paid</span><span>and secured</span></div></article>
   </div>
@@ -219,8 +219,8 @@
       <section class="panel hb-journey-panel">
         <div class="panel-heading"><div><span class="section-kicker">HOW IT WORKS</span><h2>Booking journey</h2></div></div>
         <ol class="hb-journey">
-          <li class="done"><span>✓</span><div><b>Submit request</b><small>Event details and documents are sent to the venue.</small></div></li>
-          <li><span>2</span><div><b>Provider review</b><small>The venue provider checks the request and documents.</small></div></li>
+          <li class="done"><span>✓</span><div><b>Submit request</b><small>Choose a hall with “Book a hall” and send the event details and documents.</small></div></li>
+          <li><span>2</span><div><b>Supervisor review</b><small>The conference supervisor checks the request and documents.</small></div></li>
           <li class="pay"><span>3</span><div><b>Payment available</b><small>Once approved, the Pay now button appears on the request.</small></div></li>
           <li><span>4</span><div><b>Booking confirmed</b><small>The hall is secured as soon as payment succeeds.</small></div></li>
         </ol>
@@ -228,6 +228,25 @@
       <section class="panel hb-note-panel"><b>Good to know</b><p>Payment opens only after the venue approves a request. Pending requests update automatically when their status changes.</p></section>
     </aside>
   </div>
+</section>
+
+<!-- ============ BOOK A HALL (opens from the "Book a hall" button — hospital-halls.js) ============ -->
+<section class="page-section hidden-section" id="hall-browse">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">EVENT VENUES</span><h1>Book a hall</h1><p>Choose a venue for a donation campaign or an awareness event. You pay only after the conference supervisor approves your request.</p></div>
+    <div class="heading-actions"><button class="secondary-button" type="button" data-back-bookings>← My hall bookings</button></div>
+  </div>
+
+  <section class="panel hbv-filters">
+    <input id="hbvSearch" class="search-input" type="search" placeholder="Search venue name or location…">
+    <select id="hbvGovernorate" class="search-input select-control"><option value="">All governorates</option><option>Amman</option><option>Irbid</option><option>Zarqa</option><option>Aqaba</option><option>Balqa</option><option>Jerash</option><option>Madaba</option><option>Karak</option></select>
+    <select id="hbvEvent" class="search-input select-control"><option value="">All event types</option><option>Conference</option><option>Initiative</option><option>Workshop</option><option>Training</option></select>
+    <select id="hbvCapacity" class="search-input select-control"><option value="">Any capacity</option><option value="50">50+ people</option><option value="100">100+ people</option><option value="200">200+ people</option></select>
+    <select id="hbvSort" class="search-input select-control"><option value="recommended">Recommended</option><option value="priceLow">Price: low to high</option><option value="capacity">Largest first</option></select>
+  </section>
+
+  <div class="hbv-toolbar"><span><b id="hbvCount">0</b> venues available</span><button class="hbv-reset" type="button" id="hbvReset" hidden>Clear filters ×</button></div>
+  <div class="hbv-grid" id="hbvGrid"></div>
 </section>
 
 <section class="page-section hidden-section" id="ads">
@@ -324,6 +343,39 @@
     </div>
   </form>
 </dialog>
+<!-- Book a hall: venue details -->
+<dialog class="checkout hb-dialog hbv-details" id="hbvDetailsDialog" aria-labelledby="hbvDetailsTitle">
+  <div id="hbvDetailsBody"></div>
+</dialog>
+
+<!-- Book a hall: the booking form (3 documents) -->
+<dialog class="checkout hb-dialog hbv-book" id="hbvBookDialog" aria-labelledby="hbvBookTitle">
+  <form class="checkout-inner" id="hbvBookForm" novalidate>
+    <header class="checkout-head"><div><span class="section-kicker">NEW BOOKING REQUEST</span><h2 id="hbvBookTitle">Book a hall</h2><p class="hbv-book-hall" id="hbvBookHall">—</p></div><button class="checkout-close" type="button" data-hbv-close aria-label="Close">×</button></header>
+    <div class="hbv-notice"><b>No payment now.</b> The conference supervisor reviews your request and documents first. “Pay now” appears in Hall bookings after approval.</div>
+    <div class="donation-form hbv-form">
+      <label>Organization / campaign name<input name="organization" required maxlength="150"></label>
+      <label>Contact person<input name="contactName" required maxlength="100"></label>
+      <label>Email address<input name="email" type="email" required></label>
+      <label>Phone number<input name="phone" type="tel" required placeholder="07XXXXXXXX"></label>
+      <label>Event type<select name="eventType" required><option value="">Select event type</option><option>Conference</option><option>Initiative</option><option>Workshop</option><option>Training</option></select></label>
+      <label>Event date<input name="eventDate" type="date" required></label>
+      <label>Expected attendees<input name="attendees" type="number" min="1" required placeholder="e.g. 80"></label>
+      <label>Event time<select name="eventTime" required><option value="">Select time</option><option>Morning</option><option>Evening</option><option>All day</option></select></label>
+      <label class="record-wide">Event description<textarea name="description" rows="3" required maxlength="1000" placeholder="e.g. Blood donation campaign with awareness talks for university students…"></textarea></label>
+    </div>
+    <div class="hbv-docs">
+      <div class="hbv-docs-head"><b>Documents for the review</b><small>PDF, JPG or PNG (the event plan can also be Word) · max 10 MB each</small></div>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Official booking request letter</b><small>Signed by the hospital management</small></span><input type="file" data-label="Official venue booking request letter" accept=".pdf,.png,.jpg,.jpeg" required><em>Choose file</em></label>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Event plan</b><small>Objectives, agenda and schedule</small></span><input type="file" data-label="Event plan" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" required><em>Choose file</em></label>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Hospital registration proof</b><small>License or official registration document</small></span><input type="file" data-label="Proof of organization registration" accept=".pdf,.png,.jpg,.jpeg" required><em>Choose file</em></label>
+    </div>
+    <label class="check-label terms"><input type="checkbox" required> I confirm the information and documents are accurate and accept the venue usage terms.</label>
+    <p class="form-error" id="hbvBookError" role="alert" hidden></p>
+    <div class="hb-dialog-actions"><button class="secondary-button" type="button" data-hbv-close>Cancel</button><button class="primary-button" type="submit" id="hbvBookSubmit">Send for review <span>→</span></button></div>
+  </form>
+</dialog>
+
 <!-- Hall booking: request details -->
 <dialog class="checkout hb-dialog" id="hbDetailsDialog" aria-labelledby="hbDetailsTitle">
   <div class="checkout-inner">
@@ -430,6 +482,7 @@
 <script src="/js/hall-bookings.js" asp-append-version="true"></script>
 <script src="/js/notifications.js" asp-append-version="true"></script>
 <script src="/js/hospital.js" asp-append-version="true"></script>
+<script src="/js/hospital-halls.js" asp-append-version="true"></script>
   <!-- BloodLink assistant (chatbot) — button at the bottom right -->
   <script src="/js/chatbot.js" asp-append-version="true" defer></script>
 </body></html>

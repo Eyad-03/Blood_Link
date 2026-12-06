@@ -25,10 +25,10 @@
 
   /* ---------- Status vocabulary ---------- */
   const STATUS = {
-    "Pending approval": { cls: "pending", label: "Pending review", next: "Waiting for the venue provider to review the request." },
+    "Pending approval": { cls: "pending", label: "Pending review", next: "Waiting for the conference supervisor to review the request." },
     "Approved": { cls: "payable", label: "Payment available", next: "Approved — pay now to confirm the booking." },
     "Paid": { cls: "verified", label: "Booking confirmed", next: "Paid and confirmed. Keep the receipt for reference." },
-    "Rejected": { cls: "rejected", label: "Request rejected", next: "Contact the venue provider for clarification." }
+    "Rejected": { cls: "rejected", label: "Request rejected", next: "Open Details to read the reason." }
   };
   const st = s => STATUS[s] || STATUS["Pending approval"];
 
@@ -199,6 +199,7 @@
   window.addEventListener("focus", loadRequests);
 
   window.renderHallBookings = render;
+  window.reloadHallBookings = loadRequests;   // used by hospital-halls.js after a new booking
   window.hallPaymentsDue = () => readRequests().filter(r => r.status === "Approved").length;
   render();
   loadRequests();

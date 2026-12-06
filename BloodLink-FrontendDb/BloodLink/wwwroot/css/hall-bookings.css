@@ -100,3 +100,75 @@ tr.hb-row-payable td:first-child{box-shadow:inset 3px 0 var(--blue)}
 @media(max-width:520px){.hb-detail-grid{grid-template-columns:1fr}.hb-dialog-actions>*{flex:1}}
 .hb-table .record-actions{flex-direction:column;align-items:stretch;gap:6px}
 .hb-table .record-action{text-align:center}
+/* =====================================================================
+   BOOK A HALL — venue list inside the hospital dashboard (hospital-halls.js)
+   ===================================================================== */
+.hbv-filters{display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(4,minmax(140px,1fr));gap:10px;padding:14px}
+.hbv-filters .search-input,.hbv-filters .select-control{width:100%;max-width:none;min-width:0}
+.hbv-filters .select-control{padding-left:13px;background-image:none}
+.hbv-toolbar{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 12px;color:var(--muted);font-size:13px}
+.hbv-toolbar b{color:var(--red);font-size:15px}
+.hbv-reset{border:0;background:none;color:var(--red);font:700 13px inherit;cursor:pointer}
+.hbv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.hbv-card{display:flex;flex-direction:column;border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-1);overflow:hidden;transition:transform .35s var(--ease),box-shadow .35s}
+.hbv-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-2)}
+.hbv-media{position:relative;height:170px;background:#efedf3;overflow:hidden}
+.hbv-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--ease)}
+.hbv-card:hover .hbv-media img{transform:scale(1.05)}
+.hbv-tag,.hbv-rating{position:absolute;top:12px;padding:5px 9px;border-radius:8px;background:#ffffffeb;font-size:11.5px;font-weight:700;box-shadow:0 3px 10px #0001}
+.hbv-tag{left:12px;color:var(--red)}
+.hbv-rating{right:12px;color:var(--amber)}
+.hbv-body{display:flex;flex-direction:column;flex:1;padding:16px 16px 14px}
+.hbv-body h3{margin:0;font:800 16px/1.35 Manrope,sans-serif;color:var(--ink)}
+.hbv-loc{margin:5px 0 12px;color:var(--muted);font-size:12.5px}
+.hbv-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.hbv-meta span{padding:6px 9px;border-radius:9px;background:var(--bg);color:var(--ink-2);font-size:12px;font-weight:600}
+.hbv-foot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.hbv-price{margin-right:auto;color:var(--muted);font-size:12px;font-weight:700}
+.hbv-price b{color:var(--red);font:800 20px Manrope,sans-serif}
+.hbv-price small{display:block;font-weight:500;font-size:11px;color:var(--faint)}
+.hbv-foot .secondary-button,.hbv-foot .primary-button{padding:9px 13px;font-size:13px;width:auto}
+.hbv-empty{grid-column:1/-1;padding:46px 20px;text-align:center;border:1px dashed var(--line);border-radius:var(--r-lg);background:#fff}
+.hbv-empty b{display:block;font-size:15px}.hbv-empty small{color:var(--muted)}
+
+/* Venue details dialog */
+.hbv-details{width:min(620px,calc(100vw - 28px))}
+.hbv-d-hero{position:relative;height:210px;background:#efedf3}
+.hbv-d-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hbv-d-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#13141ee0)}
+.hbv-d-hero .checkout-close{position:absolute;top:14px;right:14px;z-index:2;background:#ffffffe8}
+.hbv-d-title{position:absolute;left:22px;right:22px;bottom:16px;z-index:2;color:#fff}
+.hbv-d-title .section-kicker{color:#ffc4cf}
+.hbv-d-title h2{margin:4px 0 2px;font:800 23px Manrope,sans-serif}
+.hbv-d-title small{color:#e5e3ec}
+.hbv-d-desc{margin:0;color:var(--ink-2);line-height:1.7}
+.hbv-d-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.hbv-d-facts div{padding:12px;border:1px solid var(--line);border-radius:var(--r-md);background:#fbfbfd}
+.hbv-d-facts small{display:block;color:var(--muted);font-size:11.5px}
+.hbv-d-facts b{font-size:15px}
+.hbv-d-label{display:block;margin-bottom:8px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.8px}
+.hbv-chips{display:flex;flex-wrap:wrap;gap:7px}
+.hbv-chips span{padding:7px 11px;border-radius:10px;background:var(--bg);color:var(--ink-2);font-size:12.5px;font-weight:700}
+.hbv-chips.green span{background:var(--green-soft);color:var(--green)}
+
+/* Booking form dialog */
+.hbv-book{width:min(720px,calc(100vw - 28px))}
+.hbv-book-hall{margin:4px 0 0;color:var(--muted);font-size:13px}
+.hbv-notice{padding:11px 14px;border-radius:var(--r-sm);background:var(--amber-soft);color:#8a5b0c;font-size:13px;line-height:1.6}
+.hbv-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hbv-form .record-wide{grid-column:1/-1}
+.hbv-docs{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:#fbfbfd}
+.hbv-docs-head b{display:block}.hbv-docs-head small{color:var(--muted)}
+.hbv-upload{position:relative;display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px dashed #e3dfe9;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .2s,background .2s}
+.hbv-upload:hover{border-color:var(--red-line)}
+.hbv-upload.has-file{border-style:solid;border-color:#bfe5d3;background:var(--green-soft)}
+.hbv-upload-ic{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:var(--red-soft);color:var(--red);font-weight:800}
+.hbv-upload.has-file .hbv-upload-ic{background:#fff;color:var(--green)}
+.hbv-upload>span:nth-child(2){flex:1;min-width:0}
+.hbv-upload b{display:block;font-size:13px}.hbv-upload small{color:var(--muted);font-size:12px}
+.hbv-upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.hbv-upload em{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
+.hbv-upload.has-file em{color:var(--green)}
+
+@media(max-width:1100px){.hbv-filters{grid-template-columns:1fr 1fr}.hbv-filters .search-input:first-child{grid-column:1/-1}}
+@media(max-width:640px){.hbv-filters{grid-template-columns:1fr}.hbv-form{grid-template-columns:1fr}.hbv-d-facts{grid-template-columns:1fr 1fr}.hbv-upload em{max-width:90px}}

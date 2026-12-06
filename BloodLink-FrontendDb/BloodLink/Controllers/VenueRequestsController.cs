@@ -176,7 +176,7 @@ namespace BloodLink.Controllers
             return name.Length > 100 ? name.Substring(name.Length - 100) : name;
         }
 
-        // JSON shape used by hall.js (My Requests) and conference.js.
+        // JSON shape used by conference.js.
         // (Documents must be loaded with .Include.)
         public static object ToJson(VenueRequest v)
         {

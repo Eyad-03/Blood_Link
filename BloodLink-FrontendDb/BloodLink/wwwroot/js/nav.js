@@ -15,7 +15,7 @@
       main: [
         { text: "Home", href: "/" },
         { text: "Find Donors", href: "/Donor/Search" },
-        { text: "Halls", href: "/Hall" },
+        { text: "List your venue", href: "/Hall/List" },
         { text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
@@ -57,12 +57,12 @@
       main: [
         { text: "Home", href: "/" },
         { text: "Dashboard", href: "/Hospital" },
-        { text: "Halls", href: "/Hall" },
+        { text: "Book a hall", href: "/Hospital#hall-browse" },
         { text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
         { icon: "▦", text: "Hospital dashboard", small: "Stock, appointments, ads", href: "/Hospital" },
-        { icon: "▤", text: "My hall requests", small: "Track booking status", href: "/Hall/Requests" },
+        { icon: "▤", text: "My hall bookings", small: "Track and pay bookings", href: "/Hospital#hall-bookings" },
         { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
       ]
     },
@@ -72,7 +72,7 @@
       main: [
         { text: "Home", href: "/" },
         { text: "Admin console", href: "/Admin" },
-        { text: "Halls", href: "/Hall" },
+        { text: "List your venue", href: "/Hall/List" },
         { text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
@@ -86,7 +86,7 @@
       main: [
         { text: "Home", href: "/" },
         { text: "Conference desk", href: "/Conference" },
-        { text: "Halls", href: "/Hall" },
+        { text: "List your venue", href: "/Hall/List" },
         { text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [

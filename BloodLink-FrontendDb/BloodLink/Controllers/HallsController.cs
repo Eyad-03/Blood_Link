@@ -56,7 +56,7 @@ namespace BloodLink.Controllers
         [RequestSizeLimit(3 * UploadStorage.MaxBytes + 1_000_000)]   // 3 files of 10 MB + the form
         public async Task<IActionResult> Book([FromForm] HallBookingForm form)
         {
-            // The new page sends a form with files. An old copy of hall.js (kept in the browser cache)
+            // The new page sends a form with files. An old copy of the page script (kept in the browser cache)
             // sends JSON instead, so nothing is read and the hall id is 0 → tell the user to refresh.
             if (!Request.HasFormContentType)
                 return Error("This page is out of date. Press Ctrl + Shift + R and try again.");
@@ -176,7 +176,7 @@ namespace BloodLink.Controllers
             return status == HallBookingStatus.PendingApproval ? "Pending approval" : status.ToString();
         }
 
-        // JSON shape used by hall.js, hallRequests.js, hall-bookings.js and admin.js.
+        // JSON shape used by hall-bookings.js, hospital-halls.js, conference.js and admin.js.
         // (Hall and Documents must be loaded with .Include.)
         public static object ToJson(HallBooking b)
         {

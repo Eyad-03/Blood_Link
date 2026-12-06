@@ -259,3 +259,20 @@ footer{font-size:12px;flex-wrap:wrap}
   .details-columns{grid-template-columns:1fr;gap:16px}
   .details-foot{padding:12px 18px;flex-wrap:wrap}.details-foot .outline-btn{display:none}.details-foot .primary-btn{min-width:0;flex:1}
 }
+
+/* =====================================================================
+   LIST YOUR VENUE page (/Hall/List — venue-add.js)
+   ===================================================================== */
+.va-main{max-width:1000px;margin:0 auto;padding:30px 0 70px}
+.va-intro{margin:0 0 22px;max-width:none}
+.va-intro h1{font:800 34px/1.15 Manrope,sans-serif;letter-spacing:-1px;margin:14px 0 12px}
+.va-intro ul{margin-bottom:0}
+.va-card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:32px;box-shadow:0 20px 60px #1b2a440a}
+.va-done{text-align:center;padding:50px 32px}
+.va-done-mark{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#e8f8f0;color:var(--green);font-size:30px;font-weight:800}
+.va-done h2{font:800 26px Manrope,sans-serif;margin:16px 0 8px}
+.va-done p{color:#6f7a8c;font-size:14.5px;line-height:1.7;max-width:520px;margin:0 auto 22px}
+.va-done-actions{display:flex;justify-content:center;gap:10px}
+.va-card .outline-btn{display:inline-flex;align-items:center}
+@media(max-width:1050px){.va-main{padding:22px 22px 60px}.va-intro{margin:0 0 20px}}
+@media(max-width:700px){.va-main{padding:14px 12px 50px}.va-card{padding:20px 16px;border-radius:18px}.va-intro h1{font-size:26px}.va-done-actions{flex-direction:column}}
