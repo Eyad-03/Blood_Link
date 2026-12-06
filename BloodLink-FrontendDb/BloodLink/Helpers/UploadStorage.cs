@@ -2,7 +2,8 @@ namespace BloodLink.Helpers
 {
     // Where uploaded files are saved: <project>/App_Data/uploads/...
     // App_Data is NOT inside wwwroot, so nobody can open the files with a link.
-    // Only the admin (AdminPanelController.Document) can send them back.
+    // Only the admin (AdminPanelController.Document) can send them back,
+    // and hall booking files only go back through HallsController.Document.
     public static class UploadStorage
     {
         public const long MaxBytes = 10 * 1024 * 1024;   // 10 MB
@@ -14,6 +15,13 @@ namespace BloodLink.Helpers
             [".jpg"] = "image/jpeg",
             [".jpeg"] = "image/jpeg",
             [".png"] = "image/png"
+        };
+
+        // Hall booking documents may also be Word files (the "Event plan").
+        public static readonly Dictionary<string, string> HallBookingTypes = new(AllowedTypes)
+        {
+            [".doc"] = "application/msword",
+            [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         };
 
         public static string Root(IWebHostEnvironment env)

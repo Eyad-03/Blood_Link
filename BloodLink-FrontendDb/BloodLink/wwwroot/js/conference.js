@@ -242,7 +242,7 @@ function openDrawer(id) {
       <div class="wide"><span>Email</span><b>${esc(r.email)}</b></div>
       <div class="wide"><span>Description</span><b>${esc(r.description)}</b></div>
     </div></section>
-    <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d, i) => `<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}</small></div><button class="record-action print" data-preview="${i}">Preview</button></div>`).join("") || '<p class="hint">No documents attached.</p>'}</div></section>
+    <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d, i) => `<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}${d.uploaded ? "" : " · name only"}</small></div><button class="record-action print" data-preview="${i}">${d.uploaded ? "Open" : "Preview"}</button></div>`).join("") || '<p class="hint">No documents attached.</p>'}</div></section>
     <section class="drawer-section">${decision}</section>
     <div style="height:20px"></div>`;
 
@@ -272,7 +272,7 @@ $("drawer").addEventListener("click", async e => {
   const r = bookings.find(b => b.id === openId);
 
   const preview = e.target.closest("[data-preview]");
-  if (preview) { const d = r.documents[preview.dataset.preview]; openDoc(d.label, d.fileName, r.organization); return; }
+  if (preview) { openBookingDoc(r.documents[preview.dataset.preview], r.organization); return; }
 
   const button = e.target.closest("[data-act]");
   if (!button) return;
@@ -294,9 +294,27 @@ $("drawer").addEventListener("click", async e => {
   openDrawer(id);   // show the new status
 });
 
-/* ---------------- Document preview (demo) ---------------- */
-function openDoc(title, file, owner) {
-  $("docSheet").innerHTML = `<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(file)}</small></div><h4>${esc(title)}</h4><p>Issued to <b>${esc(owner)}</b></p><div class="doc-lines">${"<i></i>".repeat(11)}</div><div class="doc-stamp">ON FILE</div><p class="hint" style="margin-top:22px">Demo preview — connect file storage to show the real uploaded document.</p><button class="ghost-button" id="closeDoc">Close preview</button>`;
+/* ---------------- Document preview ----------------
+   GET /api/halls/documents/{id} returns the real uploaded file (needs our token, so we use Api.file).
+   PDF and images open inside the page; Word files get a Download button. */
+let docUrl = null;
+async function openBookingDoc(d, owner) {
+  // Old requests (sent before file upload was added) only have the file name.
+  if (!d.uploaded) {
+    showDoc(d.label, d.fileName, owner, `<p class="hint">This request was sent before file upload was added, so only the file name was saved. Ask the requester to send the file again.</p>`);
+    return;
+  }
+  let blob;
+  try { blob = await Api.file(`/api/halls/documents/${d.id}`); } catch (err) { toast(err.message); return; }
+  if (docUrl) URL.revokeObjectURL(docUrl);
+  docUrl = URL.createObjectURL(blob);
+  const view = blob.type.startsWith("image/") ? `<img src="${docUrl}" alt="${esc(d.label)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#f7f6fa">`
+    : blob.type === "application/pdf" ? `<iframe src="${docUrl}" title="${esc(d.label)}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:12px"></iframe>`
+    : `<p class="hint">This file type cannot be shown in the browser. Download it to open it.</p>`;
+  showDoc(d.label, d.fileName, owner, view + `<a class="ghost-button" href="${docUrl}" download="${esc(d.fileName)}" style="margin-top:14px">Download</a>`);
+}
+function showDoc(title, file, owner, content) {
+  $("docSheet").innerHTML = `<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(file)}</small></div><h4>${esc(title)}</h4><p>Sent by <b>${esc(owner)}</b></p>${content}<div style="margin-top:14px"><button class="ghost-button" id="closeDoc">Close preview</button></div>`;
   $("docModal").classList.add("open"); $("docModal").setAttribute("aria-hidden", "false");
 }
 function closeDoc() { $("docModal").classList.remove("open"); $("docModal").setAttribute("aria-hidden", "true"); }

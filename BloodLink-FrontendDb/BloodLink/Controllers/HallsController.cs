@@ -10,8 +10,9 @@ namespace BloodLink.Controllers
 {
     // Halls that can be booked for campaigns and conferences.
     //   GET  /api/halls                       list of halls (anyone)
-    //   POST /api/halls/bookings              send a booking request
+    //   POST /api/halls/bookings              send a booking request (with the 3 documents)
     //   GET  /api/halls/bookings/mine         my booking requests
+    //   GET  /api/halls/documents/{docId}     open one uploaded document
     //
     // APPROVAL: the conference supervisor approves / rejects bookings (ConferencePanelController.cs).
     // PAYMENT: after the supervisor approves a booking, the user pays it.
@@ -19,7 +20,12 @@ namespace BloodLink.Controllers
     // When the payment succeeds it sets: booking.Status = HallBookingStatus.Paid; booking.PaidAt = DateTime.UtcNow;
     public class HallsController : BaseController
     {
-        public HallsController(BloodLinkDbContext db) : base(db) { }
+        private readonly IWebHostEnvironment env;
+
+        public HallsController(BloodLinkDbContext db, IWebHostEnvironment env) : base(db)
+        {
+            this.env = env;
+        }
 
         // (The Hall pages themselves are returned by HallController, without "s".)
         [HttpGet("/api/halls")]
@@ -47,7 +53,8 @@ namespace BloodLink.Controllers
 
         [Authorize]
         [HttpPost("/api/halls/bookings")]
-        public IActionResult Book([FromBody] HallBookingForm form)
+        [RequestSizeLimit(3 * UploadStorage.MaxBytes + 1_000_000)]   // 3 files of 10 MB + the form
+        public async Task<IActionResult> Book([FromForm] HallBookingForm form)
         {
             var hall = db.Halls.Find(form.HallId);
             if (hall == null) return Error("Hall not found.", 404);
@@ -55,9 +62,19 @@ namespace BloodLink.Controllers
             var eventDate = Format.ParseDate(form.EventDate);
             if (eventDate == null || eventDate <= DateOnly.FromDateTime(DateTime.Now))
                 return Error("Please choose an event date from tomorrow onwards.");
-            if (form.Documents.Count == 0)
-                return Error("Please attach all required documents.");
 
+            // ---- 1. Check the files before saving anything ----
+            if (form.Files.Count == 0 || form.Files.Count != form.Labels.Count)
+                return Error("Please attach all required documents.");
+            foreach (var file in form.Files)
+            {
+                if (file.Length == 0) return Error($"The file {file.FileName} is empty.");
+                if (file.Length > UploadStorage.MaxBytes) return Error($"The file {file.FileName} is larger than 10 MB.");
+                string ext = Path.GetExtension(file.FileName).ToLower();
+                if (!UploadStorage.HallBookingTypes.ContainsKey(ext)) return Error($"{file.FileName}: only PDF, JPG, PNG or Word files are allowed.");
+            }
+
+            // ---- 2. Save the booking (so it gets an Id) ----
             var booking = new HallBooking
             {
                 HallId = hall.Id,
@@ -74,15 +91,66 @@ namespace BloodLink.Controllers
                 Price = hall.Price,
                 Status = HallBookingStatus.PendingApproval
             };
-            // Only the file names are saved (the files themselves are not uploaded in this version).
-            foreach (var doc in form.Documents)
-                booking.Documents.Add(new HallBookingDocument { Label = doc.Label, FilePath = doc.FileName });
-
+            for (int i = 0; i < form.Files.Count; i++)
+                booking.Documents.Add(new HallBookingDocument { Label = form.Labels[i], FilePath = "uploading" });
             db.HallBookings.Add(booking);
+            db.SaveChanges();
+
+            // ---- 3. Save every file: App_Data/uploads/hall-7/12/letter.pdf ----
+            //      (hall-<booking id>/<document id>/<the original file name>)
+            var docs = booking.Documents.ToList();
+            for (int i = 0; i < form.Files.Count; i++)
+            {
+                var file = form.Files[i];
+                string relativePath = Path.Combine($"hall-{booking.Id}", docs[i].Id.ToString(), SafeFileName(file.FileName));
+                string fullPath = UploadStorage.FullPath(env, relativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+                using (var stream = new FileStream(fullPath, FileMode.Create))
+                {
+                    await file.CopyToAsync(stream);
+                }
+                docs[i].FilePath = relativePath;
+            }
             db.SaveChanges();
 
             booking.Hall = hall;
             return Json(ToJson(booking));
+        }
+
+        // Opens an uploaded booking document.
+        // Allowed: the person who sent the request, the conference supervisor and the admin.
+        [Authorize]
+        [HttpGet("/api/halls/documents/{docId}")]
+        public IActionResult Document(int docId)
+        {
+            var doc = db.HallBookingDocuments.Include(d => d.HallBooking).FirstOrDefault(d => d.Id == docId);
+            if (doc == null) return Error("The file was not found.", 404);
+
+            bool allowed = User.IsInRole("Admin") || User.IsInRole("ConferenceSupervisor") || doc.HallBooking.RequestedById == CurrentUserId;
+            if (!allowed) return Error("You don't have access to this file.", 403);
+
+            // Requests sent before file upload was added only have the file name.
+            if (!IsUploaded(doc)) return Error("This document was not uploaded (only its name was saved).", 404);
+            string fullPath = UploadStorage.FullPath(env, doc.FilePath);
+            if (!System.IO.File.Exists(fullPath)) return Error("The file is missing on the server.", 404);
+
+            string ext = Path.GetExtension(fullPath).ToLower();
+            string contentType = UploadStorage.HallBookingTypes.GetValueOrDefault(ext, "application/octet-stream");
+            return PhysicalFile(fullPath, contentType);
+        }
+
+        // A real uploaded file has a path like "hall-7/12/letter.pdf".
+        public static bool IsUploaded(HallBookingDocument doc)
+        {
+            return doc.FilePath.StartsWith("hall-");
+        }
+
+        // "../my letter?.pdf" → "my letter_.pdf"  (no folders, no strange characters)
+        private static string SafeFileName(string name)
+        {
+            name = Path.GetFileName(name);
+            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            return name.Length > 100 ? name.Substring(name.Length - 100) : name;
         }
 
         [Authorize]
@@ -124,7 +192,8 @@ namespace BloodLink.Controllers
                 eventTime = b.EventTime ?? "",
                 attendees = b.Attendees,
                 description = b.Description ?? "",
-                documents = b.Documents.Select(d => new { label = d.Label, fileName = d.FilePath }),
+                // uploaded = false for old requests that only saved the file name
+                documents = b.Documents.Select(d => new { id = d.Id, label = d.Label, fileName = Path.GetFileName(d.FilePath), uploaded = IsUploaded(d) }),
                 status = StatusText(b.Status),
                 adminNote = b.AdminNote ?? "",
                 paymentMethod = b.PaymentMethod ?? "",

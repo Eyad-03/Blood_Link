@@ -57,9 +57,17 @@ $("bookingForm").addEventListener("submit",async e=>{
  const fd=new FormData(form);const fileInputs=[...form.querySelectorAll('input[type="file"]')];
  for(const input of fileInputs){const file=input.files[0];if(!file){showToast("Please attach all required documents.");return}if(file.size>10*1024*1024){showToast(`File ${file.name} is larger than 10MB.`);return}}
  const hall=halls.find(h=>h.id===Number($("selectedHallId").value));
- // POST /api/halls/bookings — only the document file names are sent in this version.
- const request={hallId:hall.id,organization:fd.get("organization"),contactName:fd.get("contactName"),email:fd.get("email"),phone:fd.get("phone"),eventType:fd.get("eventType"),eventDate:fd.get("eventDate"),attendees:Number(fd.get("attendees")),eventTime:fd.get("eventTime"),description:fd.get("description"),documents:fileInputs.map(i=>({label:i.parentElement.querySelector("b").textContent,fileName:i.files[0].name}))};
- try{await Api.post("/api/halls/bookings",request)}catch(err){showToast(err.message);return}
+ // POST /api/halls/bookings — the form AND the 3 files are sent together (multipart/form-data).
+ const request=new FormData();
+ request.append("hallId",hall.id);
+ ["organization","contactName","email","phone","eventType","eventDate","attendees","eventTime","description"].forEach(name=>request.append(name,fd.get(name)||""));
+ fileInputs.forEach(input=>{
+  request.append("files",input.files[0]);                                    // the file itself
+  request.append("labels",input.parentElement.querySelector("b").textContent.replace("*","").trim());   // its name, e.g. "Event plan"
+ });
+ const submitBtn=form.querySelector('[type="submit"]');if(submitBtn)submitBtn.disabled=true;
+ try{await Api.upload("/api/halls/bookings",request)}catch(err){showToast(err.message);return}
+ finally{if(submitBtn)submitBtn.disabled=false}
  await loadRequests();form.reset();document.querySelectorAll(".file-name").forEach(el=>el.textContent="Choose a file");closeModal("bookingModal");renderRequests();showToast("Your request has been submitted. Your documents will be reviewed before payment is enabled.");openModal("requestsModal");
 });
 $("myBookingsBtn").addEventListener("click",async()=>{if(!Api.isLoggedIn()){showToast("Please sign in to see your requests.");return}await loadRequests();openModal("requestsModal")});

@@ -1,6 +1,8 @@
 namespace BloodLink.Models.Forms
 {
     // Booking form on the Hall page (hall.js).
+    // It is sent as "multipart/form-data" (like an HTML form with files), not as JSON,
+    // because it carries the uploaded documents.
     public class HallBookingForm
     {
         public int HallId { get; set; }
@@ -13,13 +15,10 @@ namespace BloodLink.Models.Forms
         public int Attendees { get; set; }
         public string? EventTime { get; set; }
         public string? Description { get; set; }
-        public List<HallDocumentForm> Documents { get; set; } = new();
-    }
 
-    public class HallDocumentForm
-    {
-        public string Label { get; set; } = "";
-        public string FileName { get; set; } = "";
+        // The documents: Files[0] goes with Labels[0], Files[1] with Labels[1], ...
+        public List<IFormFile> Files { get; set; } = new();
+        public List<string> Labels { get; set; } = new();
     }
 
     // Admin decision on a booking / report / account / user.

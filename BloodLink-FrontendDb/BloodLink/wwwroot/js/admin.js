@@ -242,7 +242,7 @@ function bookingDrawer(r){
    <div><span>Attendees</span><b>${Number(r.attendees)||0} people</b></div><div><span>Booking fee</span><b>${Number(r.price)||0} JOD${r.paymentMethod?` · paid by ${esc(r.paymentMethod)}`:""}</b></div>
    <div><span>Contact</span><b>${esc(r.contactName)}</b></div><div><span>Phone</span><b>${esc(r.phone)}</b></div>
    <div class="wide"><span>Email</span><b>${esc(r.email)}</b></div><div class="wide"><span>Description</span><b>${esc(r.description)}</b></div></div></section>
-  <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d,i)=>`<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}</small></div><button class="record-action print" data-preview="${i}">Preview</button></div>`).join("")||'<p class="hint">No documents attached.</p>'}</div></section>
+  <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d,i)=>`<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}${d.uploaded?"":" · name only"}</small></div><button class="record-action print" data-preview="${i}">${d.uploaded?"Open":"Preview"}</button></div>`).join("")||'<p class="hint">No documents attached.</p>'}</div></section>
   ${r.status==="Completed"?`<section class="drawer-section"><div class="final-banner done"><span>${ICON.star}</span><div><b>Booking completed</b><br>${esc(r.adminNote||"The requester can see this booking as completed.")}</div></div></section>`
    :r.status==="Rejected"?`<section class="drawer-section"><div class="final-banner no"><span>${ICON.x}</span><div><b>Request rejected</b><br>${esc(r.adminNote||"No reason recorded.")}</div></div></section>`
    :`<section class="drawer-section"><h3>Decision <small>view only</small></h3>
@@ -316,7 +316,7 @@ $("drawer").addEventListener("click",async e=>{
  const chk=e.target.closest("[data-check]"),prev=e.target.closest("[data-preview]"),act=e.target.closest("[data-act]");
  if(prev){
   if(kind==="account"){const item=accounts.find(a=>a.id===id);openUploadedDoc(item.docs[prev.dataset.preview],item.name);return}
-  const item=allBookings().find(b=>b.id===id),d=item.documents[prev.dataset.preview];openDoc(d.label,d.fileName,item.organization);return}
+  const item=allBookings().find(b=>b.id===id);openBookingDoc(item.documents[prev.dataset.preview],item.organization);return}
  if(chk){
   const a=accounts.find(x=>x.id===id),d=a.docs[chk.dataset.check];
   // PUT /api/admin/accounts/{id}/docs/{docId} — tick / untick one document
@@ -367,6 +367,20 @@ async function openUploadedDoc(d,owner){
  const view=blob.type.startsWith("image/")?`<img src="${docUrl}" alt="${esc(d.name)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#f7f6fa">`
   :`<iframe src="${docUrl}" title="${esc(d.name)}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:12px"></iframe>`;
  $("docSheet").innerHTML=`<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(d.file)} · ${esc(d.size)}</small></div><h4>${esc(d.name)}</h4><p>Uploaded by <b>${esc(owner)}</b></p>${view}<div style="display:flex;gap:10px;margin-top:16px"><a class="ghost-button" href="${docUrl}" download="${esc(d.file)}">Download</a><button class="ghost-button" id="closeDoc">Close preview</button></div>`;
+ $("docModal").classList.add("open");$("docModal").setAttribute("aria-hidden","false");
+}
+/* A hall booking document — GET /api/halls/documents/{id} (the admin can open it, but not change the booking).
+   Old requests (sent before file upload was added) only have the file name → the demo preview. */
+async function openBookingDoc(d,owner){
+ if(!d.uploaded){openDoc(d.label,d.fileName,owner);return}
+ let blob;
+ try{blob=await Api.file(`/api/halls/documents/${d.id}`)}catch(err){toast(err.message);return}
+ if(docUrl)URL.revokeObjectURL(docUrl);
+ docUrl=URL.createObjectURL(blob);
+ const view=blob.type.startsWith("image/")?`<img src="${docUrl}" alt="${esc(d.label)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#f7f6fa">`
+  :blob.type==="application/pdf"?`<iframe src="${docUrl}" title="${esc(d.label)}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:12px"></iframe>`
+  :`<p class="hint">This file type cannot be shown in the browser. Download it to open it.</p>`;
+ $("docSheet").innerHTML=`<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(d.fileName)}</small></div><h4>${esc(d.label)}</h4><p>Sent by <b>${esc(owner)}</b></p>${view}<div style="display:flex;gap:10px;margin-top:16px"><a class="ghost-button" href="${docUrl}" download="${esc(d.fileName)}">Download</a><button class="ghost-button" id="closeDoc">Close preview</button></div>`;
  $("docModal").classList.add("open");$("docModal").setAttribute("aria-hidden","false");
 }
 function closeDoc(){$("docModal").classList.remove("open");$("docModal").setAttribute("aria-hidden","true")}
