@@ -90,24 +90,34 @@ function renderHalls() {
 function showDetails(id) {
   const h = halls.find(x => x.id === Number(id));
   if (!h) return;
+  // 3 parts: the photo with the name on it · details (scrolls) · price + buttons (always visible)
   $("detailsBody").innerHTML = `
-    <div class="details-hero"><img src="${esc(h.image)}" alt="${esc(h.name)}">${h.tag ? `<span class="image-tag ${h.tagClass}">${esc(h.tag)}</span>` : ""}</div>
-    <div class="details-content">
-      <span class="eyebrow">${esc(h.entity)} · ${esc(h.governorate)}</span>
-      <h2 id="detailsTitle">${esc(h.name)}</h2>
-      <div class="hall-location"><span>●</span>${esc(h.location)}</div>
+    <div class="details-hero">
+      <img src="${esc(h.image)}" alt="${esc(h.name)}">
+      ${h.tag ? `<span class="image-tag ${h.tagClass}">${esc(h.tag)}</span>` : ""}
+      <div class="details-hero-text">
+        <span class="eyebrow">${esc(h.entity)} · ${esc(h.governorate)}</span>
+        <h2 id="detailsTitle">${esc(h.name)}</h2>
+        <div class="hall-location"><span>●</span>${esc(h.location)}</div>
+      </div>
+    </div>
+    <div class="details-scroll">
       <p>${esc(h.description)}</p>
       <div class="details-facts">
-        <div><span>Capacity</span><b>${h.capacity} people</b></div>
-        <div><span>Price</span><b>${money(h.price)}</b></div>
-        <div><span>Rating</span><b>${h.rating > 0 ? "★ " + h.rating : "New venue"}</b></div>
-        <div><span>Events</span><b>${h.events.length} types</b></div>
+        <div class="details-fact"><i>♙</i><div><span>Capacity</span><b>${h.capacity} people</b></div></div>
+        <div class="details-fact"><i>★</i><div><span>Rating</span><b>${h.rating > 0 ? h.rating + " / 5" : "New venue"}</b></div></div>
+        <div class="details-fact"><i>▣</i><div><span>Event types</span><b>${h.events.length} types</b></div></div>
+        <div class="details-fact"><i>✓</i><div><span>Facilities</span><b>${h.features.length} included</b></div></div>
       </div>
-      <span class="choice-title">Event types</span>
-      <div class="details-tags">${h.events.map(e => `<span>${esc(e)}</span>`).join("")}</div>
-      <span class="choice-title">Facilities</span>
-      <div class="details-tags">${h.features.map(f => `<span>✓ ${esc(f)}</span>`).join("") || "<span>Basic equipment</span>"}</div>
-      <div class="modal-actions"><button type="button" class="outline-btn" data-close="detailsModal">Close</button><button type="button" class="primary-btn" data-book="${h.id}">Book this venue <span>→</span></button></div>
+      <div class="details-columns">
+        <div><h4>Suitable for</h4><div class="details-tags">${h.events.map(e => `<span>${esc(e)}</span>`).join("")}</div></div>
+        <div><h4>Facilities</h4><div class="details-tags green">${h.features.map(f => `<span>✓ ${esc(f)}</span>`).join("") || "<span>Basic equipment</span>"}</div></div>
+      </div>
+    </div>
+    <div class="details-foot">
+      <div class="details-price"><b>${h.price}</b><em>JOD</em><small>per event / day</small></div>
+      <button type="button" class="outline-btn" data-close="detailsModal">Close</button>
+      <button type="button" class="primary-btn" data-book="${h.id}">Book this venue <span>→</span></button>
     </div>`;
   openModal("detailsModal");
 }
