@@ -1463,3 +1463,6 @@ body {
         flex:1;
     }
 }
+/* Donor-only parts of the profile (donations card, sidebar link, hero chips).
+   profile.js adds "not-donor" to <body> for every role except Donor. */
+.not-donor [data-donor-only]{display:none!important}

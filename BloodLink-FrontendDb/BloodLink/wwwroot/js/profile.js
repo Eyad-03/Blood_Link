@@ -4,6 +4,11 @@
   /* ---------- helpers ---------- */
   var $ = function (id) { return document.getElementById(id); };
   Api.requireLogin();
+
+  // The donations part (card, sidebar link, hero chips) is only for donors.
+  // For other roles (e.g. Recipient) the class "not-donor" hides everything marked data-donor-only (profile.css).
+  var currentUser = Api.getUser() || {};
+  if (currentUser.role !== 'Donor') document.body.classList.add('not-donor');
   var ML_PER_DONATION = 450;
   var BAG_GOAL = 10; // donations needed to fill the bag
   var CERT_GOAL = 5; // donations needed to earn the emailed certificate
