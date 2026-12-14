@@ -32,9 +32,10 @@
       <a href="#venues" data-target="venues">Venues</a>
       <a href="/Home/Ads">Announcements</a>
       <a href="#about" data-target="about">About us</a>
-      <div class="nav-mobile-actions"><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Join BloodLink <span>→</span></a></div>
+      <div class="nav-mobile-actions"><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Sign up <span>→</span></a></div>
     </nav>
-    <div class="nav-actions"><a href="/Account/Register" class="nav-cta" data-magnetic>Get started <span>→</span></a></div>
+    <!-- Not signed in: "Log in" + "Sign up".  Signed in: nav.js replaces both with "My dashboard". -->
+    <div class="nav-actions"><a href="/Account/Login" class="login-link nav-login">Log in</a><a href="/Account/Register" class="nav-cta" data-magnetic>Sign up <span>→</span></a></div>
   </header>
   <script src="/js/nav.js" asp-append-version="true"></script>
 

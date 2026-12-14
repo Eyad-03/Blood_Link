@@ -88,6 +88,9 @@ button{font:inherit;color:inherit}
 .login-link{font-size:14px;font-weight:600;color:var(--muted);transition:color .2s}
 .login-link:hover{color:var(--red)}
 .nav-actions{gap:22px}
+/* "Log in" button next to "Sign up" (only when not signed in) */
+.nav-login{padding:11px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.nav-login:hover{border-color:#e3c4cb;color:var(--red)}
 .nav-cta{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 6px 16px #c9183530;transition:transform .35s var(--ease),background .2s}
 .nav-cta:hover{background:var(--red-dark)}
 .nav-cta span{font-size:15px}
@@ -517,8 +520,7 @@ button{font:inherit;color:inherit}
   .visual-card b{font-size:12px}
   .visual-card small{font-size:11px}
   .tiny-icon,.check-icon{width:30px;height:30px}
-  .nav-actions .nav-cta{font-size:0;gap:0;padding:10px 12px}
-  .nav-actions .nav-cta span{font-size:17px}
+  .nav-actions .nav-cta{gap:6px;padding:10px 12px}
   .impact-metrics{grid-template-columns:1fr}
   .metric-card{min-height:0;padding:22px}
   .metric-symbol{margin-bottom:16px}
