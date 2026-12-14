@@ -144,6 +144,7 @@
     byId("hbCoTitle").textContent = r.hallName || "Hall booking";
     byId("hbCoMeta").textContent = `${r.id} · ${dateLabel(r.eventDate)}${r.eventTime ? " · " + r.eventTime : ""}`;
     byId("hbCoTotal").textContent = money(r.price);
+    showSplit(r.price);
     byId("hbPayAmount").textContent = money(r.price);
     byId("hbPayError").hidden = true;
     byId("hbTerms").checked = false;
@@ -153,6 +154,17 @@
     else StripePay.mount(byId("hbCard"), byId("hbPayError"))
       .then(c => { hbCard = c; })
       .catch(err => { byId("hbPayError").hidden = false; byId("hbPayError").textContent = err.message; byId("hbPayButton").disabled = true; });
+  }
+
+  // The split of the payment: 70% goes to the venue, 30% to BloodLink (the server does the real split).
+  let hallSharePercent = 70;
+  Api.get("/api/payments/config").then(c => { hallSharePercent = Number(c.hallSharePercent) || 70; }).catch(() => {});
+  function showSplit(price) {
+    const hall = Math.round(Number(price) * hallSharePercent) / 100;
+    payDlg.querySelectorAll("[data-hb-share]").forEach(el => el.textContent = hallSharePercent);
+    payDlg.querySelectorAll("[data-hb-fee]").forEach(el => el.textContent = 100 - hallSharePercent);
+    byId("hbSplitHall").textContent = money(hall);
+    byId("hbSplitFee").textContent = money(Math.round((Number(price) - hall) * 100) / 100);
   }
 
   // Visa payment with Stripe — POST /api/payments/hall-booking/{id} (the server takes the price from the database).

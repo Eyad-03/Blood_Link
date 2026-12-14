@@ -5,6 +5,7 @@ using BloodLink.Models.Forms;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace BloodLink.Controllers
 {
@@ -54,6 +55,16 @@ namespace BloodLink.Controllers
             if (string.IsNullOrWhiteSpace(form.ContactName) || string.IsNullOrWhiteSpace(form.Email) || string.IsNullOrWhiteSpace(form.Phone))
                 return Error("Please enter the contact person, email and phone.");
 
+            // Bank details: the hall's 70% of every booking is paid to this account
+            string iban = (form.Iban ?? "").Replace(" ", "").ToUpper();
+            string swift = (form.SwiftCode ?? "").Replace(" ", "").ToUpper();
+            if (string.IsNullOrWhiteSpace(form.BankAccountHolder) || string.IsNullOrWhiteSpace(form.BankName))
+                return Error("Please enter the bank name and the account holder name.");
+            if (!IsValidJordanIban(iban))
+                return Error("The IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO, e.g. JO94 CBJO 0010 0000 0000 0131 0003 02.");
+            if (swift != "" && !Regex.IsMatch(swift, "^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$"))
+                return Error("The SWIFT / BIC code is not valid (8 or 11 letters and numbers).");
+
             // ---- 2. Check the files before saving anything ----
             if (form.Photo == null || form.Photo.Length == 0) return Error("Please add a photo of the venue.");
             if (form.Photo.Length > UploadStorage.MaxBytes) return Error("The photo is larger than 10 MB.");
@@ -88,6 +99,10 @@ namespace BloodLink.Controllers
                 ContactRole = form.ContactRole,
                 Email = form.Email.Trim(),
                 Phone = form.Phone.Trim(),
+                BankAccountHolder = form.BankAccountHolder.Trim(),
+                BankName = form.BankName.Trim(),
+                Iban = iban,
+                SwiftCode = swift == "" ? null : swift,
                 PhotoPath = "uploading"
             };
             for (int i = 0; i < form.Files.Count; i++)
@@ -168,6 +183,24 @@ namespace BloodLink.Controllers
             }
         }
 
+        // A Jordanian IBAN: "JO" + 2 check digits + 4 letters (bank) + 22 letters/numbers = 30 characters.
+        // The 2 check digits are tested the official way ("mod 97"), so a mistyped number is caught.
+        public static bool IsValidJordanIban(string iban)
+        {
+            if (!Regex.IsMatch(iban, "^JO[0-9]{2}[A-Z]{4}[0-9A-Z]{22}$")) return false;
+
+            // Move the first 4 characters to the end, turn letters into numbers (A=10 ... Z=35),
+            // and the whole number divided by 97 must leave 1.
+            string moved = iban.Substring(4) + iban.Substring(0, 4);
+            int rest = 0;
+            foreach (char c in moved)
+            {
+                string digits = char.IsLetter(c) ? (c - 'A' + 10).ToString() : c.ToString();
+                foreach (char d in digits) rest = (rest * 10 + (d - '0')) % 97;
+            }
+            return rest == 1;
+        }
+
         // "../my letter?.pdf" → "my letter_.pdf"  (no folders, no strange characters)
         private static string SafeFileName(string name)
         {
@@ -198,6 +231,10 @@ namespace BloodLink.Controllers
                 contactRole = v.ContactRole ?? "",
                 email = v.Email,
                 phone = v.Phone,
+                bankAccountHolder = v.BankAccountHolder,
+                bankName = v.BankName,
+                iban = v.Iban,
+                swiftCode = v.SwiftCode ?? "",
                 photoUrl = $"/api/venues/photo/{v.Id}",
                 documents = v.Documents.Select(d => new { id = d.Id, label = d.Label, fileName = Path.GetFileName(d.FilePath) }),
                 status = v.Status.ToString(),            // Pending | Approved | Rejected

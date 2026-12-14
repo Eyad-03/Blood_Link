@@ -42,6 +42,24 @@ namespace BloodLink.Models.Entities
 
         public bool IsActive { get; set; } = true;
 
+        // ---- Where the hall's 70% of every booking goes (copied from the "List your venue" request) ----
+        [MaxLength(100)]
+        public string? BankAccountHolder { get; set; }
+
+        [MaxLength(100)]
+        public string? BankName { get; set; }
+
+        [MaxLength(34)]
+        public string? Iban { get; set; }               // e.g. JO94CBJO0010000000000131000302
+
+        [MaxLength(11)]
+        public string? SwiftCode { get; set; }
+
+        // The hall's Stripe Connect account ("acct_...") that receives the 70%.
+        // Created when the conference supervisor approves the venue (Helpers/StripeApi.cs).
+        [MaxLength(100)]
+        public string? StripeAccountId { get; set; }
+
         public ICollection<HallBooking> Bookings { get; set; } = new List<HallBooking>();
     }
 
@@ -97,6 +115,14 @@ namespace BloodLink.Models.Entities
         // The Stripe payment (pi_...) that paid for this booking.
         [MaxLength(100)]
         public string? PaymentIntentId { get; set; }
+
+        // ---- How the payment was split (saved when the booking is paid) ----
+        public decimal HallShare { get; set; }          // 70% → sent to the hall's Stripe account
+        public decimal PlatformFee { get; set; }        // 30% → stays with BloodLink
+
+        // The Stripe transfer ("tr_...") that sent the hall its share. Empty = not sent yet.
+        [MaxLength(100)]
+        public string? StripeTransferId { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

@@ -209,9 +209,29 @@ function renderHalls() {
       <td>${mine.filter(b => b.status === "Pending approval").length}</td>
       <td>${upcoming.filter(b => b.hallId === h.id).length}</td>
       <td><b>${paidTotal}</b> JOD</td>
+      <td>${h.stripeConnected
+        ? `<span class="status-pill approved">Connected</span>${h.iban ? `<small class="cell-subtext">${esc(h.bankName)} · ${esc(maskIban(h.iban))}</small>` : ""}`
+        : `<button class="record-action verify" data-connect-hall="${h.id}">Connect to Stripe</button>`}</td>
     </tr>`;
-  }).join("") || '<tr><td colspan="8" class="empty-records">No halls yet.</td></tr>';
+  }).join("") || '<tr><td colspan="9" class="empty-records">No halls yet.</td></tr>';
 }
+
+// "JO94CBJO0010000000000131000302" → "JO94 •••• 0302" (short version for the table)
+const maskIban = iban => iban.length > 8 ? `${iban.slice(0, 4)} •••• ${iban.slice(-4)}` : iban;
+// "JO94CBJO..." → "JO94 CBJO 0010 ..." (easier to read)
+const groupIban = iban => String(iban || "").replace(/(.{4})(?=.)/g, "$1 ");
+
+// Halls → "Connect to Stripe": creates the hall's Stripe account so it can receive its 70%.
+// POST /api/conference/halls/{id}/stripe
+$("hallsBody").addEventListener("click", async e => {
+  const button = e.target.closest("[data-connect-hall]");
+  if (!button) return;
+  button.disabled = true; button.textContent = "Connecting…";
+  try { await Api.post(`/api/conference/halls/${button.dataset.connectHall}/stripe`, {}); }
+  catch (err) { toast(err.message); button.disabled = false; button.textContent = "Connect to Stripe"; return; }
+  toast("The hall is connected to Stripe — it now receives its share of every booking.");
+  await loadAll();
+});
 
 /* ---------------- New venue requests ---------------- */
 const VENUE_PILL = { Pending: ["pending", "Under review"], Approved: ["approved", "Approved · listed"], Rejected: ["rejected", "Rejected"] };
@@ -245,7 +265,7 @@ async function openVenueDrawer(number) {
     ? `<div class="final-banner no"><span>${ICON.x}</span><div><b>Request rejected</b><br>${esc(v.note || "No reason recorded.")}</div></div>`
     : `<h3>Message to the venue owner <small>required to reject</small></h3>
        <textarea class="note-field" id="decisionNote" placeholder="Shown in the owner's “My Requests”…"></textarea>
-       <p class="hint">Approving creates the hall on the booking page with this photo, price and capacity.</p>`;
+       <p class="hint">Approving creates the hall on the booking page with this photo, price and capacity, and connects it to Stripe so it receives 70% of every booking.</p>`;
 
   $("drawerBody").innerHTML = `
     <header class="drawer-head"><svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
@@ -266,6 +286,12 @@ async function openVenueDrawer(number) {
       <div><span>Job title</span><b>${esc(v.contactRole) || "—"}</b></div>
       <div><span>Phone</span><b>${esc(v.phone)}</b></div>
       <div><span>Email</span><b>${esc(v.email)}</b></div>
+    </div></section>
+    <section class="drawer-section"><h3>Bank details <small>the hall receives 70% of every booking here</small></h3><div class="info-grid">
+      <div><span>Account holder</span><b>${esc(v.bankAccountHolder) || "—"}</b></div>
+      <div><span>Bank</span><b>${esc(v.bankName) || "—"}</b></div>
+      <div class="wide"><span>IBAN</span><b style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em">${esc(groupIban(v.iban)) || "—"}</b></div>
+      <div class="wide"><span>SWIFT / BIC</span><b>${esc(v.swiftCode) || "—"}</b></div>
     </div></section>
     <section class="drawer-section"><h3>Documents <small>${docs.length} attached</small></h3><div class="doc-list">${docs.map((d, i) => `<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}</small></div><button class="record-action print" data-venue-doc="${i}">Open</button></div>`).join("") || '<p class="hint">No documents attached.</p>'}</div></section>
     <section class="drawer-section">${decision}</section>
@@ -300,15 +326,37 @@ $("drawer").addEventListener("click", async e => {
   if (action === "reject" && !note) { shakeField($("decisionNote"), "Add a short reason for the venue owner."); return; }
 
   // PUT /api/conference/venue-requests/{id}
-  try { await Api.put(`/api/conference/venue-requests/${v.number}`, { action, note }); }
+  let answer;
+  try { answer = await Api.put(`/api/conference/venue-requests/${v.number}`, { action, note }); }
   catch (err) { toast(err.message); return; }
 
   if (action === "approve") bloodBurst("#13895f");
-  toast(action === "approve" ? `${v.name} is now listed on the booking page.` : `${v.id} rejected.`);
+  // The hall is listed even if Stripe failed; then it can be connected later from "Halls".
+  toast(action !== "approve" ? `${v.id} rejected.`
+    : answer?.stripeError ? `${v.name} is listed, but it is not connected to Stripe yet (${answer.stripeError}). Use “Connect to Stripe” in Halls.`
+    : `${v.name} is now listed and connected to Stripe.`);
   const number = v.number;
   await loadAll();
   openVenueDrawer(number);   // show the new status
 });
+
+/* ---------------- Payment split of a paid booking: 70% hall / 30% BloodLink ---------------- */
+function paymentSplit(r) {
+  if (r.status !== "Paid" && r.status !== "Completed") return "";
+  if (!(Number(r.hallShare) > 0)) return "";   // paid before the split was added (or settled offline)
+  const sent = r.hallPaid
+    ? `<span class="status-pill approved" style="display:inline-flex">Sent</span>`
+    : `<span class="status-pill pending" style="display:inline-flex">Not sent yet</span>`;
+  return `<section class="drawer-section"><h3>Payment split <small>Stripe</small></h3><div class="info-grid">
+      <div><span>Paid by the hospital</span><b>${Number(r.price) || 0} JOD</b></div>
+      <div><span>BloodLink fee (30%)</span><b>${Number(r.platformFee)} JOD</b></div>
+      <div><span>Hall's share (70%)</span><b>${Number(r.hallShare)} JOD</b></div>
+      <div><span>Transfer to the hall</span><b>${sent}</b></div>
+    </div>
+    ${r.hallPaid ? "" : `<p class="hint">${r.hallStripeConnected ? "The transfer to the hall failed." : "The hall is not connected to Stripe yet — connect it in Halls first."}</p>
+      <button class="record-action verify" type="button" data-send-share style="margin-top:8px">Send 70% to the hall</button>`}
+  </section>`;
+}
 
 /* ---------------- Drawer: one request ---------------- */
 let openId = null;
@@ -348,6 +396,7 @@ function openDrawer(id) {
       <div class="wide"><span>Email</span><b>${esc(r.email)}</b></div>
       <div class="wide"><span>Description</span><b>${esc(r.description)}</b></div>
     </div></section>
+    ${paymentSplit(r)}
     <section class="drawer-section"><h3>Documents <small>${docs.length}/3 attached</small></h3><div class="doc-list">${docs.map((d, i) => `<div class="doc-row"><span class="doc-ic">${ICON.doc}</span><div><b>${esc(d.label)}</b><small>${esc(d.fileName)}${d.uploaded ? "" : " · name only"}</small></div><button class="record-action print" data-preview="${i}">${d.uploaded ? "Open" : "Preview"}</button></div>`).join("") || '<p class="hint">No documents attached.</p>'}</div></section>
     <section class="drawer-section">${decision}</section>
     <div style="height:20px"></div>`;
@@ -379,6 +428,17 @@ $("drawer").addEventListener("click", async e => {
 
   const preview = e.target.closest("[data-preview]");
   if (preview) { openBookingDoc(r.documents[preview.dataset.preview], r.organization); return; }
+
+  // "Send 70% to the hall" — POST /api/conference/bookings/{id}/transfer
+  const send = e.target.closest("[data-send-share]");
+  if (send) {
+    send.disabled = true;
+    try { await Api.post(`/api/conference/bookings/${encodeURIComponent(r.id)}/transfer`, {}); }
+    catch (err) { toast(err.message); send.disabled = false; return; }
+    toast(`${r.hallShare} JOD sent to ${r.hallName}.`);
+    const id = r.id; await loadAll(); openDrawer(id);
+    return;
+  }
 
   const button = e.target.closest("[data-act]");
   if (!button) return;

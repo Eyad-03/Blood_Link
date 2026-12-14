@@ -172,3 +172,8 @@ tr.hb-row-payable td:first-child{box-shadow:inset 3px 0 var(--blue)}
 
 @media(max-width:1100px){.hbv-filters{grid-template-columns:1fr 1fr}.hbv-filters .search-input:first-child{grid-column:1/-1}}
 @media(max-width:640px){.hbv-filters{grid-template-columns:1fr}.hbv-form{grid-template-columns:1fr}.hbv-d-facts{grid-template-columns:1fr 1fr}.hbv-upload em{max-width:90px}}
+
+/* Payment pop-up: how the price is split (70% venue / 30% BloodLink) */
+.hb-split{display:grid;gap:6px;margin:-4px 0 16px;padding:12px 14px;border:1px dashed #e4d6da;border-radius:12px;background:#fcfafb;font-size:13px}
+.hb-split>div{display:flex;justify-content:space-between;gap:10px;color:#6c6d79}
+.hb-split>div b:last-child{color:#1f1e29}

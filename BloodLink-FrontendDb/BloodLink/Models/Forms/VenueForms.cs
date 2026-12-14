@@ -1,6 +1,6 @@
 namespace BloodLink.Models.Forms
 {
-    // "List your venue" form on the Hall page (hall.js).
+    // "List your venue" form (/Hall/List — venue-add.js).
     // Sent as multipart/form-data because it carries a photo and documents.
     public class VenueRequestForm
     {
@@ -21,6 +21,12 @@ namespace BloodLink.Models.Forms
         public string? ContactRole { get; set; }
         public string Email { get; set; } = "";
         public string Phone { get; set; } = "";
+
+        // Bank details (where the hall receives its 70%)
+        public string BankAccountHolder { get; set; } = "";
+        public string BankName { get; set; } = "";
+        public string Iban { get; set; } = "";
+        public string? SwiftCode { get; set; }
 
         // The cover photo of the hall (shown on the site after approval)
         public IFormFile? Photo { get; set; }

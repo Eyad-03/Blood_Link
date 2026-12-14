@@ -391,6 +391,8 @@
     <div class="checkout-step" data-hb-step="pay">
       <header class="checkout-head"><div><span class="section-kicker">SECURE CHECKOUT</span><h2 id="hbPayTitle">Pay for hall booking</h2></div><button class="checkout-close" type="button" data-hb-close aria-label="Close">×</button></header>
       <div class="checkout-order"><div><b id="hbCoTitle">—</b><small id="hbCoMeta">—</small></div><strong id="hbCoTotal">—</strong></div>
+      <!-- How the payment is split (filled by hall-bookings.js) -->
+      <div class="hb-split" id="hbSplit"><div><span>Venue (<b data-hb-share>70</b>%)</span><b id="hbSplitHall">—</b></div><div><span>BloodLink service fee (<b data-hb-fee>30</b>%)</span><b id="hbSplitFee">—</b></div></div>
       <div class="visa-pay">
         <div class="visa-pay-head"><b>Card details</b><span class="visa-badge" aria-label="Visa only">VISA</span></div>
         <div class="stripe-card" id="hbCard"></div>

@@ -1,10 +1,10 @@
-using System.Globalization;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using BloodLink.Data;
+using BloodLink.Helpers;
 using BloodLink.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
@@ -22,7 +22,10 @@ namespace BloodLink.Controllers
     //        "succeeded"        → we mark the ad / booking as paid.
     //        "requires_action"  → the bank wants 3D Secure. The page shows it, then calls /confirm.
     //
-    // We talk to Stripe with a normal HttpClient (Stripe's web API), so no extra package is needed.
+    // HALL BOOKINGS ARE SPLIT: 70% goes to the hall's Stripe account, 30% stays with BloodLink.
+    //   The full price is charged first, then StripeApi.SendHallShare sends the 70% (Helpers/StripeApi.cs).
+    //
+    // We talk to Stripe with a normal HttpClient (Helpers/StripeApi.cs), so no extra package is needed.
     // Settings: appsettings.json → Stripe   (put the SecretKey in User Secrets, see README)
     public class PaymentsController : BaseController
     {
@@ -35,10 +38,9 @@ namespace BloodLink.Controllers
             this.httpFactory = httpFactory;
         }
 
-        // Our prices are in JOD. If Stripe charges in another currency (e.g. "usd"),
-        // we multiply by ExchangeRate.
-        private string Currency => (config["Stripe:Currency"] ?? "usd").ToLower();
-        private decimal ExchangeRate => decimal.Parse(config["Stripe:ExchangeRate"] ?? "1", CultureInfo.InvariantCulture);
+        // Our prices are in JOD. If Stripe charges in another currency (e.g. "usd"), we multiply by ExchangeRate.
+        private string Currency => StripeApi.Currency(config);
+        private decimal ExchangeRate => StripeApi.ExchangeRate(config);
 
         // The publishable key ("pk_...") is public: the page needs it to draw the card field.
         [HttpGet("/api/payments/config")]
@@ -48,7 +50,8 @@ namespace BloodLink.Controllers
             {
                 publishableKey = config["Stripe:PublishableKey"] ?? "",
                 currency = Currency,
-                exchangeRate = Currency == "jod" ? 1 : ExchangeRate
+                exchangeRate = Currency == "jod" ? 1 : ExchangeRate,
+                hallSharePercent = StripeApi.HallSharePercent(config)   // shown on the hall payment form
             });
         }
 
@@ -78,15 +81,16 @@ namespace BloodLink.Controllers
         [HttpPost("/api/payments/hall-booking/{id}")]
         public async Task<IActionResult> PayHallBooking(int id, [FromBody] PayForm form)
         {
-            var booking = db.HallBookings.FirstOrDefault(b => b.Id == id && b.RequestedById == CurrentUserId);
+            var booking = db.HallBookings.Include(b => b.Hall).FirstOrDefault(b => b.Id == id && b.RequestedById == CurrentUserId);
             if (booking == null) return Error("Booking not found.", 404);
             if (booking.Status != HallBookingStatus.Approved) return Error("This booking is not ready for payment.");
 
-            var result = await Charge(form, booking.Price, "Hall booking #" + booking.Id);
+            // The full price is charged to BloodLink's account (transfer_group links it to the hall's transfer).
+            var result = await Charge(form, booking.Price, "Hall booking #" + booking.Id, "BOOKING-" + booking.Id);
             if (result.Error != null) return Error(result.Error);
 
             booking.PaymentIntentId = result.PaymentIntentId;
-            if (result.Status == "succeeded") MarkPaid(booking);
+            if (result.Status == "succeeded") await MarkPaid(booking);
             db.SaveChanges();
 
             return Answer(result);
@@ -103,7 +107,7 @@ namespace BloodLink.Controllers
             // Find what this payment was for (we saved the pi_... id in step "Pay").
             int orgId = CurrentUser()?.OrganizationId ?? -1;
             var ad = db.Advertisements.FirstOrDefault(a => a.PaymentIntentId == form.PaymentIntentId && a.OrganizationId == orgId);
-            var booking = db.HallBookings.FirstOrDefault(b => b.PaymentIntentId == form.PaymentIntentId && b.RequestedById == CurrentUserId);
+            var booking = db.HallBookings.Include(b => b.Hall).FirstOrDefault(b => b.PaymentIntentId == form.PaymentIntentId && b.RequestedById == CurrentUserId);
             if (ad == null && booking == null) return Error("Payment not found.", 404);
 
             var stripeAnswer = await Stripe(HttpMethod.Get, "payment_intents/" + Uri.EscapeDataString(form.PaymentIntentId), null);
@@ -111,7 +115,7 @@ namespace BloodLink.Controllers
             if (status != "succeeded") return Error("The payment was not completed. Please try again.");
 
             if (ad != null) ad.AwaitingPayment = false;
-            if (booking != null) MarkPaid(booking);
+            if (booking != null && booking.Status == HallBookingStatus.Approved) await MarkPaid(booking);
             db.SaveChanges();
 
             return Json(new { status = "succeeded" });
@@ -119,11 +123,18 @@ namespace BloodLink.Controllers
 
         // ======================= Helpers =======================
 
-        private static void MarkPaid(HallBooking booking)
+        // The booking is paid: save it, split the price (70% hall / 30% BloodLink) and send the hall its 70%.
+        // If the transfer fails (e.g. the hall is not connected to Stripe yet), the booking is still paid;
+        // the conference supervisor can send the 70% later from the booking ("Send 70% to the hall").
+        private async Task MarkPaid(HallBooking booking)
         {
             booking.Status = HallBookingStatus.Paid;
             booking.PaidAt = DateTime.UtcNow;
             booking.PaymentMethod = "Visa";
+            StripeApi.SplitBooking(config, booking);
+
+            string? error = await StripeApi.SendHallShare(httpFactory, config, booking);
+            if (error != null) LogAdminAction($"Booking {booking.Id} is paid, but the hall's share was not sent: {error}", "x", "#d41d3d");
         }
 
         // What the page gets back (stripe-pay.js reads "status").
@@ -138,7 +149,8 @@ namespace BloodLink.Controllers
         }
 
         // Checks the card is Visa, then asks Stripe to take "amountJod".
-        private async Task<ChargeResult> Charge(PayForm form, decimal amountJod, string description)
+        // transferGroup (optional) links the payment to the transfer of the hall's share.
+        private async Task<ChargeResult> Charge(PayForm form, decimal amountJod, string description, string? transferGroup = null)
         {
             if (string.IsNullOrEmpty(config["Stripe:SecretKey"])) return new ChargeResult { Error = "Online payments are not set up yet." };
             if (form == null || string.IsNullOrEmpty(form.PaymentMethodId)) return new ChargeResult { Error = "Please enter your card." };
@@ -159,6 +171,7 @@ namespace BloodLink.Controllers
                 ["confirm"] = "true",
                 ["description"] = "BloodLink - " + description
             };
+            if (transferGroup != null) fields["transfer_group"] = transferGroup;
             var payment = await Stripe(HttpMethod.Post, "payment_intents", fields);
             if (payment == null) return new ChargeResult { Error = "The card was declined. Please try another Visa card." };
 
@@ -174,24 +187,13 @@ namespace BloodLink.Controllers
             };
         }
 
-        // Stripe wants the amount in the smallest unit: cents for USD (x100),
-        // fils for JOD (x1000, and it must end with 0).
-        private long ToStripeAmount(decimal amountJod)
-        {
-            if (Currency == "jod") return (long)Math.Round(amountJod * 100) * 10;
-            return (long)Math.Round(amountJod * ExchangeRate * 100);
-        }
+        // Stripe wants the amount in the smallest unit (cents / fils) — see StripeApi.ToStripeAmount.
+        private long ToStripeAmount(decimal amountJod) => StripeApi.ToStripeAmount(config, amountJod);
 
         // Sends one request to Stripe. Returns the JSON answer, or null if Stripe said no.
         private async Task<JsonElement?> Stripe(HttpMethod method, string path, Dictionary<string, string>? fields)
         {
-            var request = new HttpRequestMessage(method, "https://api.stripe.com/v1/" + path);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config["Stripe:SecretKey"]);
-            if (fields != null) request.Content = new FormUrlEncodedContent(fields);
-
-            var response = await httpFactory.CreateClient().SendAsync(request);
-            if (!response.IsSuccessStatusCode) return null;
-            return await response.Content.ReadFromJsonAsync<JsonElement>();
+            return (await StripeApi.Send(httpFactory, config, method, path, fields)).Data;
         }
 
         private class ChargeResult

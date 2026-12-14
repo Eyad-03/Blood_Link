@@ -3,6 +3,7 @@
 
    A hall owner sends a request to the conference supervisor to add a hall.
    Signing in is NOT required.
+   The owner also enters bank details: 70% of every booking goes to the hall, 30% to BloodLink.
      POST /api/venues/requests   the form + photo + documents (VenueRequestsController.cs)
    When the supervisor approves it, the hall appears in the hospital dashboard → "Book a hall".
    ===================================================================== */
@@ -24,6 +25,39 @@ if (user) {
   form.elements.email.value = user.email || "";
 }
 
+/* ---------------- Bank details ---------------- */
+// The hall's share comes from the server (appsettings.json → Stripe:HallSharePercent), 70 by default.
+Api.get("/api/payments/config").then(c => {
+  const share = Number(c.hallSharePercent) || 70;
+  document.querySelectorAll("[data-hall-share]").forEach(el => el.textContent = share);
+  document.querySelectorAll("[data-fee-share]").forEach(el => el.textContent = 100 - share);
+  document.querySelector(".va-split-bar span").style.width = share + "%";
+}).catch(() => { /* keep 70 / 30 */ });
+
+// A Jordanian IBAN: "JO" + 2 check digits + 4 letters + 22 letters/numbers (30 characters).
+// The check digits are tested like the bank does ("mod 97"), so a typo is caught before sending.
+function isValidIban(iban) {
+  if (!/^JO\d{2}[A-Z]{4}[0-9A-Z]{22}$/.test(iban)) return false;
+  const moved = iban.slice(4) + iban.slice(0, 4);
+  let rest = 0;
+  for (const ch of moved) {
+    const digits = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch;   // A=10 ... Z=35
+    for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return rest === 1;
+}
+const ibanInput = form.elements.iban;
+const cleanIban = () => ibanInput.value.replace(/\s+/g, "").toUpperCase();
+// While typing: show it in groups of 4 ("JO94 CBJO 0010 ...") and say if it is wrong
+ibanInput.addEventListener("input", () => {
+  ibanInput.value = cleanIban().replace(/(.{4})(?=.)/g, "$1 ");
+  ibanInput.setCustomValidity("");
+});
+ibanInput.addEventListener("blur", () => {
+  ibanInput.setCustomValidity(cleanIban() && !isValidIban(cleanIban())
+    ? "This IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO." : "");
+});
+
 // Show the chosen file name on each document row (and turn the row green)
 form.querySelectorAll("input[data-doc]").forEach(input => input.addEventListener("change", () => {
   input.parentElement.querySelector(".file-name").textContent = input.files[0]?.name || "Choose a file";
@@ -40,6 +74,7 @@ form.elements.photo.addEventListener("change", e => {
 
 form.addEventListener("submit", async e => {
   e.preventDefault();
+  ibanInput.setCustomValidity(isValidIban(cleanIban()) ? "" : "This IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO.");
   if (!form.reportValidity()) return;
 
   const events = [...form.querySelectorAll('input[name="events"]:checked')].map(i => i.value);
@@ -53,8 +88,10 @@ form.addEventListener("submit", async e => {
 
   // POST /api/venues/requests — the form, the photo and the documents together (multipart/form-data)
   const request = new FormData();
-  ["name", "ownerName", "entityType", "governorate", "location", "capacity", "price", "description", "contactName", "contactRole", "email", "phone"]
+  ["name", "ownerName", "entityType", "governorate", "location", "capacity", "price", "description", "contactName", "contactRole", "email", "phone",
+   "bankAccountHolder", "bankName", "swiftCode"]
     .forEach(name => request.append(name, form.elements[name].value.trim()));
+  request.append("iban", cleanIban());   // without spaces
   events.forEach(v => request.append("events", v));
   form.querySelectorAll('input[name="features"]:checked').forEach(i => request.append("features", i.value));
   request.append("photo", photo);

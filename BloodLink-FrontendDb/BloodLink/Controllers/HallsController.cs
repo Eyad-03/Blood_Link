@@ -206,6 +206,11 @@ namespace BloodLink.Controllers
                 paidAt = Format.Iso(b.PaidAt),
                 amountPaid = paid ? b.Price : 0,
                 receipt = "HB-" + b.Id,
+                // the split of the payment: 70% to the hall, 30% to BloodLink (0 before it is paid)
+                hallShare = b.HallShare,
+                platformFee = b.PlatformFee,
+                hallPaid = !string.IsNullOrEmpty(b.StripeTransferId),   // was the 70% sent to the hall?
+                hallStripeConnected = !string.IsNullOrEmpty(b.Hall.StripeAccountId),
                 createdAt = Format.Iso(b.CreatedAt)
             };
         }

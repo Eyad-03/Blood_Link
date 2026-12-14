@@ -38,11 +38,12 @@
       <ol class="va-steps">
         <li data-step="venueStep1"><span>1</span><div><b>Venue information</b><small>Name, place, capacity and price</small></div></li>
         <li data-step="venueStep2"><span>2</span><div><b>Contact person</b><small>Who the supervisor talks to</small></div></li>
-        <li data-step="venueStep3"><span>3</span><div><b>Photo and documents</b><small>Checked by the conference supervisor</small></div></li>
+        <li data-step="venueStep3"><span>3</span><div><b>Bank details</b><small>Where you receive your 70%</small></div></li>
+        <li data-step="venueStep4"><span>4</span><div><b>Photo and documents</b><small>Checked by the conference supervisor</small></div></li>
       </ol>
 
       <ul class="va-perks">
-        <li>✓ Free listing</li>
+        <li>✓ Free listing — you get 70% of every booking</li>
         <li>✓ Reviewed within a few days</li>
         <li>✓ Bookings come with documents</li>
       </ul>
@@ -108,9 +109,32 @@
             </div>
           </section>
 
-          <!-- ---------- 3. Photo and documents ---------- -->
+          <!-- ---------- 3. Bank details ---------- -->
           <section class="va-section" id="venueStep3">
-            <h3><span>3</span> Photo and documents</h3>
+            <h3><span>3</span> Bank details</h3>
+            <!-- How the money of a booking is split (the 70 is read from the server in venue-add.js) -->
+            <div class="va-split">
+              <div class="va-split-bar"><span style="width:70%">You · <b data-hall-share>70</b>%</span><span>BloodLink · <b data-fee-share>30</b>%</span></div>
+              <p>Hospitals pay online by Visa (Stripe). <b><b data-hall-share>70</b>% of every booking</b> is paid to your venue and <b data-fee-share>30</b>% is kept by BloodLink as a service fee.</p>
+            </div>
+            <div class="va-grid">
+              <label><span>Account holder name <em>*</em></span><input name="bankAccountHolder" required maxlength="100" placeholder="As written at the bank"></label>
+              <label><span>Bank <em>*</em></span><select name="bankName" required>
+                <option value="">Select bank</option>
+                <option>Arab Bank</option><option>Housing Bank</option><option>Jordan Islamic Bank</option><option>Bank of Jordan</option>
+                <option>Cairo Amman Bank</option><option>Jordan Kuwait Bank</option><option>Capital Bank</option><option>Etihad Bank</option>
+                <option>Jordan Ahli Bank</option><option>Arab Jordan Investment Bank</option><option>Safwa Islamic Bank</option><option>Jordan Commercial Bank</option>
+                <option>Other</option>
+              </select></label>
+              <label class="full"><span>IBAN <em>*</em></span><input name="iban" required maxlength="40" autocomplete="off" spellcheck="false" class="va-iban" placeholder="JO94 CBJO 0010 0000 0000 0131 0003 02"></label>
+              <label><span>SWIFT / BIC code</span><input name="swiftCode" maxlength="11" autocomplete="off" spellcheck="false" placeholder="e.g. ARABJOAX"></label>
+            </div>
+            <p class="va-hint va-secure">🔒 Only the conference supervisor sees these details. They are used to pay your share of each booking.</p>
+          </section>
+
+          <!-- ---------- 4. Photo and documents ---------- -->
+          <section class="va-section" id="venueStep4">
+            <h3><span>4</span> Photo and documents</h3>
             <p class="va-hint">PDF, JPG or PNG · up to 10 MB per file.</p>
 
             <!-- The photo: a big box that shows the picture after choosing it -->

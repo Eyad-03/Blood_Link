@@ -56,6 +56,19 @@ namespace BloodLink.Models.Entities
         [Required, MaxLength(30)]
         public string Phone { get; set; } = string.Empty;
 
+        // ---- Bank details: where the hall's 70% of every booking is paid ----
+        [Required, MaxLength(100)]
+        public string BankAccountHolder { get; set; } = string.Empty;
+
+        [Required, MaxLength(100)]
+        public string BankName { get; set; } = string.Empty;
+
+        [Required, MaxLength(34)]
+        public string Iban { get; set; } = string.Empty;
+
+        [MaxLength(11)]
+        public string? SwiftCode { get; set; }
+
         // The cover photo (shown on the Hall page after approval): "venue-3/cover.jpg"
         [Required, MaxLength(260)]
         public string PhotoPath { get; set; } = string.Empty;

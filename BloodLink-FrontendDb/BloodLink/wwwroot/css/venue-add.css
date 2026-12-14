@@ -72,6 +72,17 @@ em{color:var(--red);font-style:normal}
 .va-chips input:checked+span::before{content:"✓ "}
 .va-chips input:focus-visible+span{outline:3px solid #c9183550;outline-offset:2px}
 
+/* bank details: the 70 / 30 bar */
+.va-split{margin-bottom:20px;padding:16px;border:1px solid #f0d9de;border-radius:14px;background:#fff8f9}
+.va-split-bar{display:flex;overflow:hidden;height:34px;border-radius:10px;font-size:13px;font-weight:700}
+.va-split-bar span{display:block;line-height:34px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-split-bar span:first-child{background:var(--green);color:#fff}
+.va-split-bar span:last-child{flex:1;background:var(--red-soft);color:var(--red)}
+.va-split p{margin:12px 0 0;color:#55556a;font-size:13.5px;line-height:1.6}
+.va-iban{font-family:ui-monospace,Consolas,monospace!important;letter-spacing:.06em;text-transform:uppercase}
+.va-grid input[name=swiftCode]{text-transform:uppercase}
+.va-secure{margin:14px 0 0}
+
 /* the photo box */
 .va-photo{position:relative;display:block;border:2px dashed #e6b3bc;border-radius:16px;background:#fff8f9;cursor:pointer;overflow:hidden;transition:border-color .2s,background .2s}
 .va-photo:hover{border-color:var(--red);background:#fff2f4}

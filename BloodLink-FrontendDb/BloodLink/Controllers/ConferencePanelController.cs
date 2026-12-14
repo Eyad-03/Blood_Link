@@ -1,4 +1,5 @@
 using BloodLink.Data;
+using BloodLink.Helpers;
 using BloodLink.Models.Entities;
 using BloodLink.Models.Forms;
 using Microsoft.AspNetCore.Authorization;
@@ -14,14 +15,23 @@ namespace BloodLink.Controllers
     //   GET /api/conference/bookings        all hall booking requests
     //   GET /api/conference/halls           the halls (venues)
     //   PUT /api/conference/bookings/{id}   approve | reject-booking | complete
+    //   POST /api/conference/bookings/{id}/transfer   send the hall its 70% (if it was not sent on payment)
     //   GET /api/conference/venue-requests       requests to add a new hall
-    //   PUT /api/conference/venue-requests/{id}  approve (creates the hall) | reject
+    //   PUT /api/conference/venue-requests/{id}  approve (creates the hall + its Stripe account) | reject
+    //   POST /api/conference/halls/{id}/stripe   connect a hall to Stripe again (if it failed on approval)
     //
     // The admin can still SEE the bookings (GET /api/admin/bookings), but cannot change them.
     [Authorize(Roles = "ConferenceSupervisor")]
     public class ConferencePanelController : BaseController
     {
-        public ConferencePanelController(BloodLinkDbContext db) : base(db) { }
+        private readonly IConfiguration config;
+        private readonly IHttpClientFactory httpFactory;
+
+        public ConferencePanelController(BloodLinkDbContext db, IConfiguration config, IHttpClientFactory httpFactory) : base(db)
+        {
+            this.config = config;
+            this.httpFactory = httpFactory;
+        }
 
         [HttpGet("/api/conference/bookings")]
         public IActionResult Bookings()
@@ -42,8 +52,33 @@ namespace BloodLink.Controllers
                 governorate = h.Governorate,
                 capacity = h.Capacity,
                 price = h.Price,
-                isActive = h.IsActive
+                isActive = h.IsActive,
+                bankName = h.BankName ?? "",
+                iban = h.Iban ?? "",
+                stripeConnected = !string.IsNullOrEmpty(h.StripeAccountId)   // can it receive its 70%?
             }));
+        }
+
+        // Connects a hall to Stripe (creates its connected account), so it receives 70% of each booking.
+        // Used when it failed while approving the venue, and for the old halls that were added before this.
+        [HttpPost("/api/conference/halls/{id}/stripe")]
+        public async Task<IActionResult> ConnectStripe(int id)
+        {
+            var hall = db.Halls.Find(id);
+            if (hall == null) return Error("Hall not found.", 404);
+            if (!string.IsNullOrEmpty(hall.StripeAccountId)) return Json(new { ok = true, accountId = hall.StripeAccountId });
+
+            // The contact person of the venue request (old halls have none)
+            var request = db.VenueRequests.FirstOrDefault(v => v.HallId == hall.Id);
+            var (accountId, error) = await StripeApi.CreateHallAccount(httpFactory, config, hall,
+                request?.ContactName ?? hall.Name, request?.Email ?? $"hall{hall.Id}@bloodlink.test",
+                HttpContext.Connection.RemoteIpAddress?.ToString());
+            if (accountId == null) return Error("Stripe: " + error);
+
+            hall.StripeAccountId = accountId;
+            LogAdminAction($"Conference supervisor connected \"{hall.Name}\" to Stripe", "check", "#13895f");
+            db.SaveChanges();
+            return Json(new { ok = true, accountId });
         }
 
         // action: approve | reject-booking | complete
@@ -85,6 +120,23 @@ namespace BloodLink.Controllers
             return Json(new { ok = true });
         }
 
+        // Sends the hall its 70% of a paid booking again (e.g. the hall was not connected to Stripe at payment time).
+        [HttpPost("/api/conference/bookings/{id}/transfer")]
+        public async Task<IActionResult> SendHallShare(int id)
+        {
+            var booking = db.HallBookings.Include(b => b.Hall).FirstOrDefault(b => b.Id == id);
+            if (booking == null) return Error("Booking not found.", 404);
+            if (booking.Status != HallBookingStatus.Paid && booking.Status != HallBookingStatus.Completed)
+                return Error("Only paid bookings can be sent to the hall.");
+
+            string? error = await StripeApi.SendHallShare(httpFactory, config, booking);
+            if (error != null) return Error("Stripe: " + error);
+
+            LogAdminAction($"Conference supervisor sent {booking.HallShare} JOD to \"{booking.Hall.Name}\" (booking {id})", "check", "#13895f");
+            db.SaveChanges();
+            return Json(new { ok = true });
+        }
+
         // ================= Requests to ADD a new hall ("List your venue") =================
 
         [HttpGet("/api/conference/venue-requests")]
@@ -99,12 +151,13 @@ namespace BloodLink.Controllers
         //   approve → a new Hall is created from the request and appears on the Hall page
         //   reject  → the owner sees the reason (note) in "My Requests"
         [HttpPut("/api/conference/venue-requests/{id}")]
-        public IActionResult DecideVenue(int id, [FromBody] AdminDecisionForm form)
+        public async Task<IActionResult> DecideVenue(int id, [FromBody] AdminDecisionForm form)
         {
             var request = db.VenueRequests.Find(id);
             if (request == null) return Error("Request not found.", 404);
             if (form == null) return Error("Unknown action.");
             if (request.Status != VenueRequestStatus.Pending) return Error("This request was already reviewed.");
+            string? stripeError = null;   // filled if the hall could not be connected to Stripe
 
             if (form.Action == "approve")
             {
@@ -122,10 +175,22 @@ namespace BloodLink.Controllers
                     Description = request.Description,
                     SupportedEvents = request.SupportedEvents,
                     Features = request.Features,
-                    IsActive = true
+                    IsActive = true,
+                    // where the hall receives its 70%
+                    BankAccountHolder = request.BankAccountHolder,
+                    BankName = request.BankName,
+                    Iban = request.Iban,
+                    SwiftCode = request.SwiftCode
                 };
                 db.Halls.Add(hall);
                 db.SaveChanges();   // now the hall has an Id
+
+                // Give the hall its own Stripe account, so 70% of every booking is sent to it.
+                // If Stripe says no, the hall is still listed; the supervisor can retry from "Halls".
+                var (accountId, error) = await StripeApi.CreateHallAccount(httpFactory, config, hall,
+                    request.ContactName, request.Email, HttpContext.Connection.RemoteIpAddress?.ToString());
+                hall.StripeAccountId = accountId;
+                stripeError = error;
 
                 request.HallId = hall.Id;
                 request.Status = VenueRequestStatus.Approved;
@@ -143,7 +208,7 @@ namespace BloodLink.Controllers
 
             request.ReviewedAt = DateTime.UtcNow;
             db.SaveChanges();
-            return Json(new { ok = true, hallId = request.HallId });
+            return Json(new { ok = true, hallId = request.HallId, stripeError });
         }
     }
 }
