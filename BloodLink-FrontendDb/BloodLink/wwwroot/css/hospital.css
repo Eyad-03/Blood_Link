@@ -643,44 +643,113 @@ a.record-action{display:inline-block}
 .status-pill.stopped{background:#f1f0f4;color:#7a7b8d}
 .record-action.review{color:#fff;background:linear-gradient(135deg,var(--red-2),var(--red));border-color:transparent}
 .record-action.review:hover{box-shadow:0 8px 16px rgba(212,29,61,.3)}
-.appt-dialog{width:min(660px,calc(100vw - 28px))}
-.appt-dialog .checkout-inner{display:grid;gap:16px}
-.ap-sec-title{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:1.3px;color:var(--faint)}
-.ap-donor-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ap-donor-grid>div{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fcfbfd;min-width:0}
-.ap-donor-grid small{display:block;font-size:11px;color:var(--faint);font-weight:700;letter-spacing:.4px}
-.ap-donor-grid b{display:block;margin-top:2px;font-size:14px;overflow-wrap:anywhere}
-.ap-donor-grid a{color:var(--red)}
-.ap-answers{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.ap-answers li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 14px;border-bottom:1px solid #f2f0f5;font-size:13px;color:var(--muted)}
-.ap-answers li:last-child{border-bottom:0}
-.ap-answers li b{color:var(--ink);text-align:right;font-weight:700}
-.ap-answers li.warn{background:var(--amber-soft)}
-.ap-answers li.warn b{color:var(--amber)}
-.ap-answers li.warn span::before{content:"! ";font-weight:800;color:var(--amber)}
-.ap-verdict{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;font-size:13px;font-weight:700}
+/* ----- Appointment dialog: fixed header + scrolling body + fixed footer ----- */
+.appt-dialog{width:min(640px,calc(100vw - 24px));overflow:hidden}
+.appt-dialog .checkout-inner{display:flex;flex-direction:column;max-height:calc(100vh - 28px);padding:0}
+
+/* Header: avatar, name, blood type and status */
+.ap-head{position:relative;display:flex;align-items:center;gap:15px;padding:22px 22px 20px;
+  background:radial-gradient(circle at 92% -30%,rgba(239,69,98,.18),transparent 55%),linear-gradient(180deg,#fff6f8,#fff);border-bottom:1px solid #f3eef2}
+.ap-avatar{flex:0 0 auto;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,var(--red-2),var(--red-dark));
+  color:#fff;font:800 19px Manrope,sans-serif;letter-spacing:.5px;box-shadow:0 10px 22px rgba(212,29,61,.28)}
+.ap-head-text{flex:1;min-width:0}
+.ap-kicker{display:block;font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--red)}
+.ap-head h2{margin:3px 0 7px;font:800 21px/1.2 Manrope,sans-serif;letter-spacing:-.5px;overflow-wrap:anywhere}
+.ap-head-tags{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ap-blood{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--red);color:#fff;font:800 12px Manrope,sans-serif}
+.ap-blood::before{content:"";width:7px;height:9px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#fff;opacity:.9}
+.ap-head .checkout-close{align-self:flex-start;flex:0 0 auto}
+
+/* Scrolling middle part (never scrolls sideways) */
+.ap-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:grid;gap:14px;padding:18px 22px 20px}
+
+/* Phone + email */
+.ap-contact{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ap-contact>*{display:flex;align-items:center;gap:11px;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:#fff;color:inherit;text-decoration:none;transition:border-color .2s,box-shadow .25s}
+.ap-contact a:hover{border-color:var(--red-line);box-shadow:0 8px 18px rgba(212,29,61,.08)}
+.ap-contact i,.ap-requested>i{flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:var(--red-soft);color:var(--red);font-style:normal;font-size:15px}
+.ap-contact span,.ap-requested>span{min-width:0;flex:1}
+.ap-contact small,.ap-requested small{display:block;font-size:11px;font-weight:700;color:var(--faint)}
+.ap-contact b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* What the donor asked for */
+.ap-requested{display:flex;align-items:center;gap:11px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#fff7f9,#fff0f3);border:1px solid var(--red-line)}
+.ap-requested b{display:block;font-size:14px;color:var(--ink)}
+.ap-notes{flex-basis:100%;margin:2px 0 0;padding:9px 12px;border-left:3px solid var(--red-line);border-radius:0 10px 10px 0;background:#fff;font-size:13px;color:var(--ink-2);font-style:italic}
+
+/* Cards (eligibility / decision) */
+.ap-card{display:grid;gap:10px;padding:15px;border:1px solid var(--line);border-radius:16px;background:#fcfbfd}
+.ap-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ap-sec-title{margin:0;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint)}
+.ap-verdict{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap}
 .ap-verdict.ok{background:var(--green-soft);color:var(--green)}
 .ap-verdict.review{background:var(--amber-soft);color:var(--amber)}
-.ap-requested{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;border-radius:14px;background:linear-gradient(135deg,#fff7f9,#fff0f3);border:1px solid var(--red-line);font-size:13px;color:var(--muted)}
-.ap-requested b{color:var(--ink)}
-.ap-notes{margin:8px 0 0;font-size:13px;color:var(--ink-2);font-style:italic}
-.ap-decide{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;border-radius:16px;background:#faf9fc;border:1px solid var(--line)}
-.ap-decide label{display:grid;gap:6px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
-.ap-decide .wide{grid-column:1/-1}
-.ap-decide input,.ap-decide select,.ap-decide textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;font-size:14px;outline:0;transition:border-color .2s,box-shadow .25s}
-.ap-decide input:focus,.ap-decide select:focus,.ap-decide textarea:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(212,29,61,.1)}
-.ap-cap{grid-column:1/-1;margin:0;font-size:12.5px;color:var(--muted)}
-.ap-cap.warn{color:var(--amber);font-weight:700}
-.ap-reason textarea{min-height:76px;resize:vertical}
-.ap-stock{grid-column:1/-1}
-.ap-dialog-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
-.ap-dialog-actions .danger{color:var(--red);border-color:var(--red-line);background:#fff}
-.ap-summary-done{padding:14px 16px;border-radius:14px;background:#f6f5fa;border:1px solid var(--line);font-size:13.5px;color:var(--ink-2)}
-.ap-summary-done b{color:var(--ink)}
-@media(max-width:560px){.ap-donor-grid,.ap-decide{grid-template-columns:1fr}}
 
-.ap-decide label:has(.field-hint){grid-template-columns:auto 1fr;align-items:center}
-.ap-decide label:has(.field-hint)>textarea{grid-column:1/-1}
+/* Eligibility answers as tiles: 2 per row */
+.ap-answers{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ap-answers li{display:grid;grid-template-columns:22px 1fr;column-gap:9px;align-items:center;padding:9px 11px;border:1px solid #f0edf3;border-radius:12px;background:#fff;min-width:0}
+.ap-answers li i{grid-row:span 2;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--green-soft);color:var(--green);font-style:normal;font-size:11px;font-weight:800}
+.ap-answers li span{font-size:11.5px;color:var(--muted);line-height:1.3}
+.ap-answers li b{font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.ap-answers li.warn{border-color:#f5ddb0;background:var(--amber-soft)}
+.ap-answers li.warn i{background:var(--amber);color:#fff}
+.ap-answers li.warn b{color:var(--amber)}
+
+/* Date / time / message form */
+.ap-decide{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ap-decide .wide{grid-column:1/-1}
+.ap-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ap-label{font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.ap-decide input[type=date],.ap-decide select,.ap-decide textarea{width:100%;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14px;color:var(--ink);outline:0;transition:border-color .2s,box-shadow .25s}
+.ap-decide textarea{resize:vertical;line-height:1.5}
+.ap-decide input:focus,.ap-decide select:focus,.ap-decide textarea:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(212,29,61,.1)}
+.ap-cap{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:10px;background:#f4f3f8;font-size:12.5px;color:var(--muted)}
+.ap-cap:empty{display:none}
+.ap-cap::before{content:"";flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.ap-cap.free{background:var(--green-soft);color:var(--green)}
+.ap-cap.free::before{background:var(--green)}
+.ap-cap.warn{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.ap-cap.warn::before{background:var(--amber)}
+.ap-reason textarea{min-height:80px;border-color:var(--red-line)}
+
+/* "Add to blood stock" option card with a custom checkbox */
+.ap-option{position:relative;display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:border-color .2s,background .2s,box-shadow .25s}
+.ap-option input{position:absolute;opacity:0;pointer-events:none}
+.ap-option-box{flex:0 0 auto;width:20px;height:20px;margin-top:1px;border:1.5px solid #cfccd8;border-radius:6px;display:grid;place-items:center;background:#fff;transition:all .2s}
+.ap-option-box::after{content:"✓";color:#fff;font-size:12px;font-weight:800;opacity:0}
+.ap-option input:checked~.ap-option-box{background:var(--green);border-color:var(--green)}
+.ap-option input:checked~.ap-option-box::after{opacity:1}
+.ap-option:has(input:checked){border-color:#bfe5d3;background:#f6fcf9}
+.ap-option:has(input:focus-visible){box-shadow:0 0 0 4px rgba(19,137,95,.15)}
+.ap-option-text{display:grid;gap:2px;min-width:0}
+.ap-option-text b{font-size:13.5px;color:var(--ink)}
+.ap-option-text small{font-size:12px;color:var(--muted);line-height:1.45}
+
+/* Finished appointment */
+.ap-summary-done{padding:14px 16px;border-radius:14px;background:#f6f5fa;border:1px solid var(--line);font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.ap-summary-done.done{background:var(--green-soft);border-color:#c6e8d8}
+.ap-summary-done b{color:var(--ink)}
+
+/* Footer: always visible at the bottom of the dialog */
+.ap-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 22px;border-top:1px solid #f1eef4;background:#fbfafc}
+.ap-dialog-actions:has(.danger){justify-content:space-between}
+.ap-foot-right{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ap-dialog-actions .danger{color:var(--red);border-color:var(--red-line);background:#fff}
+.ap-dialog-actions .danger:hover{background:var(--red-soft)}
+.ap-dialog-actions .ap-complete{color:var(--green);border-color:#c6e8d8;background:#fff}
+.ap-dialog-actions .ap-complete:hover{background:var(--green-soft)}
+.ap-danger-fill{background:linear-gradient(135deg,var(--red),var(--red-dark))}
+
+@media(max-width:560px){
+  .ap-head{padding:18px 16px 16px;gap:12px}
+  .ap-avatar{width:46px;height:46px;border-radius:15px;font-size:16px}
+  .ap-head h2{font-size:18px}
+  .ap-body{padding:14px 16px 16px}
+  .ap-contact,.ap-answers,.ap-decide{grid-template-columns:1fr}
+  .ap-dialog-actions{padding:12px 16px}
+  .ap-dialog-actions>*,.ap-foot-right,.ap-foot-right>*{flex:1 1 100%}
+  .ap-dialog-actions button{width:100%;justify-content:center}
+}
 /* =====================================================================
    Institution verification window (hospital-onboarding.js)
    ===================================================================== */

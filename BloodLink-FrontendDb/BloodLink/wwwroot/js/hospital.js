@@ -551,7 +551,8 @@ function closeAppointment(){if(apptDlg.open)apptDlg.close();else apptDlg.removeA
 function renderApptDialog(){
  const a=appts.find(x=>x.id===apptCurrent);if(!a)return;
  const e=a.eligibility||{},d=a.donor||{};
- const row=(l,v,warn)=>`<li class="${warn?"warn":""}"><span>${l}</span><b>${v}</b></li>`;
+ // One eligibility answer = a small tile. "warn" tiles are shown in amber.
+ const row=(l,v,warn)=>`<li class="${warn?"warn":""}"><i aria-hidden="true">${warn?"!":"✓"}</i><span>${l}</span><b>${v}</b></li>`;
  const yn=(v,detail)=>v==="yes"?`Yes${detail?` — ${esc(detail)}`:""}`:"No";
  const answers=[
   row("Age",`${Number(e.age)||"—"} years`),row("Weight",`${Number(e.weight)||"—"} kg`),
@@ -560,41 +561,55 @@ function renderApptDialog(){
   row("Taking medication",yn(e.meds,e.medsDetail),e.meds==="yes"),
   row("Travelled abroad (3 months)",yn(e.travel,e.travelDetail),e.travel==="yes"),
   row("Tattoo, surgery or dental (6 months)",yn(e.procedure),e.procedure==="yes")].join("");
- const verdict=e.state==="review"?`<div class="ap-verdict review">! Flagged answers — check these before approving.</div>`:`<div class="ap-verdict ok">✓ All eligibility answers look fine.</div>`;
+ const verdict=e.state==="review"?`<span class="ap-verdict review">! Needs review</span>`:`<span class="ap-verdict ok">✓ All good</span>`;
  const editable=a.status==="Pending"||a.status==="Approved";
  const t=apptToday();
+ // Donor initials for the round avatar, e.g. "Abdullah Afaneh" -> "AA"
+ const initials=String(d.name||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
  let decide="",foot="";
  if(editable){
   const cd=a.confirmedDate||(a.requestedDate<t?t:a.requestedDate),ct=a.confirmedTime||a.requestedTime;
-  decide=`<div><h3 class="ap-sec-title">${a.status==="Pending"?"CONFIRM A DATE AND TIME":"CONFIRMED APPOINTMENT"}</h3>
+  decide=`<section class="ap-card">
+   <div class="ap-card-head"><h3 class="ap-sec-title">${a.status==="Pending"?"Confirm a date and time":"Confirmed appointment"}</h3></div>
    <div class="ap-decide">
-    <label>Date<input type="date" id="apptConfDate" min="${t}" value="${esc(cd)}"></label>
-    <label>Time<select id="apptConfTime">${apptTimeOptions(ct)}</select></label>
+    <label class="ap-field"><span class="ap-label">Date</span><input type="date" id="apptConfDate" min="${t}" value="${esc(cd)}"></label>
+    <label class="ap-field"><span class="ap-label">Time</span><select id="apptConfTime">${apptTimeOptions(ct)}</select></label>
     <p class="ap-cap" id="apptCap"></p>
-    <label class="wide">Message to the donor <small class="field-hint">optional</small><textarea id="apptNote" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">${esc(a.hospitalNote||"")}</textarea></label>
-    ${a.status==="Approved"?`<label class="check-label ap-stock"><input type="checkbox" id="apptStock" checked> When marked completed: add 1 unit to the ${esc(d.type)} stock and create a donation record</label>`:""}
-    ${apptAction?`<label class="wide ap-reason">${apptAction==="decline"?"Reason for declining":"Reason for cancelling"} <small class="field-hint">shown to the donor</small><textarea id="apptReason" rows="2" maxlength="160" placeholder="${apptAction==="decline"?"e.g. Please wait 2 weeks after finishing antibiotics.":"e.g. We are closed that day due to maintenance."}"></textarea></label>`:""}
-   </div></div>`;
-  if(apptAction)foot=`<button class="secondary-button" type="button" data-appt-act="back">Back</button><button class="primary-button" type="button" data-appt-act="${apptAction}-go">${apptAction==="decline"?"Confirm decline":"Confirm cancellation"}</button>`;
+    <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea id="apptNote" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">${esc(a.hospitalNote||"")}</textarea></label>
+    ${a.status==="Approved"?`<label class="ap-option wide"><input type="checkbox" id="apptStock" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the ${esc(d.type)} stock and creates a donation record.</small></span></label>`:""}
+    ${apptAction?`<label class="ap-field wide ap-reason"><span class="ap-label">${apptAction==="decline"?"Reason for declining":"Reason for cancelling"} <small class="field-hint">shown to the donor</small></span><textarea id="apptReason" rows="3" maxlength="160" placeholder="${apptAction==="decline"?"e.g. Please wait 2 weeks after finishing antibiotics.":"e.g. We are closed that day due to maintenance."}"></textarea></label>`:""}
+   </div></section>`;
+  if(apptAction)foot=`<button class="secondary-button" type="button" data-appt-act="back">← Back</button><button class="primary-button ap-danger-fill" type="button" data-appt-act="${apptAction}-go">${apptAction==="decline"?"Confirm decline":"Confirm cancellation"}</button>`;
   else if(a.status==="Pending")foot=`<button class="secondary-button danger" type="button" data-appt-act="decline">Decline…</button><button class="primary-button" type="button" data-appt-act="approve">Approve &amp; notify donor <span>→</span></button>`;
-  else foot=`<button class="secondary-button danger" type="button" data-appt-act="cancel">Cancel appointment…</button><button class="secondary-button" type="button" data-appt-act="complete">Mark completed</button><button class="primary-button" type="button" data-appt-act="approve">Update time &amp; notify <span>→</span></button>`;
+  else foot=`<button class="secondary-button danger" type="button" data-appt-act="cancel">Cancel appointment…</button><div class="ap-foot-right"><button class="secondary-button ap-complete" type="button" data-appt-act="complete">✓ Mark completed</button><button class="primary-button" type="button" data-appt-act="approve">Update time &amp; notify <span>→</span></button></div>`;
  }else{
   const msg=a.status==="Declined"?`Declined. Reason sent to the donor: <b>${esc(a.declineReason||"—")}</b>`:a.status==="Cancelled"?`Cancelled${a.cancelledBy==="donor"?" by the donor":" by the hospital"}.${a.declineReason?` Reason: <b>${esc(a.declineReason)}</b>`:""}`:`Completed. Donation took place on <b>${apptDate(a.confirmedDate||a.requestedDate)}</b> at <b>${apptTime(a.confirmedTime)}</b>.`;
-  decide=`<div class="ap-summary-done">${msg}</div>`;
+  decide=`<div class="ap-summary-done ${a.status==="Completed"?"done":"closed"}">${msg}</div>`;
   foot=`<button class="primary-button" type="button" data-appt-act="close">Close</button>`;
  }
- $("apptDialogBody").innerHTML=`<header class="checkout-head"><div><span class="section-kicker">DONATION APPOINTMENT · ${esc(a.id)}</span><h2 id="apptTitle">${esc(d.name)}</h2></div><button class="checkout-close" type="button" data-appt-act="close" aria-label="Close">×</button></header>
-  <div class="ap-donor-grid"><div><small>PHONE</small><b><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></b></div><div><small>BLOOD TYPE</small><b>${esc(d.type)}</b></div><div><small>EMAIL</small><b>${d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:"—"}</b></div><div><small>STATUS</small><b>${apptStatusPill(a.status)}</b></div></div>
-  <div class="ap-requested"><span>Requested <b>${apptDate(a.requestedDate,true)} · ${apptTime(a.requestedTime)}</b></span>${a.notes?`<p class="ap-notes" style="flex-basis:100%;margin:0">“${esc(a.notes)}”</p>`:""}</div>
-  <div><h3 class="ap-sec-title">ELIGIBILITY ANSWERS</h3><ul class="ap-answers">${answers}</ul><div style="margin-top:10px">${verdict}</div></div>
-  ${decide}<div class="ap-dialog-actions">${foot}</div>`;
+ $("apptDialogBody").innerHTML=`<header class="ap-head">
+   <div class="ap-avatar" aria-hidden="true">${esc(initials)}</div>
+   <div class="ap-head-text"><span class="ap-kicker">Donation appointment · ${esc(a.id)}</span><h2 id="apptTitle">${esc(d.name)}</h2>
+    <div class="ap-head-tags"><span class="ap-blood">${esc(d.type)}</span>${apptStatusPill(a.status)}</div></div>
+   <button class="checkout-close" type="button" data-appt-act="close" aria-label="Close">×</button>
+  </header>
+  <div class="ap-body">
+   <div class="ap-contact">
+    <a href="tel:${esc(d.phone)}"><i aria-hidden="true">☎</i><span><small>Phone</small><b>${esc(d.phone||"—")}</b></span></a>
+    ${d.email?`<a href="mailto:${esc(d.email)}"><i aria-hidden="true">✉</i><span><small>Email</small><b>${esc(d.email)}</b></span></a>`:`<div><i aria-hidden="true">✉</i><span><small>Email</small><b>—</b></span></div>`}
+   </div>
+   <div class="ap-requested"><i aria-hidden="true">📅</i><span><small>Donor asked for</small><b>${apptDate(a.requestedDate,true)} · ${apptTime(a.requestedTime)}</b></span>${a.notes?`<p class="ap-notes">“${esc(a.notes)}”</p>`:""}</div>
+   <section class="ap-card"><div class="ap-card-head"><h3 class="ap-sec-title">Eligibility answers</h3>${verdict}</div><ul class="ap-answers">${answers}</ul></section>
+   ${decide}
+  </div>
+  <footer class="ap-dialog-actions">${foot}</footer>`;
  updateApptCapacity();
 }
 function updateApptCapacity(){
  const el=$("apptCap");if(!el)return;
  const d=$("apptConfDate")?.value,t=$("apptConfTime")?.value;if(!d||!t){el.textContent="";return}
  const n=myAppts().filter(x=>x.id!==apptCurrent&&x.status==="Approved"&&x.confirmedDate===d&&x.confirmedTime===t).length;
- el.className="ap-cap"+(n>=APPT_CAPACITY?" warn":"");
+ el.className="ap-cap"+(n>=APPT_CAPACITY?" warn":n===0?" free":"");
  el.textContent=n===0?"No other donors are booked at this time.":n>=APPT_CAPACITY?`This slot is full (${n} donors already confirmed). Consider another time.`:`${n} other donor${n===1?" is":"s are"} already confirmed at this time.`;
 }
 // Sends the hospital's decision to the server: PUT /api/hospital/appointments/{id}
