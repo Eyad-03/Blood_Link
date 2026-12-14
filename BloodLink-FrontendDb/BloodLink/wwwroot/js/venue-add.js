@@ -34,18 +34,10 @@ Api.get("/api/payments/config").then(c => {
   document.querySelector(".va-split-bar span").style.width = share + "%";
 }).catch(() => { /* keep 70 / 30 */ });
 
-// A Jordanian IBAN: "JO" + 2 check digits + 4 letters + 22 letters/numbers (30 characters).
-// The check digits are tested like the bank does ("mod 97"), so a typo is caught before sending.
-function isValidIban(iban) {
-  if (!/^JO\d{2}[A-Z]{4}[0-9A-Z]{22}$/.test(iban)) return false;
-  const moved = iban.slice(4) + iban.slice(0, 4);
-  let rest = 0;
-  for (const ch of moved) {
-    const digits = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch;   // A=10 ... Z=35
-    for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
-  }
-  return rest === 1;
-}
+// A simple IBAN check: 2 letters (e.g. JO) + 2 numbers + letters / numbers, 15 to 34 characters.
+// The bank check digits are NOT tested, so made-up IBANs work while testing.
+const isValidIban = iban => /^[A-Z]{2}\d{2}[0-9A-Z]{11,30}$/.test(iban);
+const IBAN_ERROR = "This IBAN is not valid. It starts with 2 letters and 2 numbers (e.g. JO94 CBJO 0010 ...) and has 15 to 34 characters.";
 const ibanInput = form.elements.iban;
 const cleanIban = () => ibanInput.value.replace(/\s+/g, "").toUpperCase();
 // While typing: show it in groups of 4 ("JO94 CBJO 0010 ...") and say if it is wrong
@@ -55,7 +47,7 @@ ibanInput.addEventListener("input", () => {
 });
 ibanInput.addEventListener("blur", () => {
   ibanInput.setCustomValidity(cleanIban() && !isValidIban(cleanIban())
-    ? "This IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO." : "");
+    ? IBAN_ERROR : "");
 });
 
 // Show the chosen file name on each document row (and turn the row green)
@@ -74,7 +66,7 @@ form.elements.photo.addEventListener("change", e => {
 
 form.addEventListener("submit", async e => {
   e.preventDefault();
-  ibanInput.setCustomValidity(isValidIban(cleanIban()) ? "" : "This IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO.");
+  ibanInput.setCustomValidity(isValidIban(cleanIban()) ? "" : IBAN_ERROR);
   if (!form.reportValidity()) return;
 
   const events = [...form.querySelectorAll('input[name="events"]:checked')].map(i => i.value);

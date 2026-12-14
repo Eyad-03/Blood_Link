@@ -60,8 +60,8 @@ namespace BloodLink.Controllers
             string swift = (form.SwiftCode ?? "").Replace(" ", "").ToUpper();
             if (string.IsNullOrWhiteSpace(form.BankAccountHolder) || string.IsNullOrWhiteSpace(form.BankName))
                 return Error("Please enter the bank name and the account holder name.");
-            if (!IsValidJordanIban(iban))
-                return Error("The IBAN is not valid. A Jordanian IBAN has 30 characters and starts with JO, e.g. JO94 CBJO 0010 0000 0000 0131 0003 02.");
+            if (!IsValidIban(iban))
+                return Error("The IBAN is not valid. It starts with 2 letters and 2 numbers (e.g. JO94 CBJO 0010 ...) and has 15 to 34 characters.");
             if (swift != "" && !Regex.IsMatch(swift, "^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$"))
                 return Error("The SWIFT / BIC code is not valid (8 or 11 letters and numbers).");
 
@@ -183,22 +183,12 @@ namespace BloodLink.Controllers
             }
         }
 
-        // A Jordanian IBAN: "JO" + 2 check digits + 4 letters (bank) + 22 letters/numbers = 30 characters.
-        // The 2 check digits are tested the official way ("mod 97"), so a mistyped number is caught.
-        public static bool IsValidJordanIban(string iban)
+        // A simple IBAN check: 2 letters (country, e.g. JO) + 2 digits + letters / numbers, 15 to 34 characters.
+        // The bank check digits ("mod 97") are NOT tested, so made-up IBANs can be used while testing.
+        // (Stripe can't pay to Jordanian banks anyway; the IBAN is only saved for the supervisor.)
+        public static bool IsValidIban(string iban)
         {
-            if (!Regex.IsMatch(iban, "^JO[0-9]{2}[A-Z]{4}[0-9A-Z]{22}$")) return false;
-
-            // Move the first 4 characters to the end, turn letters into numbers (A=10 ... Z=35),
-            // and the whole number divided by 97 must leave 1.
-            string moved = iban.Substring(4) + iban.Substring(0, 4);
-            int rest = 0;
-            foreach (char c in moved)
-            {
-                string digits = char.IsLetter(c) ? (c - 'A' + 10).ToString() : c.ToString();
-                foreach (char d in digits) rest = (rest * 10 + (d - '0')) % 97;
-            }
-            return rest == 1;
+            return Regex.IsMatch(iban, "^[A-Z]{2}[0-9]{2}[0-9A-Z]{11,30}$");
         }
 
         // "../my letter?.pdf" → "my letter_.pdf"  (no folders, no strange characters)
