@@ -253,14 +253,51 @@ function useCityLocation(remember) {
     renderDonors();
 }
 
-function requestLocation() {
+/* Location BLOCKED in the browser.
+   After someone presses "Block" once, the browser never asks again — the site can't change that.
+   So instead of a toast, we show a card that explains how to allow it in the browser (#locHelp). */
+function showLocationHelp(show) {
+    const help = $("locHelp");
+    if (help) help.hidden = !show;
+}
+
+// Is location blocked right now? ("granted" | "denied" | "prompt")
+async function locationPermission() {
+    try {
+        if (navigator.permissions && navigator.permissions.query) {
+            return (await navigator.permissions.query({ name: "geolocation" })).state;
+        }
+    } catch { /* old browsers */ }
+    return "prompt";
+}
+
+// When the user allows location in the browser settings, the map updates by itself (no reload needed).
+async function watchLocationPermission() {
+    try {
+        if (!navigator.permissions || !navigator.permissions.query) return;
+        const status = await navigator.permissions.query({ name: "geolocation" });
+        status.onchange = () => {
+            if (status.state === "granted") { showLocationHelp(false); requestLocation(); }
+        };
+    } catch { /* not supported */ }
+}
+
+async function requestLocation() {
     if (!navigator.geolocation) {
         showToast("Location is not supported by this browser.", "info");
         useCityLocation(false);
         return;
     }
 
+    // Already blocked → the browser won't show its question, so explain how to unblock it.
+    if (await locationPermission() === "denied") {
+        showLocationPrompt(false);
+        showLocationHelp(true);
+        return;
+    }
+
     showLocationPrompt(false);
+    showLocationHelp(false);
     setMapStatus("Finding your location…");
 
     navigator.geolocation.getCurrentPosition(
@@ -278,15 +315,10 @@ function requestLocation() {
         },
         error => {
             setMapStatus("");
-            const denied = error && error.code === 1;
-            if (denied) saveChoice("city");
-            showToast(
-                denied
-                    ? "Location access is blocked. Showing donors near your city instead."
-                    : "Could not get your location. Showing donors near your city instead.",
-                "info"
-            );
             useCityLocation(false);
+            // 1 = blocked by the browser, 2 = the computer can't find the location (e.g. Windows location is off)
+            if (error && (error.code === 1 || error.code === 2)) showLocationHelp(true);
+            else showToast("Could not get your location in time. Showing donors near your city instead.", "info");
         },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
     );
@@ -301,12 +333,8 @@ async function initLocationFlow() {
         } catch { profileCity = ""; }
     }
 
-    let permission = "prompt";
-    try {
-        if (navigator.permissions && navigator.permissions.query) {
-            permission = (await navigator.permissions.query({ name: "geolocation" })).state;
-        }
-    } catch { permission = "prompt"; }
+    const permission = await locationPermission();
+    watchLocationPermission();
 
     if (!navigator.geolocation || permission === "denied") {
         useCityLocation(false);
@@ -325,6 +353,8 @@ function initLocationControls() {
     on("locUseGps", requestLocation);
     on("locUseCity", () => useCityLocation(true));
     on("locTurnOn", requestLocation);
+    on("locHelpRetry", requestLocation);
+    on("locHelpCity", () => showLocationHelp(false));
 
     const radiusBar = $("radiusBar");
     if (radiusBar) {

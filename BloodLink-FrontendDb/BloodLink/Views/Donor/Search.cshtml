@@ -212,6 +212,23 @@
               <button type="button" class="loc-secondary" id="locUseCity">Use my city instead (<span id="locPromptCity">Irbid</span>)</button>
             </div>
           </div>
+          <!-- Location is BLOCKED in the browser: the site can't ask again, so we explain how to allow it (donorSearch.js) -->
+          <div class="loc-prompt" id="locHelp" hidden>
+            <div class="loc-dim"></div>
+            <div class="loc-card loc-help" role="dialog" aria-modal="false" aria-labelledby="locHelpTitle">
+              <div class="loc-icon blocked" aria-hidden="true"><i></i></div>
+              <h4 id="locHelpTitle">Location is blocked</h4>
+              <p>Your browser remembers that location was blocked for this site, so BloodLink can't ask again. Turn it on like this:</p>
+              <ol class="loc-steps">
+                <li>Click the icon on the left of the address bar (<b>ⓘ</b>, the lock, or the crossed-out 📍 on the right).</li>
+                <li>Set <b>Location</b> to <b>Allow</b>.</li>
+                <li>The map updates by itself. If it doesn't, press <b>Try again</b>.</li>
+              </ol>
+              <p class="loc-os-hint">Still blocked? On Windows open <b>Settings → Privacy &amp; security → Location</b> and turn on <b>Location services</b> and <b>Let desktop apps access your location</b>.</p>
+              <button type="button" class="loc-primary" id="locHelpRetry">Try again</button>
+              <button type="button" class="loc-secondary" id="locHelpCity">Keep using my city</button>
+            </div>
+          </div>
         </div>
         <div class="map-footer"><span class="map-caption">ⓘ Pins show approximate locations to protect donor privacy.</span></div>
       </div>

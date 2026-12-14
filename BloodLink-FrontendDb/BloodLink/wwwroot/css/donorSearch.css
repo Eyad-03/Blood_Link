@@ -4872,3 +4872,12 @@ body.modal-open {
         padding: 9px 11px
     }
 }
+
+/* "Location is blocked" help card (same look as the first-visit prompt) */
+.loc-prompt#locHelp[hidden] { display: none }
+.loc-help { width: min(430px,100%); text-align: left }
+    .loc-help h4, .loc-help > p:first-of-type { text-align: center }
+.loc-icon.blocked { background: #fdecef }
+.loc-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 7px; font-size: 12.5px; line-height: 1.5; color: #3f4859 }
+.loc-steps b, .loc-os-hint b { color: var(--ink) }
+.loc-card p.loc-os-hint { margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: #f5f7fb; font-size: 11.5px }
