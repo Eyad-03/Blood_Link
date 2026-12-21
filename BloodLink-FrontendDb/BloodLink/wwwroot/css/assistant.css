@@ -1,0 +1,32 @@
+/* BloodLink Data Assistant (assistant.js) — extra styles on top of chatbot.css:
+   a wider window, tables and bar charts inside the answers. */
+.bl-assist .bl-bot-panel{width:min(460px,calc(100vw - 32px));height:min(640px,calc(100vh - 110px))}
+.bl-assist .bl-bot-msg.has-blocks{max-width:100%;width:100%}
+.bl-assist .bl-bot-msg.bot{max-width:100%}
+.bl-assist .as-wait{color:#9a9aa8;margin-left:6px}
+
+.as-blocks{display:grid;gap:10px;margin-top:9px;direction:ltr}   /* titles are English even when the answer is Arabic */
+.as-block{border:1px solid #efe9ee;border-radius:12px;background:#fcfbfc;overflow:hidden}
+.as-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;font:700 12px "DM Sans",sans-serif;color:#3b3c4c;background:#f6f2f4}
+.as-title button{border:1px solid #f2c9d1;background:#fff;color:#b5122f;border-radius:8px;padding:3px 8px;font:700 11px "DM Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.as-title button:hover{background:#fff0f3}
+.as-empty{margin:0;padding:10px 12px;color:#9a9aa8;font-size:12px}
+
+/* table: scrolls sideways / up-down inside the block, so it never breaks the window */
+.as-scroll{max-height:230px;overflow:auto}
+.as-block table{width:100%;border-collapse:collapse;font-size:12px;direction:ltr}
+.as-block th{position:sticky;top:0;background:#fff;text-align:left;padding:6px 10px;font-weight:700;color:#7a7b8d;border-bottom:1px solid #efe9ee;white-space:nowrap}
+.as-block td{padding:6px 10px;border-bottom:1px solid #f4f0f3;white-space:nowrap}
+.as-block tr:last-child td{border-bottom:0}
+
+/* bar chart */
+.as-bar{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:8px;padding:4px 11px;font-size:12px}
+.as-bar:last-child{padding-bottom:9px}
+.as-bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3b3c4c}
+.as-bar-track{height:10px;border-radius:6px;background:#f1edf1;overflow:hidden}
+.as-bar-track i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#ef4562,#d41d3d)}
+.as-bar b{min-width:22px;text-align:right;font-size:12px}
+
+.as-print{margin-top:9px;border:1px solid #e7e3ea;background:#fff;color:#3b3c4c;border-radius:9px;padding:6px 10px;font:700 12px "DM Sans",sans-serif;cursor:pointer}
+.as-print:hover{border-color:#f2c9d1;color:#b5122f}
+.bl-assist .bl-bot-body{position:relative}
