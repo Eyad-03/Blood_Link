@@ -9,7 +9,9 @@
      reply  = the text written by the AI model
      blocks = tables and bar charts made by the server from the database
    Every table can be downloaded as a CSV file (opens in Excel) and the whole answer can be
-   printed / saved as PDF.
+   printed / saved as PDF (a report template: header, summary, tables, charts, footer).
+   A hospital can also ask for actions ("approve Ahmad's appointment at 10"). The server answers with an
+   "action" block = a Confirm card. Nothing changes until the user presses Confirm (POST /api/assistant/confirm).
    ===================================================================== */
 (function () {
   // Only for signed-in hospital and admin users.
@@ -47,7 +49,7 @@
         <input type="text" maxlength="500" placeholder="Ask about your data… / اسأل عن بياناتك…" aria-label="Your question" dir="auto" autocomplete="off">
         <button type="submit" aria-label="Send">➤</button>
       </form>
-      <p class="bl-bot-note">Read-only. Numbers come from the database.</p>
+      <p class="bl-bot-note">${isAdmin ? "Read-only. Numbers come from the database." : "Numbers come from the database. Changes need your Confirm."}</p>
     </section>
     <button class="bl-bot-fab" type="button" aria-label="Open BloodLink data assistant">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
@@ -82,6 +84,34 @@
     return `<div class="as-block"><div class="as-title">${esc(b.title)}</div>${rows}</div>`;
   }
 
+  // A confirm card: the assistant prepared an action, the user decides.
+  function actionHtml(b) {
+    const lines = (b.lines || []).map((l) => `<li>${esc(l)}</li>`).join("");
+    return `<div class="as-block as-action" data-kind="${esc(b.kind)}"><div class="as-title"><span>${esc(b.title)}</span></div>
+      <ul>${lines}</ul>
+      <div class="as-action-btns"><button type="button" class="as-yes" data-act="yes">${b.kind === "decline" ? "✓ Confirm decline" : "✓ Confirm"}</button><button type="button" class="as-no" data-act="no">Cancel</button></div>
+      <p class="as-action-state" hidden></p></div>`;
+  }
+
+  // Press "Confirm" / "Cancel" on an action card.
+  async function handleAction(card, token, yes) {
+    const btns = card.querySelector(".as-action-btns");
+    const state = card.querySelector(".as-action-state");
+    btns.querySelectorAll("button").forEach((x) => (x.disabled = true));
+    if (!yes) {
+      btns.hidden = true; state.hidden = false; state.textContent = "Cancelled. Nothing was changed.";
+      messages.push({ role: "assistant", content: "The user cancelled the action. Nothing was changed." }); save();
+      return;
+    }
+    try {
+      const r = await Api.post("/api/assistant/confirm", { token });
+      btns.hidden = true; state.hidden = false; state.className = "as-action-state ok"; state.textContent = "✔ " + r.message;
+      messages.push({ role: "assistant", content: r.message }); save();
+    } catch (err) {
+      btns.hidden = true; state.hidden = false; state.className = "as-action-state bad"; state.textContent = "✖ " + err.message;
+    }
+  }
+
   // CSV file (with a BOM so Excel shows Arabic correctly).
   function downloadCsv(block) {
     const cell = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
@@ -94,24 +124,78 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  // Print window: the whole answer as a clean report (use "Save as PDF" in the print dialog).
-  function printReport(text, blocks) {
+  // Print window: the whole answer as a report with a template (use "Save as PDF" in the print dialog).
+  // Layout: header (logo + who + date) → summary → charts and tables (numbers right-aligned) → footer.
+  const isNumber = (v) => /^[-+]?[\d.,]+\s?(%|JOD|units|km)?$/i.test(String(v).trim());
+
+  function reportTable(b) {
+    if (!b.rows.length) return `<p class="empty">No data.</p>`;
+    // a column is "numeric" when all its cells are numbers → right-aligned, same width digits
+    const num = b.columns.map((_, i) => b.rows.every((r) => r[i] === "" || isNumber(r[i])));
+    const head = b.columns.map((c, i) => `<th class="${num[i] ? "n" : ""}">${esc(c)}</th>`).join("");
+    const rows = b.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${num[i] ? "n" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("");
+    return `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function reportBars(b) {
+    const max = Math.max(...b.items.map((i) => i.value), 1);
+    const rows = b.items.map((i) => `<div class="bar"><span class="bl">${esc(i.label)}</span><span class="bt"><i style="width:${Math.max(1, (i.value / max) * 100)}%"></i></span><b>${esc(+i.value.toFixed(2))}</b></div>`).join("");
+    return rows;
+  }
+
+  function printReport(text, blocks, org) {
     const w = window.open("", "_blank");
     if (!w) { alert("Please allow pop-ups to print the report."); return; }
-    const parts = blocks.map((b) => b.type === "table"
-      ? `<h2>${esc(b.title)}</h2><table><thead><tr>${b.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
-      : `<h2>${esc(b.title)}</h2>${b.items.map((i) => `<div class="bar"><span>${esc(i.label)}</span><i style="width:${Math.max(2, i.value / Math.max(...b.items.map((x) => x.value), 1) * 60)}%"></i> ${esc(+i.value.toFixed(2))}</div>`).join("")}`).join("");
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>BloodLink report</title><style>
-      body{font:14px/1.5 Arial,sans-serif;color:#1b1c28;padding:28px}h1{color:#d41d3d;margin:0 0 4px}small{color:#777}
-      h2{font-size:15px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border:1px solid #ddd;padding:6px 9px;text-align:left}th{background:#f6f2f4}
-      .bar{display:flex;align-items:center;gap:8px;margin:3px 0}.bar span{width:150px}.bar i{display:inline-block;height:12px;background:#d41d3d;border-radius:4px}
-    </style></head><body><h1>BloodLink report</h1><small>${esc(user.name || "")} · ${new Date().toLocaleString()}</small>
-    <p dir="auto">${format(text)}</p>${parts}</body></html>`);
-    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+    const now = new Date();
+    const footerName = String(org || "internal").replace(/[^\w .\-\u0600-\u06FF]/g, "");   // safe inside a CSS string
+    const sections = blocks.filter((b) => b.type === "table" || b.type === "bars").map((b) =>
+      `<section><h2>${esc(b.title)}</h2>${b.type === "table" ? reportTable(b) : reportBars(b)}</section>`).join("");
+    const css = `
+      @page{size:A4;margin:16mm 14mm 20mm}
+      @page{@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px Arial,sans-serif;color:#8a8b99}}
+      @page{@bottom-left{content:"BloodLink · Confidential — for ${footerName} use only";font:9px Arial,sans-serif;color:#8a8b99}}
+      *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{margin:0;font:13px/1.55 "Segoe UI",Arial,sans-serif;color:#1b1c28}
+      .head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:3px solid #d41d3d}
+      .brand{display:flex;align-items:center;gap:11px}
+      .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#ef4562,#c91835);display:grid;place-items:center}
+      .logo svg{width:22px;height:22px;fill:#fff}
+      .brand b{display:block;font-size:22px;line-height:1.1;color:#1b1c28}.brand b em{font-style:normal;color:#d41d3d}
+      .brand small{color:#7a7b8d;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+      .meta{display:grid;grid-template-columns:auto auto;gap:2px 12px;font-size:11.5px;text-align:left}
+      .meta dt{color:#8a8b99}.meta dd{margin:0;font-weight:600;text-align:left}
+      h1{font-size:20px;margin:20px 0 10px}
+      .summary{border:1px solid #f0d3d9;border-left:4px solid #d41d3d;background:#fff6f8;border-radius:8px;padding:11px 14px;margin:0 0 6px}
+      .summary small{display:block;color:#b5122f;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:10px;margin-bottom:3px}
+      section{margin-top:18px;break-inside:avoid}
+      h2{font-size:13px;margin:0 0 8px;padding-left:9px;border-left:4px solid #d41d3d;color:#1b1c28}
+      table{width:100%;border-collapse:collapse;font-size:12px;direction:ltr}
+      thead{display:table-header-group}
+      th{background:#f4eef0;color:#5d5e70;text-align:left;font-weight:700;padding:7px 10px;border-bottom:2px solid #e3d5d9;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+      td{padding:6px 10px;border-bottom:1px solid #eee7ea}
+      tr{break-inside:avoid}tbody tr:nth-child(even) td{background:#fbf8f9}
+      th.n,td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .bar{display:grid;grid-template-columns:120px 1fr 64px;align-items:center;gap:10px;padding:3px 0;font-size:12px;direction:ltr;break-inside:avoid}
+      .bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3b3c4c}
+      .bt{height:11px;border-radius:6px;background:#f1e9ec;overflow:hidden}.bt i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#ef4562,#c91835)}
+      .bar b{text-align:right;font-variant-numeric:tabular-nums}
+      .empty{color:#8a8b99;margin:0}`;
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>BloodLink report — ${esc(org || "")}</title><style>${css}</style></head><body>
+      <div class="head">
+        <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2C9 6.5 5.5 10 5.5 14.2a6.5 6.5 0 0 0 13 0C18.5 10 15 6.5 12 2z"/></svg></div>
+          <div><b>Blood<em>Link</em></b><small>${isAdmin ? "Administration report" : "Hospital report"}</small></div></div>
+        <dl class="meta"><dt>Prepared for</dt><dd>${esc(org || user.name || "")}</dd><dt>Requested by</dt><dd>${esc(user.name || "")}</dd>
+          <dt>Date</dt><dd>${esc(now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }))} · ${esc(now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}</dd></dl>
+      </div>
+      <h1>Data report</h1>
+      <div class="summary"><small>Summary</small><div dir="auto">${format(text)}</div></div>
+      ${sections}
+    </body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
   }
 
   /* ---------- show messages ---------- */
-  function addBubble(role, text, blocks) {
+  function addBubble(role, text, blocks, org) {
     const div = document.createElement("div");
     div.className = "bl-bot-msg " + (role === "user" ? "me" : "bot");
     div.dir = "auto";   // Arabic → right to left
@@ -120,15 +204,23 @@
       div.classList.add("has-blocks");
       const wrap = document.createElement("div");
       wrap.className = "as-blocks";
-      wrap.innerHTML = blocks.map((b) => (b.type === "table" ? tableHtml(b) : barsHtml(b))).join("");
+      wrap.innerHTML = blocks.map((b) => (b.type === "table" ? tableHtml(b) : b.type === "action" ? actionHtml(b) : barsHtml(b))).join("");
       // each "CSV" button belongs to the table block in the same position
       const tables = blocks.filter((b) => b.type === "table" && b.rows.length);
       wrap.querySelectorAll("[data-csv]").forEach((btn, i) => btn.addEventListener("click", () => downloadCsv(tables[i])));
+      // each action card: Confirm / Cancel
+      const actions = blocks.filter((b) => b.type === "action");
+      wrap.querySelectorAll(".as-action").forEach((card, i) => card.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-act]");
+        if (btn) handleAction(card, actions[i].token, btn.dataset.act === "yes");
+      }));
       div.appendChild(wrap);
-      const print = document.createElement("button");
-      print.type = "button"; print.className = "as-print"; print.textContent = "🖨 Print / Save as PDF";
-      print.addEventListener("click", () => printReport(text, blocks));
-      div.appendChild(print);
+      if (blocks.some((b) => b.type === "table" || b.type === "bars")) {
+        const print = document.createElement("button");
+        print.type = "button"; print.className = "as-print"; print.textContent = "🖨 Print / Save as PDF";
+        print.addEventListener("click", () => printReport(text, blocks, org));
+        div.appendChild(print);
+      }
     }
     body.appendChild(div);
     // A long answer (text + tables) starts at its first line; a short message scrolls to the end.
@@ -156,7 +248,7 @@
     try {
       const data = await Api.post("/api/assistant", { messages });
       bubble.remove();
-      addBubble("assistant", data.reply, data.blocks);
+      addBubble("assistant", data.reply, data.blocks, data.org);
       messages.push({ role: "assistant", content: data.reply });
       save();
     } catch (err) {

@@ -11,4 +11,10 @@ namespace BloodLink.Models.Forms
         public string Role { get; set; } = "user";   // user | assistant
         public string Content { get; set; } = "";
     }
+
+    // The "Confirm" button of an action card sends back the signed token.
+    public class AssistantConfirmForm
+    {
+        public string Token { get; set; } = "";
+    }
 }

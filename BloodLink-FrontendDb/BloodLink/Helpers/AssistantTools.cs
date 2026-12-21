@@ -34,6 +34,20 @@ namespace BloodLink.Helpers
         {
             public object Data { get; set; } = new { };
             public List<object> Blocks { get; set; } = new();
+            public ProposedAction? Action { get; set; }   // set only by the "prepare an action" tools
+        }
+
+        // An action the model PREPARED. It is NOT done yet: the user must press "Confirm" in the chat.
+        // The controller signs it (token, valid 10 minutes) and AssistantTools.Execute() runs it after the confirm.
+        public class ProposedAction
+        {
+            public string Kind { get; set; } = "";       // approve | decline
+            public int AppointmentId { get; set; }
+            public string Date { get; set; } = "";       // yyyy-MM-dd (approve)
+            public string Time { get; set; } = "";       // HH:mm (approve)
+            public string Reason { get; set; } = "";     // (decline)
+            public string Title { get; set; } = "";      // shown on the confirm card
+            public List<string> Lines { get; set; } = new();
         }
 
         // ------------------------------------------------------------------
@@ -64,6 +78,8 @@ namespace BloodLink.Helpers
             new("find_donors", "Find available donors near this hospital (nearest first). No phone or email is returned.", false, new() { ["blood_type"] = P("string", "Blood type such as O-, A+, AB+. Empty = any."), ["city"] = P("string", "City name, optional"), ["limit"] = P("integer", "How many donors (default 10, max 30)") }),
             new("hall_bookings", "Hall bookings made by this hospital's staff, with status and money paid.", false, new() { ["days"] = DaysProp["days"] }),
             new("ads_performance", "Advertisements of this hospital: views, plan, status and money paid.", false, new()),
+            new("approve_appointment", "PREPARE the approval of one PENDING donation appointment. Nothing changes until the user presses Confirm. Find it by appointment_id, or by donor_name and/or requested_time. By default the donor's requested date and time are confirmed.", false, new() { ["appointment_id"] = P("integer", "Appointment id, if known"), ["donor_name"] = P("string", "Part of the donor name (Latin letters as stored, e.g. Ahmad)"), ["requested_time"] = P("string", "The time the donor asked for, HH:mm, e.g. 10:00"), ["new_date"] = P("string", "Only if the user wants another date: yyyy-MM-dd"), ["new_time"] = P("string", "Only if the user wants another time: HH:mm") }),
+            new("decline_appointment", "PREPARE the decline of one PENDING donation appointment. Nothing changes until the user presses Confirm. A short reason for the donor is required: ask the user if they did not give one.", false, new() { ["appointment_id"] = P("integer", "Appointment id, if known"), ["donor_name"] = P("string", "Part of the donor name (Latin letters as stored)"), ["requested_time"] = P("string", "The time the donor asked for, HH:mm"), ["reason"] = P("string", "Short reason shown to the donor (at least 3 characters)") }),
 
             // ----- admin tools -----
             new("site_stats", "Whole-site statistics: users by role, institutions by status, available donors and new sign-ups.", true, new() { ["days"] = DaysProp["days"] }),
@@ -120,6 +136,8 @@ namespace BloodLink.Helpers
                 "find_donors" => FindDonors(Str(args, "blood_type"), Str(args, "city"), Int(args, "limit", 10, 1, 30)),
                 "hall_bookings" => HallBookings(Days(args)),
                 "ads_performance" => AdsPerformance(),
+                "approve_appointment" => PrepareAppointmentAction("approve", args),
+                "decline_appointment" => PrepareAppointmentAction("decline", args),
 
                 "site_stats" => SiteStats(Days(args)),
                 "pending_items" => PendingItems(),
@@ -255,6 +273,7 @@ namespace BloodLink.Helpers
             var list = q.OrderBy(a => a.ConfirmedDate ?? a.RequestedDate).ThenBy(a => a.ConfirmedTime ?? a.RequestedTime).Take(50).ToList();
             var rows = list.Select(a => new
             {
+                id = a.Id,
                 donor = a.DonorName,
                 bloodType = Format.Blood(a.BloodType),
                 date = Format.Date(a.ConfirmedDate ?? a.RequestedDate),
@@ -268,6 +287,113 @@ namespace BloodLink.Helpers
                 Data = new { filter, count = rows.Count, appointments = rows.Take(20), note = rows.Count > 20 ? "Only the first 20 are listed here; the table shows all (max 50)." : "" },
                 Blocks = new List<object> { Table($"Appointments — {filter}", new[] { "Donor", "Blood", "Date", "Time", "Status", "Eligibility" }, rows.Select(r => new object?[] { r.donor, r.bloodType, r.date, r.time, r.status, r.eligibility })) }
             };
+        }
+
+        // ------------------------------------------------------------------
+        // ACTIONS (hospital): approve / decline an appointment.
+        // Step 1 (here): the model only PREPARES it. Nothing is changed.
+        // Step 2: the user presses "Confirm" → AssistantController.Confirm() → Execute() below.
+        // ------------------------------------------------------------------
+        private static Output Fail(string message) => new Output { Data = new { error = message } };
+
+        private Output PrepareAppointmentAction(string kind, JsonElement args)
+        {
+            // 1. Find the ONE pending appointment of this hospital.
+            var pending = db.DonationAppointments.Where(a => a.OrganizationId == orgId && a.Status == AppointmentStatus.Pending).ToList();
+            int id = Int(args, "appointment_id", 0, 0, int.MaxValue);
+            string name = Str(args, "donor_name");
+            var wantedTime = Format.ParseTime(Str(args, "requested_time"));
+
+            var found = pending.AsEnumerable();
+            if (id > 0) found = found.Where(a => a.Id == id);
+            else
+            {
+                if (name != "") found = found.Where(a => a.DonorName.Contains(name, StringComparison.OrdinalIgnoreCase));
+                if (wantedTime != null) found = found.Where(a => a.RequestedTime == wantedTime);
+            }
+            var matches = found.ToList();
+
+            if (matches.Count != 1)
+            {
+                // Zero or several: show the candidates, so the user can choose (the model must ask, never guess).
+                var show = (matches.Count > 0 ? matches : pending.Where(a => wantedTime == null || a.RequestedTime == wantedTime).ToList()).Take(10).ToList();
+                var list = show.Select(a => new { id = a.Id, donor = a.DonorName, bloodType = Format.Blood(a.BloodType), date = Format.Date(a.RequestedDate), time = Format.Time(a.RequestedTime) }).ToList();
+                string why = matches.Count == 0 ? "No pending appointment matches." : "Several pending appointments match.";
+                return new Output
+                {
+                    Data = new { error = why + " Nothing was prepared. Ask the user which one (use the id).", candidates = list },
+                    Blocks = list.Count == 0 ? new List<object>() : new List<object> { Table("Pending appointments", new[] { "Id", "Donor", "Blood", "Date", "Time" }, list.Select(r => new object?[] { r.id, r.donor, r.bloodType, r.date, r.time })) }
+                };
+            }
+            var a = matches[0];
+
+            // 2. Check the same rules as the hospital page.
+            var act = new ProposedAction { AppointmentId = a.Id, Kind = kind };
+            act.Lines.Add($"Donor: {a.DonorName} ({Format.Blood(a.BloodType)})");
+            act.Lines.Add($"Eligibility: {a.EligibilityState}");
+
+            if (kind == "approve")
+            {
+                var date = Format.ParseDate(Str(args, "new_date")) ?? a.RequestedDate;
+                var time = Format.ParseTime(Str(args, "new_time")) ?? a.RequestedTime;
+                if (date < Today) return Fail("The date can't be in the past. Ask the user for another date.");
+                if (date.DayOfWeek == DayOfWeek.Friday) return Fail("Fridays are closed. Ask the user for another day.");
+                act.Date = date.ToString("yyyy-MM-dd");
+                act.Time = time.ToString("HH:mm");
+                act.Title = "Approve this appointment?";
+                act.Lines.Add($"Confirmed for: {Format.Date(date)} at {Format.Time(time)}");
+            }
+            else
+            {
+                string reason = Str(args, "reason");
+                if (reason.Length < 3) return Fail("A reason for the donor is required (at least 3 characters). Ask the user for it. Nothing was prepared.");
+                act.Reason = reason.Length > 300 ? reason.Substring(0, 300) : reason;
+                act.Title = "Decline this appointment?";
+                act.Lines.Add($"Requested: {Format.Date(a.RequestedDate)} at {Format.Time(a.RequestedTime)}");
+                act.Lines.Add($"Reason shown to the donor: {act.Reason}");
+            }
+
+            return new Output
+            {
+                Data = new { status = "WAITING_FOR_USER_CONFIRMATION", message = "NOT DONE YET. Nothing has changed. A confirm card is shown to the user. Tell the user to press Confirm to finish. Do not say it is done.", appointmentId = a.Id, donor = a.DonorName },
+                Action = act
+            };
+        }
+
+        // Step 2: runs ONLY after the user pressed Confirm. Everything is checked again.
+        public (bool Ok, string Message) Execute(ProposedAction act)
+        {
+            if (isAdmin || orgId == 0) return (false, "Only hospital accounts can do this.");
+            var a = db.DonationAppointments.FirstOrDefault(x => x.Id == act.AppointmentId && x.OrganizationId == orgId);   // only MY hospital
+            if (a == null) return (false, "Appointment not found.");
+            if (a.Status != AppointmentStatus.Pending) return (false, $"This appointment was already decided (status: {a.Status}). Nothing changed.");
+
+            if (act.Kind == "approve")
+            {
+                var date = Format.ParseDate(act.Date);
+                var time = Format.ParseTime(act.Time);
+                if (date == null || time == null) return (false, "Please choose a date and time.");
+                if (date < Today) return (false, "The date can't be in the past.");
+                if (date.Value.DayOfWeek == DayOfWeek.Friday) return (false, "Fridays are closed.");
+                a.Status = AppointmentStatus.Approved;
+                a.ConfirmedDate = date;
+                a.ConfirmedTime = time;
+                a.DeclineReason = null;
+            }
+            else if (act.Kind == "decline")
+            {
+                if (string.IsNullOrWhiteSpace(act.Reason) || act.Reason.Trim().Length < 3) return (false, "A reason is required.");
+                a.Status = AppointmentStatus.Declined;
+                a.DeclineReason = act.Reason.Trim();
+            }
+            else return (false, "Unknown action.");
+
+            a.DonorNotified = false;   // the donor sees the news next time he opens his page (same as the hospital page)
+            a.UpdatedAt = DateTime.UtcNow;
+            db.SaveChanges();
+            return (true, act.Kind == "approve"
+                ? $"Done: the appointment of {a.DonorName} is confirmed for {Format.Date(a.ConfirmedDate)} at {Format.Time(a.ConfirmedTime)}."
+                : $"Done: the appointment of {a.DonorName} was declined. The donor will see the reason.");
         }
 
         // Appointment report: statuses + decline reasons.
