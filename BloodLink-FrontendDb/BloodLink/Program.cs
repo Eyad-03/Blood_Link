@@ -36,7 +36,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// HttpClient for the chatbot (ChatbotController talks to Ollama).
+// HttpClient for the data assistant (AssistantController talks to Ollama).
 builder.Services.AddHttpClient();
 
 // Sends emails with SMTP (Helpers/EmailSender.cs, settings: appsettings.json → Email).

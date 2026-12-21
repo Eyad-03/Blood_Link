@@ -1,4 +1,4 @@
-/* BloodLink Assistant (chatbot.js) — round button + chat window, bottom right of every page */
+/* Round button + chat window (.bl-bot). Used by the data assistant (assistant.js + assistant.css) in the Hospital and Admin dashboards. */
 .bl-bot{position:fixed;right:22px;bottom:22px;z-index:9000;font:14px/1.5 "DM Sans",system-ui,sans-serif;color:#1b1c28}
 .bl-bot *{box-sizing:border-box}
 

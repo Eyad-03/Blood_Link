@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BloodLink.Controllers
 {
     // POST /api/assistant → the DATA assistant inside the Hospital and Admin dashboards.
-    // (The public chatbot /api/chatbot only knows general blood facts. This one can read the database.)
+    // It is the only chatbot of the site: it is available to hospital and admin users only.
     //
     // One question goes like this:
     //   1. We send the conversation + the list of tools to the AI model (Ollama).
