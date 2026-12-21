@@ -1,13 +1,17 @@
 /* =====================================================================
-   BloodLink Data Assistant — the round button inside the Hospital and Admin dashboards.
+   BloodLink Data Assistant — the "Ask BloodLink" button inside the Hospital and Admin dashboards.
    Add to a page (after api.js):
-     <link rel="stylesheet" href="/css/assistant.css">
+     <link rel="stylesheet" href="/css/chatbot.css">     (button + window)
+     <link rel="stylesheet" href="/css/assistant.css">   (messages, tables, charts, cards)
      <script src="/js/assistant.js" defer></script>
 
+   Design: it follows the site's heartbeat identity: the blood-drop brand mark that beats,
+   an ECG line in the header and while it is thinking, the dark navy + crimson colours of the sidebar.
+
    Questions go to POST /api/assistant (Controllers/AssistantController.cs).
-   The answer is { reply, blocks }:
+   The answer is { reply, blocks, org }:
      reply  = the text written by the AI model
-     blocks = tables and bar charts made by the server from the database
+     blocks = tables, bar charts and Confirm cards made by the server from the database
    Every table can be downloaded as a CSV file (opens in Excel) and the whole answer can be
    printed / saved as PDF (a report template: header, summary, tables, charts, footer).
    A hospital can also ask for actions ("approve Ahmad's appointment at 10"). The server answers with an
@@ -20,12 +24,34 @@
   const isAdmin = user.role === "Admin";
 
   const STORE_KEY = "bloodlinkAssistantChat";
-  const SUGGESTIONS = isAdmin
-    ? ["What is waiting for me today?", "Monthly report", "Payments summary", "Which blood types have a shortage?", "Any suspicious activity?"]
-    : ["How much blood do I have?", "Who has an appointment today?", "Which blood type is running low?", "Appointments report", "Nearest available O- donors"];
-  const WELCOME = isAdmin
-    ? "Hi! I can read the whole BloodLink data: users, institutions, payments, requests and reports. Ask me or choose a question below. أهلاً! اسألني عن بيانات الموقع."
-    : "Hi! I can read your hospital's data: stock, appointments, requests, donations, halls and ads. Ask me or choose a question below. أهلاً! اسألني عن بيانات مستشفاك.";
+
+  /* ---------- icons (small inline SVGs, same line style as the dashboard) ---------- */
+  const DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg>';
+  const ECG = "M0 22H64l8-5 6 5h12l6-15 10 30 8-21 6 6h30l6-4 6 4H300";
+  const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico">${d}</svg>`;
+  const ICON = {
+    drop: I('<path d="M12 3s-6 6.6-6 10.8a6 6 0 0012 0C18 9.6 12 3 12 3z"/>'),
+    calendar: I('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'),
+    alert: I('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>'),
+    chart: I('<path d="M5 20V11M12 20V5M19 20v-7"/>'),
+    pin: I('<path d="M12 21s7-6.2 7-11.2A7 7 0 005 9.8C5 14.8 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>'),
+    shield: I('<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'),
+    cash: I('<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.6"/>'),
+    check: I('<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.6 2.6L16 9.6"/>'),
+    table: I('<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M10 10v9"/>'),
+    download: I('<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>'),
+    print: I('<path d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/>'),
+    send: I('<path d="M4 12l16-8-6 16-3-7z"/>'),
+    reset: I('<path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3"/>'),
+    close: I('<path d="M6 6l12 12M18 6L6 18"/>'),
+    lock: I('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>')
+  };
+
+  const QUICK = isAdmin
+    ? [["shield", "What is waiting for me today?", "Pending items"], ["chart", "Monthly report", "This month vs last"], ["cash", "Payments summary", "30% / 70% split"],
+       ["drop", "Which blood types have a shortage?", "Supply vs demand"], ["alert", "Any suspicious activity?", "Signals to check"]]
+    : [["drop", "How much blood do I have?", "Current stock"], ["calendar", "Who has an appointment today?", "Today's schedule"], ["alert", "Which blood type is running low?", "Stock alerts"],
+       ["chart", "Appointments report", "Done, declined, reasons"], ["pin", "Nearest available O- donors", "Find donors"], ["check", "Show my pending appointments", "Approve or decline"]];
 
   let messages = [];   // [{ role, content }] — the text only (this is what we send to the server)
   let busy = false;
@@ -38,27 +64,26 @@
   root.innerHTML = `
     <section class="bl-bot-panel" role="dialog" aria-label="BloodLink data assistant" hidden>
       <header class="bl-bot-head">
-        <span class="bl-bot-avatar" aria-hidden="true">📊</span>
-        <div><b>BloodLink Assistant</b><small>${isAdmin ? "Admin" : "Hospital"} data &amp; reports</small></div>
-        <button class="bl-bot-icon-btn" type="button" data-bot-clear title="New chat" aria-label="New chat">↺</button>
-        <button class="bl-bot-icon-btn" type="button" data-bot-close aria-label="Close">×</button>
+        <svg class="bl-bot-ecg" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="${ECG}"/><path class="run" d="${ECG}"/></svg>
+        <span class="bl-bot-avatar" aria-hidden="true">${DROP}</span>
+        <div class="bl-bot-title"><b>Blood<span>Link</span> Assistant</b><small><i class="live"></i>${isAdmin ? "Admin console · live data" : "Hospital portal · live data"}</small></div>
+        <button class="bl-bot-icon-btn" type="button" data-bot-clear title="New chat" aria-label="New chat">${ICON.reset}</button>
+        <button class="bl-bot-icon-btn" type="button" data-bot-close aria-label="Close">${ICON.close}</button>
       </header>
       <div class="bl-bot-body" aria-live="polite"></div>
-      <div class="bl-bot-suggest"></div>
       <form class="bl-bot-form">
         <input type="text" maxlength="500" placeholder="Ask about your data… / اسأل عن بياناتك…" aria-label="Your question" dir="auto" autocomplete="off">
-        <button type="submit" aria-label="Send">➤</button>
+        <button type="submit" aria-label="Send">${ICON.send}</button>
       </form>
-      <p class="bl-bot-note">${isAdmin ? "Read-only. Numbers come from the database." : "Numbers come from the database. Changes need your Confirm."}</p>
+      <p class="bl-bot-note">${ICON.lock}${isAdmin ? "Read-only · numbers come from the database" : "Numbers come from the database · changes need your Confirm"}</p>
     </section>
     <button class="bl-bot-fab" type="button" aria-label="Open BloodLink data assistant">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span class="bl-bot-fab-mark">${DROP}</span><span class="bl-bot-fab-text">Ask BloodLink</span>
     </button>`;
   document.body.appendChild(root);
 
   const panel = root.querySelector(".bl-bot-panel");
   const body = root.querySelector(".bl-bot-body");
-  const suggest = root.querySelector(".bl-bot-suggest");
   const form = root.querySelector(".bl-bot-form");
   const input = form.querySelector("input");
   const sendBtn = form.querySelector("button");
@@ -67,29 +92,47 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const format = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
 
-  /* ---------- blocks: table and bar chart ---------- */
+  // Status words get a coloured badge (green = good, amber = attention, red = problem).
+  const BADGE = {
+    ok: "good", active: "good", approved: "good", paid: "good", completed: "good", eligible: "good", verified: "good", confirmed: "good",
+    low: "warn", pending: "warn", pendingapproval: "warn", review: "warn", new: "warn", normal: "info",
+    critical: "bad", outofstock: "bad", rejected: "bad", declined: "bad", cancelled: "bad", urgent: "bad", shortage: "bad", blocked: "bad", hidden: "bad"
+  };
+  const cellHtml = (v) => {
+    const t = String(v ?? "");
+    const kind = BADGE[t.toLowerCase().replace(/[^a-z]/g, "")];
+    return kind && t.length < 20 ? `<span class="as-badge ${kind}">${esc(t)}</span>` : esc(t);
+  };
+  const isNum = (v) => /^[-+]?[\d.,]+\s?(%|JOD|units|km)?$/i.test(String(v).trim());
+
+  /* ---------- blocks: table, bar chart, confirm card ---------- */
   function tableHtml(b) {
-    if (!b.rows.length) return `<div class="as-block"><div class="as-title">${esc(b.title)}</div><p class="as-empty">No data.</p></div>`;
-    const head = b.columns.map((c) => `<th>${esc(c)}</th>`).join("");
-    const rows = b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
-    return `<div class="as-block" data-block="table"><div class="as-title"><span>${esc(b.title)}</span><button type="button" data-csv title="Download as CSV (Excel)">⬇ CSV</button></div>
-      <div class="as-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    const head = `<div class="as-title"><span class="as-title-ico">${ICON.table}</span><span class="as-title-text">${esc(b.title)}</span>${b.rows.length ? `<button type="button" data-csv title="Download as CSV (opens in Excel)">${ICON.download}CSV</button>` : ""}</div>`;
+    if (!b.rows.length) return `<div class="as-block">${head}<p class="as-empty">No data.</p></div>`;
+    const num = b.columns.map((_, i) => b.rows.every((r) => r[i] === "" || isNum(r[i])));
+    const th = b.columns.map((c, i) => `<th class="${num[i] ? "n" : ""}">${esc(c)}</th>`).join("");
+    const rows = b.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${num[i] ? "n" : ""}">${cellHtml(c)}</td>`).join("")}</tr>`).join("");
+    return `<div class="as-block" data-block="table">${head}<div class="as-scroll"><table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
 
   function barsHtml(b) {
     if (!b.items.length) return "";
     const max = Math.max(...b.items.map((i) => i.value), 1);
     const rows = b.items.map((i) => `<div class="as-bar"><span class="as-bar-label" title="${esc(i.label)}">${esc(i.label)}</span>
-      <span class="as-bar-track"><i style="width:${Math.max(2, (i.value / max) * 100)}%"></i></span><b>${esc(+i.value.toFixed(2))}</b></div>`).join("");
-    return `<div class="as-block"><div class="as-title">${esc(b.title)}</div>${rows}</div>`;
+      <span class="as-bar-track"><i style="width:${i.value > 0 ? Math.max(3, (i.value / max) * 100) : 0}%"></i></span><b>${esc(+i.value.toFixed(2))}${b.unit ? `<small>${esc(b.unit)}</small>` : ""}</b></div>`).join("");
+    return `<div class="as-block"><div class="as-title"><span class="as-title-ico">${ICON.chart}</span><span class="as-title-text">${esc(b.title)}</span></div><div class="as-bars">${rows}</div></div>`;
   }
 
   // A confirm card: the assistant prepared an action, the user decides.
   function actionHtml(b) {
-    const lines = (b.lines || []).map((l) => `<li>${esc(l)}</li>`).join("");
-    return `<div class="as-block as-action" data-kind="${esc(b.kind)}"><div class="as-title"><span>${esc(b.title)}</span></div>
-      <ul>${lines}</ul>
-      <div class="as-action-btns"><button type="button" class="as-yes" data-act="yes">${b.kind === "decline" ? "✓ Confirm decline" : "✓ Confirm"}</button><button type="button" class="as-no" data-act="no">Cancel</button></div>
+    const rows = (b.lines || []).map((l) => {
+      const k = l.indexOf(": ");
+      return k > 0 ? `<div><dt>${esc(l.slice(0, k))}</dt><dd>${esc(l.slice(k + 2))}</dd></div>` : `<div><dd class="full">${esc(l)}</dd></div>`;
+    }).join("");
+    return `<div class="as-block as-action" data-kind="${esc(b.kind)}">
+      <div class="as-action-head"><span class="as-action-ico">${ICON.shield}</span><div><small>Needs your confirmation</small><b>${esc(b.title)}</b></div></div>
+      <dl>${rows}</dl>
+      <div class="as-action-btns"><button type="button" class="as-yes" data-act="yes">${b.kind === "decline" ? "Confirm decline" : "Confirm"}</button><button type="button" class="as-no" data-act="no">Cancel</button></div>
       <p class="as-action-state" hidden></p></div>`;
   }
 
@@ -99,7 +142,7 @@
     const state = card.querySelector(".as-action-state");
     btns.querySelectorAll("button").forEach((x) => (x.disabled = true));
     if (!yes) {
-      btns.hidden = true; state.hidden = false; state.textContent = "Cancelled. Nothing was changed.";
+      btns.hidden = true; state.hidden = false; state.className = "as-action-state"; state.textContent = "Cancelled. Nothing was changed.";
       messages.push({ role: "assistant", content: "The user cancelled the action. Nothing was changed." }); save();
       return;
     }
@@ -195,13 +238,19 @@
   }
 
   /* ---------- show messages ---------- */
+  // One row = (bot avatar) + bubble. Returns the bubble; bubble._row is the row (to remove it).
   function addBubble(role, text, blocks, org) {
+    const row = document.createElement("div");
+    row.className = "bl-bot-row " + (role === "user" ? "me" : "bot");
+    if (role !== "user") row.insertAdjacentHTML("beforeend", `<span class="bl-bot-mini" aria-hidden="true">${DROP}</span>`);
     const div = document.createElement("div");
     div.className = "bl-bot-msg " + (role === "user" ? "me" : "bot");
     div.dir = "auto";   // Arabic → right to left
     div.innerHTML = format(text);
+    div._row = row;
     if (blocks && blocks.length) {
       div.classList.add("has-blocks");
+      row.classList.add("wide");
       const wrap = document.createElement("div");
       wrap.className = "as-blocks";
       wrap.innerHTML = blocks.map((b) => (b.type === "table" ? tableHtml(b) : b.type === "action" ? actionHtml(b) : barsHtml(b))).join("");
@@ -217,41 +266,55 @@
       div.appendChild(wrap);
       if (blocks.some((b) => b.type === "table" || b.type === "bars")) {
         const print = document.createElement("button");
-        print.type = "button"; print.className = "as-print"; print.textContent = "🖨 Print / Save as PDF";
+        print.type = "button"; print.className = "as-print"; print.innerHTML = ICON.print + "Print / Save as PDF";
         print.addEventListener("click", () => printReport(text, blocks, org));
         div.appendChild(print);
       }
     }
-    body.appendChild(div);
+    row.appendChild(div);
+    body.appendChild(row);
     // A long answer (text + tables) starts at its first line; a short message scrolls to the end.
-    body.scrollTop = blocks && blocks.length ? Math.max(0, div.offsetTop - 10) : body.scrollHeight;
+    body.scrollTop = blocks && blocks.length ? Math.max(0, row.offsetTop - 10) : body.scrollHeight;
     return div;
+  }
+
+  // The first screen: the beating brand mark, a greeting and quick questions.
+  function welcomeHtml() {
+    const cards = QUICK.map(([ic, q, hint]) => `<button type="button" class="as-q" data-q="${esc(q)}" dir="auto"><span class="as-q-ico">${ICON[ic]}</span><span><b>${esc(q)}</b><small>${esc(hint)}</small></span></button>`).join("");
+    return `<div class="as-welcome">
+      <span class="as-welcome-mark">${DROP}</span>
+      <h3>How can I help${isAdmin ? "" : ", " + esc((user.name || "").split(" ")[0] || "")}?</h3>
+      <p class="ar" dir="rtl">كيف أقدر أساعدك؟</p>
+      <p>${isAdmin ? "I read the whole BloodLink data: users, institutions, payments, requests and reports." : "I read your hospital's data: stock, appointments, requests, donations, halls and ads. I can also approve or decline appointments, after your Confirm."}</p>
+      <div class="as-quick">${cards}</div></div>`;
   }
 
   function renderAll() {
     body.innerHTML = "";
-    addBubble("assistant", WELCOME);
+    if (!messages.length) { body.innerHTML = welcomeHtml(); return; }
     messages.forEach((m) => addBubble(m.role, m.content));
-    suggest.innerHTML = messages.length ? "" : SUGGESTIONS.map((q) => `<button type="button" dir="auto">${esc(q)}</button>`).join("");
   }
 
   /* ---------- ask the server ---------- */
   async function ask(question) {
     if (busy || !question.trim()) return;
-    busy = true; sendBtn.disabled = true; suggest.innerHTML = "";
+    busy = true; sendBtn.disabled = true;
+    if (!messages.length) body.innerHTML = "";   // remove the welcome screen
     messages.push({ role: "user", content: question.trim() });
     addBubble("user", question.trim());
 
     const bubble = addBubble("assistant", "");
-    bubble.innerHTML = '<span class="bl-bot-typing"><i></i><i></i><i></i></span> <small class="as-wait">Reading your data…</small>';
+    bubble.classList.add("thinking");
+    bubble.innerHTML = `<span class="as-think"><svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="${ECG}"/><path class="run" d="${ECG}"/></svg><small>Reading your data…</small></span>`;
 
     try {
       const data = await Api.post("/api/assistant", { messages });
-      bubble.remove();
+      bubble._row.remove();
       addBubble("assistant", data.reply, data.blocks, data.org);
       messages.push({ role: "assistant", content: data.reply });
       save();
     } catch (err) {
+      bubble.classList.remove("thinking");
       bubble.classList.add("error");
       bubble.textContent = err.message;
       messages.pop();   // forget the question that failed
@@ -261,14 +324,15 @@
   }
 
   /* ---------- events ---------- */
-  root.querySelector(".bl-bot-fab").addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    root.classList.toggle("open", !panel.hidden);
-    if (!panel.hidden) { renderAll(); setTimeout(() => input.focus(), 50); }
-  });
-  root.querySelector("[data-bot-close]").addEventListener("click", () => { panel.hidden = true; root.classList.remove("open"); });
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    root.classList.toggle("open", open);
+    if (open) { renderAll(); setTimeout(() => input.focus(), 50); }
+  };
+  root.querySelector(".bl-bot-fab").addEventListener("click", () => setOpen(panel.hidden));
+  root.querySelector("[data-bot-close]").addEventListener("click", () => setOpen(false));
   root.querySelector("[data-bot-clear]").addEventListener("click", () => { messages = []; save(); renderAll(); });
   form.addEventListener("submit", (e) => { e.preventDefault(); const q = input.value; input.value = ""; ask(q); });
-  suggest.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { panel.hidden = true; root.classList.remove("open"); } });
+  body.addEventListener("click", (e) => { const b = e.target.closest(".as-q"); if (b) ask(b.dataset.q); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) setOpen(false); });
 })();
