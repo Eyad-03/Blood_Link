@@ -62,7 +62,8 @@ RULES:
             "\n- Every tool result is the data of the user's own hospital. NEVER say it belongs to another hospital or to the whole site." +
             "\n- ACTIONS: to approve or decline a donation appointment call approve_appointment / decline_appointment. They only PREPARE the action: a Confirm card appears in the chat and the user must press it. NEVER say it is done before that. " +
             "If several appointments match, or none, ask the user which one (use the id). For a decline, ask for a short reason if the user did not give one. Never guess a person. Pass donor names in Latin letters exactly as the tools show them (for example Lina Khalil). NEVER translate or transliterate a name into Arabic.";
-        private const string AdminPart = "\nThe user is the ADMIN of BloodLink. You can see the whole site: users, institutions, payments, requests and reports.";
+        private const string AdminPart = "\nThe user is the ADMIN of BloodLink. You can see the whole site: users, institutions, payments, requests and reports." +
+            "\n- Venue requests (adding a new hall to the site) and hall bookings are decided by the CONFERENCE SUPERVISOR, not by the admin. The admin can only VIEW halls and their booking status (halls_overview). If asked to review, approve or reject a venue or a booking, say that is the conference supervisor's job.";
 
         [HttpPost("/api/assistant")]
         public async Task<IActionResult> Ask([FromBody] ChatbotForm form)

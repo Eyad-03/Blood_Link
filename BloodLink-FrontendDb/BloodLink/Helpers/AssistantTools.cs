@@ -87,7 +87,8 @@ namespace BloodLink.Helpers
 
             // ----- admin tools -----
             new("site_stats", "Whole-site statistics: users by role, institutions by status, available donors and new sign-ups.", true, new() { ["days"] = DaysProp["days"] }),
-            new("pending_items", "Everything waiting for the admin: institutions, venue requests, hall bookings and reports.", true, new()),
+            new("pending_items", "Everything waiting for the admin: institutions to verify and new user reports. (Venue requests and hall bookings are NOT here: the conference supervisor decides them.)", true, new()),
+            new("halls_overview", "Halls and hall bookings with their status. VIEW ONLY: the admin cannot approve or reject venue requests or bookings, the conference supervisor does.", true, new() { ["days"] = DaysProp["days"] }),
             new("payments_summary", "Money summary: hall booking payments, BloodLink 30% fee, halls' 70% share, unsettled shares, ad revenue.", true, new() { ["days"] = DaysProp["days"] }),
             new("revenue_by_hall", "Revenue per hall (paid bookings only).", true, new() { ["days"] = DaysProp["days"] }),
             new("activity_log", "Recent admin actions (who changed what).", true, new() { ["hours"] = P("integer", "How many hours back (default 24, max 720).") }),
@@ -96,7 +97,6 @@ namespace BloodLink.Helpers
             new("quality_report", "Quality: rejected/declined items with reasons and the average review time.", true, new() { ["days"] = DaysProp["days"] }),
             new("suspicious_activity", "Possible problems: phone numbers used by several accounts and users who sent many requests.", true, new()),
             new("monthly_report", "This month compared with last month: new users, donations, requests, revenue.", true, new()),
-            new("venue_review", "Facts about one venue request to help decide: the request, its documents and the owner's history. If the user gave the venue name, call this directly with name (do NOT call pending_items first).", true, new() { ["id"] = P("integer", "Venue request id (number)"), ["name"] = P("string", "Venue name if the id is not known") }),
         };
 
         // The tool list in the format Ollama expects.
@@ -153,7 +153,7 @@ namespace BloodLink.Helpers
                 "quality_report" => QualityReport(Days(args)),
                 "suspicious_activity" => SuspiciousActivity(),
                 "monthly_report" => MonthlyReport(),
-                "venue_review" => VenueReview(Int(args, "id", 0, 0, int.MaxValue), Str(args, "name")),
+                "halls_overview" => HallsOverview(Days(args)),
                 _ => new Output { Data = new { error = "Unknown tool: " + name } }
             };
         }
@@ -574,19 +574,39 @@ namespace BloodLink.Helpers
         {
             var orgs = db.Organizations.Where(o => o.Status == OrganizationStatus.Pending).OrderBy(o => o.RegisteredAt).Take(15).ToList();
             int orgCount = db.Organizations.Count(o => o.Status == OrganizationStatus.Pending);
-            var venues = db.VenueRequests.Where(v => v.Status == VenueRequestStatus.Pending).OrderBy(v => v.CreatedAt).Take(15).ToList();
-            int venueCount = db.VenueRequests.Count(v => v.Status == VenueRequestStatus.Pending);
-            int bookingCount = db.HallBookings.Count(b => b.Status == HallBookingStatus.PendingApproval);
             int reportCount = db.Reports.Count(r => r.Status == ReportStatus.New);
             int highReports = db.Reports.Count(r => r.Status == ReportStatus.New && r.Priority == ReportPriority.High);
             return new Output
             {
-                Data = new { institutionsPending = orgCount, venueRequestsPending = venueCount, hallBookingsPending = bookingCount, newReports = reportCount, highPriorityReports = highReports, oldestInstitution = orgs.FirstOrDefault()?.Name, oldestVenueRequest = venues.FirstOrDefault()?.Name },
+                Data = new { institutionsPending = orgCount, newReports = reportCount, highPriorityReports = highReports, oldestInstitution = orgs.FirstOrDefault()?.Name, note = "Venue requests and hall bookings are decided by the conference supervisor, not by the admin." },
                 Blocks = new List<object>
                 {
-                    Table("Waiting for the admin", new[] { "Item", "Count" }, new[] { new object?[] { "Institutions", orgCount }, new object?[] { "Venue requests", venueCount }, new object?[] { "Hall bookings", bookingCount }, new object?[] { "New reports", reportCount }, new object?[] { "High-priority reports", highReports } }),
-                    Table("Pending institutions", new[] { "Name", "City", "Registered" }, orgs.Select(o => new object?[] { o.Name, o.City, o.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd") })),
-                    Table("Pending venue requests", new[] { "Id", "Venue", "Governorate", "Price (JOD)", "Sent" }, venues.Select(v => new object?[] { v.Id, v.Name, v.Governorate, v.Price.ToString("0.##"), v.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd") }))
+                    Table("Waiting for the admin", new[] { "Item", "Count" }, new[] { new object?[] { "Institutions to verify", orgCount }, new object?[] { "New reports", reportCount }, new object?[] { "High-priority reports", highReports } }),
+                    Table("Pending institutions", new[] { "Name", "City", "Registered" }, orgs.Select(o => new object?[] { o.Name, o.City, o.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd") }))
+                }
+            };
+        }
+
+        // Halls and their bookings: the admin only WATCHES them (the conference supervisor decides).
+        private Output HallsOverview(int days)
+        {
+            var since = SinceUtc(days);
+            var halls = db.Halls.OrderBy(h => h.Name).ToList();
+            var allBookings = db.HallBookings.Include(b => b.Hall).ToList();
+            var recent = allBookings.Where(b => b.CreatedAt >= since).OrderByDescending(b => b.CreatedAt).ToList();
+            var byStatus = Enum.GetValues<HallBookingStatus>().Select(st => new { status = st.ToString(), count = recent.Count(b => b.Status == st) }).ToList();
+
+            return new Output
+            {
+                Data = new { halls = halls.Count, activeHalls = halls.Count(h => h.IsActive), periodDays = days, bookingsInPeriod = recent.Count, bookingsByStatus = byStatus,
+                             note = "View only. The conference supervisor approves or rejects venue requests and hall bookings." },
+                Blocks = new List<object>
+                {
+                    Table("Halls", new[] { "Hall", "Governorate", "Capacity", "Price (JOD)", "Status", "Bookings" },
+                        halls.Select(h => new object?[] { h.Name, h.Governorate, h.Capacity, h.Price.ToString("0.##"), h.IsActive ? "Active" : "Hidden", allBookings.Count(b => b.HallId == h.Id) })),
+                    Table($"Hall bookings by status — last {days} days", new[] { "Status", "Count" }, byStatus.Select(x => new object?[] { x.status, x.count })),
+                    Table("Latest hall bookings", new[] { "Id", "Hall", "Organization", "Event date", "Status", "Price (JOD)" },
+                        recent.Take(15).Select(b => new object?[] { b.Id, b.Hall.Name, b.OrganizationName, Format.Date(b.EventDate), b.Status, b.Price.ToString("0.##") }))
                 }
             };
         }
@@ -681,13 +701,10 @@ namespace BloodLink.Helpers
         {
             var since = SinceUtc(days);
             var appts = db.DonationAppointments.Where(a => a.CreatedAt >= since).ToList();
-            var venues = db.VenueRequests.Where(v => v.CreatedAt >= since).ToList();
             var bookings = db.HallBookings.Where(b => b.CreatedAt >= since).ToList();
             var orgs = db.Organizations.Where(o => o.DecidedAt != null && o.SubmittedAt != null && o.DecidedAt >= since).ToList();
 
             double orgHours = orgs.Count == 0 ? 0 : Math.Round(orgs.Average(o => (o.DecidedAt!.Value - o.SubmittedAt!.Value).TotalHours), 1);
-            var reviewedVenues = venues.Where(v => v.ReviewedAt != null).ToList();
-            double venueHours = reviewedVenues.Count == 0 ? 0 : Math.Round(reviewedVenues.Average(v => (v.ReviewedAt!.Value - v.CreatedAt).TotalHours), 1);
             var reasons = appts.Where(a => !string.IsNullOrWhiteSpace(a.DeclineReason)).GroupBy(a => a.DeclineReason!.Trim()).Select(g => new { reason = g.Key, count = g.Count() }).OrderByDescending(g => g.count).Take(5).ToList();
 
             var summary = new List<object?[]>
@@ -695,10 +712,8 @@ namespace BloodLink.Helpers
                 new object?[] { "Appointments declined", appts.Count(a => a.Status == AppointmentStatus.Declined) },
                 new object?[] { "Appointments cancelled", appts.Count(a => a.Status == AppointmentStatus.Cancelled) },
                 new object?[] { "Institutions rejected", orgs.Count(o => o.Status == OrganizationStatus.Rejected) },
-                new object?[] { "Venue requests rejected", venues.Count(v => v.Status == VenueRequestStatus.Rejected) },
                 new object?[] { "Hall bookings rejected", bookings.Count(b => b.Status == HallBookingStatus.Rejected) },
-                new object?[] { "Avg institution review time (hours)", orgHours },
-                new object?[] { "Avg venue review time (hours)", venueHours }
+                new object?[] { "Avg institution review time (hours)", orgHours }
             };
             return new Output
             {
@@ -759,30 +774,6 @@ namespace BloodLink.Helpers
             {
                 Data = new { thisMonth = thisStart.ToString("yyyy-MM"), lastMonth = lastStart.ToString("yyyy-MM"), rows = rows.Select(r => new { r.Item, thisMonth = r.This, lastMonth = r.Last, change = Change(r.This, r.Last) }), note = "Revenue = the 30% fee of paid hall bookings + paid ads." },
                 Blocks = new List<object> { Table("This month vs last month", new[] { "Item", "This month", "Last month", "Change" }, rows.Select(r => new object?[] { r.Item, r.This.ToString("0.##"), r.Last.ToString("0.##"), Change(r.This, r.Last) })) }
-            };
-        }
-
-        // Facts that help the admin decide on one venue request. The decision stays with the admin.
-        private Output VenueReview(int id, string name)
-        {
-            var q = db.VenueRequests.Include(v => v.Documents).AsQueryable();
-            var v = id > 0 ? q.FirstOrDefault(x => x.Id == id)
-                           : q.Where(x => x.Name.Contains(name)).OrderByDescending(x => x.CreatedAt).FirstOrDefault();
-            if (v == null) return new Output { Data = new { error = "Venue request not found." } };
-
-            // the owner's other requests (same account or same email)
-            var others = db.VenueRequests.Where(x => x.Id != v.Id && ((v.RequestedById != null && x.RequestedById == v.RequestedById) || x.Email == v.Email)).ToList();
-            var facts = new List<object?[]>
-            {
-                new object?[] { "Request id", v.Id }, new object?[] { "Venue", v.Name }, new object?[] { "Owner entity", v.OwnerName + " (" + v.EntityType + ")" },
-                new object?[] { "Governorate / location", v.Governorate + " — " + v.Location }, new object?[] { "Capacity", v.Capacity }, new object?[] { "Price (JOD)", v.Price.ToString("0.##") },
-                new object?[] { "Status", v.Status }, new object?[] { "Documents uploaded", v.Documents.Count }, new object?[] { "Bank details complete", !string.IsNullOrWhiteSpace(v.Iban) && !string.IsNullOrWhiteSpace(v.BankName) },
-                new object?[] { "Owner's other requests", others.Count + " (approved " + others.Count(o => o.Status == VenueRequestStatus.Approved) + ", rejected " + others.Count(o => o.Status == VenueRequestStatus.Rejected) + ")" }
-            };
-            return new Output
-            {
-                Data = new { id = v.Id, venue = v.Name, owner = v.OwnerName, entityType = v.EntityType, governorate = v.Governorate, capacity = v.Capacity, price = Money(v.Price), status = v.Status.ToString(), documents = v.Documents.Select(d => d.Label), bankDetailsComplete = !string.IsNullOrWhiteSpace(v.Iban), ownerOtherRequests = new { total = others.Count, approved = others.Count(o => o.Status == VenueRequestStatus.Approved), rejected = others.Count(o => o.Status == VenueRequestStatus.Rejected) }, descriptionText = v.Description },
-                Blocks = new List<object> { Table("Venue request", new[] { "Item", "Value" }, facts) }
             };
         }
     }
