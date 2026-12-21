@@ -35,6 +35,10 @@ namespace BloodLink.Helpers
             public object Data { get; set; } = new { };
             public List<object> Blocks { get; set; } = new();
             public ProposedAction? Action { get; set; }   // set only by the "prepare an action" tools
+            // Set when the action could NOT be prepared and the user must answer (which appointment? what reason?).
+            // The server shows this text itself (English / Arabic), so the model cannot say something wrong like "press Confirm".
+            public string? NeedsUser { get; set; }
+            public string? NeedsUserAr { get; set; }
         }
 
         // An action the model PREPARED. It is NOT done yet: the user must press "Confirm" in the chat.
@@ -294,7 +298,7 @@ namespace BloodLink.Helpers
         // Step 1 (here): the model only PREPARES it. Nothing is changed.
         // Step 2: the user presses "Confirm" → AssistantController.Confirm() → Execute() below.
         // ------------------------------------------------------------------
-        private static Output Fail(string message) => new Output { Data = new { error = message } };
+        private static Output Fail(string message, string en, string ar) => new Output { Data = new { error = message }, NeedsUser = en, NeedsUserAr = ar };
 
         private Output PrepareAppointmentAction(string kind, JsonElement args)
         {
@@ -308,7 +312,12 @@ namespace BloodLink.Helpers
             if (id > 0) found = found.Where(a => a.Id == id);
             else
             {
-                if (name != "") found = found.Where(a => a.DonorName.Contains(name, StringComparison.OrdinalIgnoreCase));
+                if (name != "")
+                {
+                    // every word the user wrote must be in the donor name ("khalil lina" finds "Lina Khalil")
+                    var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    found = found.Where(a => words.All(w => a.DonorName.Contains(w, StringComparison.OrdinalIgnoreCase)));
+                }
                 if (wantedTime != null) found = found.Where(a => a.RequestedTime == wantedTime);
             }
             var matches = found.ToList();
@@ -319,8 +328,14 @@ namespace BloodLink.Helpers
                 var show = (matches.Count > 0 ? matches : pending.Where(a => wantedTime == null || a.RequestedTime == wantedTime).ToList()).Take(10).ToList();
                 var list = show.Select(a => new { id = a.Id, donor = a.DonorName, bloodType = Format.Blood(a.BloodType), date = Format.Date(a.RequestedDate), time = Format.Time(a.RequestedTime) }).ToList();
                 string why = matches.Count == 0 ? "No pending appointment matches." : "Several pending appointments match.";
+                string en = pending.Count == 0 ? "There are no pending appointments right now."
+                    : (matches.Count == 0 ? "I couldn't find a pending appointment for that name." : "Several pending appointments match.") + " Choose one from the table and tell me its Id, for example: " + (kind == "approve" ? "approve appointment " : "decline appointment ") + (show.Count > 0 ? show[0].Id : 1) + ".";
+                string ar = pending.Count == 0 ? "ما في مواعيد معلّقة هلأ."
+                    : (matches.Count == 0 ? "ما لقيت موعد معلّق بهالاسم." : "في أكثر من موعد معلّق بهالوصف.") + " اختار موعد من الجدول وقلّي رقمه (Id)، مثلاً: " + (kind == "approve" ? "وافق على الموعد رقم " : "ارفض الموعد رقم ") + (show.Count > 0 ? show[0].Id : 1) + ".";
                 return new Output
                 {
+                    NeedsUser = en,
+                    NeedsUserAr = ar,
                     Data = new { error = why + " Nothing was prepared. Ask the user which one (use the id).", candidates = list },
                     Blocks = list.Count == 0 ? new List<object>() : new List<object> { Table("Pending appointments", new[] { "Id", "Donor", "Blood", "Date", "Time" }, list.Select(r => new object?[] { r.id, r.donor, r.bloodType, r.date, r.time })) }
                 };
@@ -336,8 +351,10 @@ namespace BloodLink.Helpers
             {
                 var date = Format.ParseDate(Str(args, "new_date")) ?? a.RequestedDate;
                 var time = Format.ParseTime(Str(args, "new_time")) ?? a.RequestedTime;
-                if (date < Today) return Fail("The date can't be in the past. Ask the user for another date.");
-                if (date.DayOfWeek == DayOfWeek.Friday) return Fail("Fridays are closed. Ask the user for another day.");
+                if (date < Today) return Fail("The date can't be in the past.",
+                    "That date is in the past. Please tell me another date for this appointment.", "هاد التاريخ بالماضي. قلّي تاريخ ثاني لهالموعد.");
+                if (date.DayOfWeek == DayOfWeek.Friday) return Fail("Fridays are closed.",
+                    "The hospital is closed on Fridays. Please tell me another day.", "المستشفى مسكّر يوم الجمعة. قلّي يوم ثاني.");
                 act.Date = date.ToString("yyyy-MM-dd");
                 act.Time = time.ToString("HH:mm");
                 act.Title = "Approve this appointment?";
@@ -346,7 +363,9 @@ namespace BloodLink.Helpers
             else
             {
                 string reason = Str(args, "reason");
-                if (reason.Length < 3) return Fail("A reason for the donor is required (at least 3 characters). Ask the user for it. Nothing was prepared.");
+                if (reason.Length < 3) return Fail("A reason for the donor is required (at least 3 characters). Nothing was prepared.",
+                    "Please give me a short reason for the donor (at least 3 characters), for example: decline appointment " + a.Id + ", reason: please come after 2 weeks.",
+                    "اكتبلي سبب قصير للمتبرع (3 أحرف على الأقل)، مثلاً: ارفض الموعد رقم " + a.Id + " لأنه لازم يستنى أسبوعين.");
                 act.Reason = reason.Length > 300 ? reason.Substring(0, 300) : reason;
                 act.Title = "Decline this appointment?";
                 act.Lines.Add($"Requested: {Format.Date(a.RequestedDate)} at {Format.Time(a.RequestedTime)}");

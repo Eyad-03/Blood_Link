@@ -49,7 +49,7 @@ namespace BloodLink.Controllers
         private const string Rules = @"You are the BloodLink data assistant, inside the dashboard of BloodLink, a blood donation website in Jordan.
 RULES:
 - For ANY number, list, report or status about BloodLink you MUST call a tool. Never guess or invent data. If no tool fits, say so.
-- Answer in the same language as the user (Arabic or English). Be short: 2-5 sentences. Say the key numbers and one useful insight.
+- Answer in the language given at the end of these rules (Reply language). Be short: 2-5 sentences. Say the key numbers and one useful insight.
 - The tools already show a table / chart to the user, so do NOT repeat every row. Summarize it.
 - Call ONLY the tools needed for the question, and as few as possible. The user sees the table of every tool you call, so never call a tool just in case, or only to look something up.
 - Pass blood types as text like O-, A+, AB+. Money is in JOD.
@@ -61,7 +61,7 @@ RULES:
             "\n- If the question is about another hospital, other users, the whole site, site revenue or the admin log: do NOT call any tool. Say you can only show data of the user's own hospital." +
             "\n- Every tool result is the data of the user's own hospital. NEVER say it belongs to another hospital or to the whole site." +
             "\n- ACTIONS: to approve or decline a donation appointment call approve_appointment / decline_appointment. They only PREPARE the action: a Confirm card appears in the chat and the user must press it. NEVER say it is done before that. " +
-            "If several appointments match, or none, ask the user which one (use the id). For a decline, ask for a short reason if the user did not give one. Never guess a person.";
+            "If several appointments match, or none, ask the user which one (use the id). For a decline, ask for a short reason if the user did not give one. Never guess a person. Pass donor names in Latin letters exactly as the tools show them (for example Lina Khalil). NEVER translate or transliterate a name into Arabic.";
         private const string AdminPart = "\nThe user is the ADMIN of BloodLink. You can see the whole site: users, institutions, payments, requests and reports.";
 
         [HttpPost("/api/assistant")]
@@ -92,7 +92,11 @@ RULES:
             var tools = new AssistantTools(db, isAdmin, isAdmin ? 0 : me.OrganizationId ?? 0);
 
             // 1. The messages: rules + today's date + the last 8 messages of the chat.
-            string system = Rules + (isAdmin ? AdminPart : HospitalPart) + who + $"\nToday is {DateTime.Now:dddd, yyyy-MM-dd}.";
+            // The reply language follows the user's LAST message: Arabic letters → Arabic, otherwise English.
+            string lastUserText = (form?.Messages ?? new List<ChatbotMessage>()).LastOrDefault(m => m.Role == "user")?.Content ?? "";
+            bool arabicUser = Regex.IsMatch(lastUserText, @"\p{IsArabic}");
+            string system = Rules + (isAdmin ? AdminPart : HospitalPart) + who + $"\nToday is {DateTime.Now:dddd, yyyy-MM-dd}." +
+                $"\nReply language: {(arabicUser ? "ARABIC (Jordanian style, simple). Keep blood types, numbers and names as they are." : "ENGLISH only. Do not use Arabic.")}";
             var messages = new List<object> { new { role = "system", content = system } };
             foreach (var m in (form?.Messages ?? new List<ChatbotMessage>()).TakeLast(8))
             {
@@ -150,6 +154,7 @@ RULES:
                 {
                     messages.Add(reply);   // keep the model's message in the conversation
                     var roundBlocks = new List<object>();   // the tables of THIS round only
+                    string? needsUser = null;               // an action could not be prepared → we answer ourselves
                     foreach (var call in calls.EnumerateArray())
                     {
                         var fn = call.GetProperty("function");
@@ -167,6 +172,7 @@ RULES:
                             var output = tools.Run(name, args);
                             used.Add(name);
                             roundBlocks.AddRange(output.Blocks);
+                            if (output.NeedsUser != null) needsUser = arabicUser ? output.NeedsUserAr ?? output.NeedsUser : output.NeedsUser;
                             if (output.Action != null)
                             {
                                 // The model only PREPARED it. We sign it and show a Confirm card; nothing is changed yet.
@@ -190,6 +196,10 @@ RULES:
                     blocks.Clear();
                     blocks.AddRange(roundBlocks);
                     blocks.AddRange(actionCards);
+                    // The action could not be prepared (no match, several matches, no reason ...): the server asks the user
+                    // in a fixed text. The model must not answer here, or it may wrongly say "press Confirm".
+                    if (needsUser != null && actionCards.Count == 0)
+                        return Json(new { reply = needsUser, blocks, tools = used, org = isAdmin ? "BloodLink administration" : orgName });
                     continue;   // ask the model again, now with the data
                 }
 
