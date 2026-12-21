@@ -92,7 +92,7 @@ namespace BloodLink.Helpers
             new("quality_report", "Quality: rejected/declined items with reasons and the average review time.", true, new() { ["days"] = DaysProp["days"] }),
             new("suspicious_activity", "Possible problems: phone numbers used by several accounts and users who sent many requests.", true, new()),
             new("monthly_report", "This month compared with last month: new users, donations, requests, revenue.", true, new()),
-            new("venue_review", "Facts about one venue request to help decide: the request, its documents and the owner's history.", true, new() { ["id"] = P("integer", "Venue request id (number)"), ["name"] = P("string", "Venue name if the id is not known") }),
+            new("venue_review", "Facts about one venue request to help decide: the request, its documents and the owner's history. If the user gave the venue name, call this directly with name (do NOT call pending_items first).", true, new() { ["id"] = P("integer", "Venue request id (number)"), ["name"] = P("string", "Venue name if the id is not known") }),
         };
 
         // The tool list in the format Ollama expects.
