@@ -34,6 +34,7 @@
       ],
       dropdown: [
         { icon: "♙", text: "My profile", small: "Donations and certificate", href: "/Account/Profile" },
+        { icon: "▦", text: "My appointments", small: "Your visits and their status", href: "/Donor/MyAppointments" },
         { icon: "!", text: "Report an issue", small: "Tell us about a problem", href: "/Home/Report" }
       ]
     },

@@ -134,7 +134,7 @@
       <section data-step="5" class="bk-sent" hidden>
         <h1 tabindex="-1" id="sentTitle">Request sent</h1>
         <p id="sentText"></p>
-        <div class="bk-sent-actions"><button type="button" class="bk-btn" id="bookAgain">Book another donation</button><a class="bk-btn main" href="#myAppointments">See my appointments</a></div>
+        <div class="bk-sent-actions"><button type="button" class="bk-btn" id="bookAgain">Book another donation</button><a class="bk-btn main" href="/Donor/MyAppointments">See my appointments</a></div>
       </section>
 
       <p class="ap-error" id="formError" role="alert" hidden></p>
@@ -144,14 +144,6 @@
       </div>
     </div>
   </form>
-
-  <section class="requests-panel ap-list-panel" id="myAppointments">
-    <div class="panel-heading">
-      <div><h2>My appointments <span class="count-badge" id="listCount">0</span></h2><p>Track each request and see the time the center confirms.</p></div>
-    </div>
-    <div class="ap-list" id="apList"></div>
-    <div class="empty-state hidden" id="apEmpty"><span>▤</span><b>No appointments yet</b><p>Book your first donation above. The center's reply will appear here.</p></div>
-  </section>
 </main>
 
 <div class="toast" id="toast" role="status"></div>

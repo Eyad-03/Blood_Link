@@ -2,9 +2,9 @@
    BloodLink — Donation appointments (donor side)
    Donor books a visit, answers a quick eligibility check, and the hospital
    approves it with a confirmed date and time (/Hospital → Appointments).
-   Data is saved on the server (Controllers/Api/AppointmentsController.cs):
-     GET /api/facilities, GET /api/appointments/mine, POST /api/appointments,
-     PUT /api/appointments/{id}/cancel, POST /api/appointments/notified
+   The booked visits are on another page: /Donor/MyAppointments (myAppointments.js).
+   Data is saved on the server (Controllers/AppointmentsController.cs):
+     GET /api/facilities, GET /api/profile, POST /api/appointments
    ===================================================================== */
 const $ = id => document.getElementById(id);
 Api.requireLogin(["Donor"]);
@@ -19,14 +19,6 @@ const facilityById = id => FACILITIES.find(f => f.id === id);
 /* ---------- storage ---------- */
 const read = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } };
-/* My appointments — loaded from GET /api/appointments/mine */
-let all = [];
-const mine = () => [...all].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-async function loadAppointments() {
-  try { all = await Api.get("/api/appointments/mine"); } catch (err) { toast(err.message); }
-  render();
-}
-
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -39,7 +31,6 @@ const fmtTime = t => { if (!/^\d{2}:\d{2}$/.test(t || "")) return "—"; const [
 const isFriday = s => parseDay(s).getDay() === 5;
 let toastTimer;
 function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3800) }
-const STATUS = { Pending: ["pending", "Awaiting approval"], Approved: ["accepted", "Confirmed"], Declined: ["declined", "Declined"], Completed: ["completed", "Completed"], Cancelled: ["cancelled", "Cancelled"] };
 
 /* ---------- form state ---------- */
 const form = $("bookingForm");
@@ -242,13 +233,11 @@ async function submitBooking(ev) {
   try { rec = await Api.post("/api/appointments", data); }
   catch (err) { $("submitBtn").textContent = NEXT_LABELS[4]; return fail(err.message); }
   finally { sending = false; $("submitBtn").disabled = false; }
-  all.unshift(rec);
   write(DRAFT_KEY, { name: rec.donor.name, phone: rec.donor.phone, email: rec.donor.email, type: rec.donor.type, age: rec.eligibility.age, weight: rec.eligibility.weight, lastDonation: rec.eligibility.lastDonation });
   const who = firstName();
   $("sentTitle").textContent = who ? `Request sent, ${who}` : "Request sent";
-  $("sentText").textContent = `${f.name} will review it. The confirmed time shows up in your appointments below.`;
+  $("sentText").textContent = `${f.name} will review it. The confirmed time will show up in My appointments.`;
   goTo(5);
-  render();
 }
 /* Start a new booking from the first step (or from step n when the center is already known) */
 function startAgain(id = "", n = 0) {
@@ -267,61 +256,6 @@ function applyProfile() {
 function applyDraft() {
   const d = read(DRAFT_KEY, null); if (!d) return;
   ["name", "phone", "email", "type", "age", "weight", "lastDonation"].forEach(k => { if (d[k] !== undefined && form.elements[k]) form.elements[k].value = d[k] });
-}
-
-/* ---------- list ---------- */
-function calendarLink(a) {
-  const d = (a.confirmedDate || "").replace(/-/g, ""), t = (a.confirmedTime || "").replace(":", "");
-  const end = (() => { const [h, m] = a.confirmedTime.split(":").map(Number), x = h * 60 + m + 45; return `${pad(Math.floor(x / 60) % 24)}${pad(x % 60)}` })();
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//BloodLink//Appointments//EN", "BEGIN:VEVENT", `UID:${a.id}@bloodlink`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-    `DTSTART:${d}T${t}00`, `DTEND:${d}T${end}00`, `SUMMARY:Blood donation at ${a.facilityName}`, `LOCATION:${(facilityById(a.facilityId)?.address || a.facilityName).replace(/,/g, "\\,")}`,
-    "DESCRIPTION:Bring a valid ID. Eat a meal and drink water beforehand.", "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Blood donation appointment", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-  const link = document.createElement("a"); link.href = url; link.download = `bloodlink-${a.id}.ics`; document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-function card(a) {
-  const [cls, label] = STATUS[a.status] || ["pending", a.status];
-  let body = `<div class="ap-when"><span>Your request</span><b>${fmtDate(a.requestedDate)} · ${fmtTime(a.requestedTime)}</b></div>`, actions = "";
-  if (a.status === "Approved") {
-    body = `<div class="ap-confirm"><div class="ap-confirm-icon">✓</div><div><span>Confirmed appointment</span><b>${fmtDate(a.confirmedDate, true)}</b><strong>${fmtTime(a.confirmedTime)}</strong>${a.hospitalNote ? `<p>“${esc(a.hospitalNote)}”</p>` : ""}</div></div>
-      <div class="ap-when dim"><span>You asked for</span><b>${fmtDate(a.requestedDate)} · ${fmtTime(a.requestedTime)}</b></div>`;
-    actions = `<button class="primary-btn" data-cal="${esc(a.id)}">＋ Add to calendar</button><button class="small-btn" data-cancel="${esc(a.id)}">Cancel appointment</button>`;
-  } else if (a.status === "Pending") {
-    body += `<p class="ap-note">The center is reviewing your request. We'll show the confirmed time here as soon as it's approved.</p>`;
-    actions = `<button class="small-btn" data-cancel="${esc(a.id)}">Cancel request</button>`;
-  } else if (a.status === "Declined") {
-    body += `<div class="ap-decline"><span>Reason from the center</span><p>${esc(a.declineReason || "No reason was given.")}</p></div>`;
-    actions = `<button class="primary-btn" data-rebook="${esc(a.facilityId)}">Book another time</button>`;
-  } else if (a.status === "Completed") {
-    body = `<div class="ap-when"><span>Donated on</span><b>${fmtDate(a.confirmedDate || a.requestedDate)}</b></div><p class="ap-note">Thank you for saving lives. You can donate again from ${fmtDate(addDays(a.confirmedDate || a.requestedDate, WAIT_DAYS))}.</p>`;
-  } else if (a.status === "Cancelled") {
-    body += `<p class="ap-note">${a.cancelledBy === "hospital" ? "This appointment was cancelled by the center." : "You cancelled this request."}</p>`;
-    if (a.cancelledBy === "hospital" && a.declineReason) body += `<div class="ap-decline"><span>Reason from the center</span><p>${esc(a.declineReason)}</p></div>`;
-    actions = `<button class="small-btn" data-rebook="${esc(a.facilityId)}">Book again</button>`;
-  }
-  const meta = a.eligibility?.state === "review" ? `<span class="ap-chip warn">Sent for hospital review</span>` : "";
-  return `<article class="ap-card ${cls}" data-ap="${esc(a.id)}">
-    <div class="ap-card-top"><span class="ap-fac-icon">${a.facilityType === "Hospital" ? "✚" : "♥"}</span><div><b>${esc(a.facilityName)}</b><small>${esc(a.facilityType)} · ${esc(a.facilityCity || "")} · <span class="ap-id">${esc(a.id)}</span></small></div><span class="status ${cls}">${label}</span></div>
-    ${body}${meta}${actions ? `<div class="ap-card-actions">${actions}</div>` : ""}</article>`;
-}
-function render() {
-  const list = mine();
-  $("listCount").textContent = list.length;
-  $("apList").innerHTML = list.map(card).join("");
-  $("apEmpty").classList.toggle("hidden", list.length > 0);
-  notifyChanges(list);
-}
-function notifyChanges(list) {
-  const fresh = list.filter(a => a.donorNotified === false);
-  if (!fresh.length) return;
-  const a = fresh[0];
-  if (a.status === "Approved") toast(`${a.facilityName} confirmed your appointment: ${fmtDate(a.confirmedDate)} at ${fmtTime(a.confirmedTime)}.`);
-  else if (a.status === "Declined") toast(`${a.facilityName} couldn't accept your request. Open it to see the reason.`);
-  else if (a.status === "Cancelled") toast(`${a.facilityName} cancelled your appointment.`);
-  else if (a.status === "Completed") toast("Thank you! Your donation was marked as completed.");
-  fresh.forEach(x => { x.donorNotified = true });
-  Api.post("/api/appointments/notified").catch(() => { });
 }
 
 /* ---------- events ---------- */
@@ -360,33 +294,20 @@ form.addEventListener("change", e => {
   renderEligibility();
 });
 form.addEventListener("submit", submitBooking);
-document.addEventListener("click", e => {
-  const cal = e.target.closest("[data-cal]");
-  if (cal) { const a = all.find(x => x.id === cal.dataset.cal); if (a && a.confirmedDate && a.confirmedTime) { calendarLink(a); toast("Calendar file downloaded. Open it to add the reminder.") } return }
-  const cancel = e.target.closest("[data-cancel]");
-  if (cancel) {
-    const a = all.find(x => x.id === cancel.dataset.cancel); if (!a) return;
-    if (!confirm(`Cancel your ${a.status === "Approved" ? "appointment" : "request"} at ${a.facilityName}?`)) return;
-    Api.put(`/api/appointments/${encodeURIComponent(a.id)}/cancel`)
-      .then(() => { toast("Appointment cancelled."); return loadAppointments(); })
-      .catch(err => toast(err.message));
-    return;
-  }
-  const re = e.target.closest("[data-rebook]");
-  if (re) startAgain(re.dataset.rebook, facilityById(re.dataset.rebook) ? 1 : 0);
-});
 
 /* ---------- init ---------- */
 (function init() {
   $("apLast").max = todayStr();
-  resetWeek(); renderFacilities(); applyDraft(); refreshPicks(); goTo(0, false); render();
-  // Load the hospitals list and my appointments from the server.
-  Api.get("/api/facilities").then(list => { FACILITIES = list; renderFacilities(); renderTimes(); renderEligibility(); }).catch(err => toast(err.message));
+  resetWeek(); renderFacilities(); applyDraft(); refreshPicks(); goTo(0, false);
+  // Load the hospitals list. "Book another time" in My appointments opens /Donor/Appointments?place=3: skip to the day.
+  Api.get("/api/facilities").then(list => {
+    FACILITIES = list; renderFacilities(); renderTimes(); renderEligibility();
+    const place = new URLSearchParams(location.search).get("place");
+    if (facilityById(place)) startAgain(place, 1);
+  }).catch(err => toast(err.message));
   // Fill in what we already know about the donor, and close the days when he still has to rest.
   Api.get("/api/profile").then(p => {
     profile = p; restUntil = p.availableAgainOn || "";
     applyProfile(); resetWeek(); refreshPicks();
   }).catch(() => { });
-  loadAppointments();
-  if (location.hash === "#my") setTimeout(() => $("myAppointments").scrollIntoView(), 50);
 })();

@@ -27,5 +27,11 @@ namespace BloodLink.Controllers
         {
             return View();
         }
+
+        // GET: /Donor/MyAppointments   (the visits the donor booked, with a status filter)
+        public IActionResult MyAppointments()
+        {
+            return View();
+        }
     }
 }

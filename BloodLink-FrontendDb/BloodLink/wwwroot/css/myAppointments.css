@@ -1,0 +1,66 @@
+/* BloodLink — My appointments (donor side).
+   Builds on donorRequests.css (topbar, page width, toast). */
+.my-head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px}
+.my-head h1{margin:0;font:800 clamp(26px,2.6vw,32px)/1.2 Manrope,sans-serif;letter-spacing:-.025em}
+.my-head p{margin:4px 0 0;color:#667085;font-size:15px}
+.my-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 21px;border:1.5px solid #ecdfe1;border-radius:13px;background:#fff;color:var(--ink);font:800 14px 'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
+.my-btn:hover{border-color:#dcbcc2}.my-btn.main{border-color:#d3223f;background:#d3223f;color:#fff}.my-btn.main:hover{border-color:#b51833;background:#b51833}.my-btn:disabled{opacity:.55;cursor:wait}
+
+/* status filter */
+.my-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.my-filters button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 8px 0 16px;border:1.5px solid #ecdfe1;border-radius:99px;background:#fff;color:#4a556b;font:700 13.5px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
+.my-filters button:hover{border-color:#e9b3bd}
+.my-filters span{min-width:25px;padding:3px 7px;border-radius:99px;background:#f3eef0;font-size:12px;font-weight:800;text-align:center}
+.my-filters [aria-pressed=true]{border-color:#d3223f;background:#d3223f;color:#fff}.my-filters [aria-pressed=true] span{background:#fff;color:#b51833}
+
+.my-grid{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:22px;align-items:start}
+.my-grid[hidden],.my-empty[hidden],.my-btn[hidden]{display:none}
+
+/* left: the list */
+.my-list{display:grid;gap:11px}
+.my-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:16px 18px;border:1.5px solid #ecdfe1;border-radius:18px;background:#fff;color:var(--ink);font:500 14px 'DM Sans',sans-serif;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.my-item:hover{border-color:#e9b3bd}.my-item[aria-current]{border-color:#d3223f;background:#fdeef0;box-shadow:0 0 0 1px #d3223f}
+.my-item b{display:block;font:800 15px/1.35 Manrope,sans-serif}.my-item small{display:block;margin-top:2px;color:#667085;font-size:13px}
+.my-pill{flex:none;padding:6px 11px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
+.my-pill.pending{background:#fff3dc;color:#8a5a08}.my-pill.approved{background:#e4f5ee;color:#0a6e4f}.my-pill.declined{background:#fde4e8;color:#b51833}.my-pill.completed{background:#e6eefc;color:#2453a6}.my-pill.cancelled{background:#eceef2;color:#566074}
+
+/* right: the details */
+.my-detail{min-width:0;border-radius:26px;overflow:hidden;background:#fffafa;box-shadow:0 24px 60px rgba(120,30,50,.12);scroll-margin-top:95px}
+.my-top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 36px;background:linear-gradient(110deg,#d3223f,#a8142f);color:#fff}
+.my-top.declined,.my-top.cancelled{background:linear-gradient(110deg,#4b5670,#2f384f)}
+.my-top h2{margin:3px 0;font:800 clamp(21px,2.1vw,29px)/1.25 Manrope,sans-serif;letter-spacing:-.025em}
+.my-top p{margin:0;opacity:.9}.my-top strong{font:800 clamp(18px,1.7vw,24px) Manrope,sans-serif;white-space:nowrap}
+.my-stages{display:flex;margin:0;padding:30px 36px 8px;list-style:none}
+.my-stages li{position:relative;flex:1;max-width:250px;padding-right:14px}
+.my-stages li:not(:last-child)::after{content:"";position:absolute;top:22px;left:38px;right:12px;height:3px;border-radius:9px;background:#f0dfe2}
+.my-stages li.done:not(:last-child)::after{background:#d3223f}
+.my-stages svg{display:block;width:26px;height:36px;margin-bottom:8px}
+.my-stages .shape{fill:#fff;stroke:#e0bcc3;stroke-width:2.5}.my-stages .mark{fill:none;stroke:#fff;stroke-width:2.6}
+.my-stages .done .shape{fill:#d3223f;stroke:#d3223f}.my-stages .stop .shape{fill:#4b5670;stroke:#4b5670}
+.my-stages b{display:block;font-size:14.5px}.my-stages small{display:block;color:#667085;font-size:13px}
+.my-rows{margin:0;padding:12px 36px 8px}
+.my-rows>div{display:grid;grid-template-columns:165px minmax(0,1fr);gap:12px;padding:13px 0;border-bottom:1px solid #f2e8ea}.my-rows>div:last-child{border:0}
+.my-rows dt{color:#667085}.my-rows dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.my-actions{display:flex;flex-wrap:wrap;gap:10px;padding:8px 36px 0}.my-detail::after{content:"";display:block;height:28px}
+
+.my-empty{padding:64px 24px;border-radius:26px;background:#fffafa;box-shadow:0 24px 60px rgba(120,30,50,.1);text-align:center}
+.my-empty svg{width:52px;height:72px;fill:#fbd9df;stroke:#d3223f;stroke-width:2}
+.my-empty h2{margin:14px 0 4px;font:800 22px Manrope,sans-serif;letter-spacing:-.02em}.my-empty p{margin:0 0 22px;color:#667085}
+
+.my-btn:focus-visible,.my-filters button:focus-visible,.my-item:focus-visible{outline:3px solid #d3223f66;outline-offset:2px}
+
+@media(max-width:1100px){.my-grid{grid-template-columns:290px minmax(0,1fr)}.my-item{display:grid;justify-content:start;gap:9px}.my-top,.my-stages,.my-rows,.my-actions{padding-left:26px;padding-right:26px}}
+/* phone: the list, then the details under it, with the stages from top to bottom */
+@media(max-width:900px){
+  .my-grid{grid-template-columns:minmax(0,1fr)}.my-item{display:flex;justify-content:space-between}
+}
+@media(max-width:640px){
+  .topbar{gap:12px;padding:0 14px}.top-actions{margin-left:auto}.brand small,.profile-label,.chevron{display:none}.topbar .profile-menu{width:auto;min-width:0}
+  .my-head{display:grid;gap:14px}
+  .my-filters{gap:7px}.my-filters button{padding:0 6px 0 13px;font-size:13px}
+  .my-top{display:grid;gap:8px}.my-top,.my-stages,.my-rows,.my-actions{padding-left:20px;padding-right:20px}
+  .my-stages{display:grid;gap:16px;padding-top:24px}.my-stages li{display:flex;align-items:center;gap:14px;max-width:none}.my-stages svg{flex:none;margin:0}
+  .my-stages li:not(:last-child)::after{top:39px;left:12px;right:auto;width:3px;height:11px}
+  .my-rows>div{grid-template-columns:minmax(0,1fr);gap:2px}
+  .my-actions .my-btn{flex:1}
+}

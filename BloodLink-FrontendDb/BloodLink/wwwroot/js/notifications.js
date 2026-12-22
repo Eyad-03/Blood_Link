@@ -225,7 +225,7 @@
         ? `${a.facilityName} · ${a.confirmedDate || a.requestedDate} ${a.confirmedTime || a.requestedTime}`
         : `${a.facilityName}${a.declineReason ? " · " + a.declineReason : ""}`,
       time: a.updatedAt,
-      href: "/Donor/Appointments"
+      href: `/Donor/MyAppointments?id=${a.id}`   // opens this appointment directly
     }));
 
     return [...chats, ...list].sort((a, b) => new Date(b.time || Date.now()) - new Date(a.time || Date.now()));

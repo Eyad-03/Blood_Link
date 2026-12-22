@@ -28,42 +28,9 @@
 .primary-btn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 22px #d91e3b33}
 
 
-/* Appointment cards */
-.ap-list{padding:0 27px 8px}
-.ap-card{position:relative;display:grid;gap:14px;padding:20px 0;border-bottom:1px solid #eff1f5;animation:cardIn .45s both}
-.ap-card:last-child{border-bottom:0}
-.ap-card.flash{animation:apFlash 1.8s ease}
-@keyframes apFlash{0%,35%{background:#fff6e5;box-shadow:0 0 0 12px #fff6e5}100%{background:transparent;box-shadow:0 0 0 12px transparent}}
-.ap-card-top{display:flex;align-items:center;gap:13px}
-.ap-card-top>div{flex:1;min-width:0}
-.ap-card-top b{display:block;font-size:14.5px}
-.ap-card-top small{display:block;margin-top:2px;color:var(--muted);font-size:12px}
-.ap-id{font-family:ui-monospace,Menlo,monospace;color:var(--red);font-weight:700}
-.status.cancelled{background:#f1f3f8;color:#7b8498}
-.ap-when{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:#f6f8fc;font-size:13px}
-.ap-when span{color:var(--muted);font-size:12px;font-weight:600}
-.ap-when b{font-weight:800}
-.ap-when.dim{background:transparent;padding:0 2px}
-.ap-confirm{display:flex;gap:15px;align-items:center;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#f1fbf6,#e5f7ee);border:1px solid #cdeedd}
-.ap-confirm-icon{flex:0 0 auto;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:var(--green);color:#fff;font-size:19px;font-weight:800;box-shadow:0 8px 18px #0e9b7033}
-.ap-confirm span{display:block;font-size:10.5px;letter-spacing:1.3px;font-weight:800;color:var(--green)}
-.ap-confirm b{display:block;margin-top:3px;font:800 16px Manrope,sans-serif}
-.ap-confirm strong{display:block;font:800 24px/1.15 Manrope,sans-serif;color:#0a7352;letter-spacing:-.5px}
-.ap-confirm p{margin:6px 0 0;font-size:13px;color:#3d6b59;font-style:italic}
-.ap-note{margin:0;font-size:13px;color:var(--muted)}
-.ap-decline{padding:13px 15px;border-radius:12px;background:#fff5f6;border:1px solid #f6ced5}
-.ap-decline span{display:block;font-size:10.5px;letter-spacing:1.2px;font-weight:800;color:var(--red)}
-.ap-decline p{margin:4px 0 0;font-size:13px;color:#5b3a40}
-.ap-chip{justify-self:start;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800}
-.ap-chip.warn{background:#fff6e5;color:#a56b0a}
-.ap-card-actions{display:flex;gap:9px;flex-wrap:wrap}
-.ap-card-actions .primary-btn,.ap-card-actions .small-btn{padding:10px 14px;font-size:11.5px}
-
 @media(max-width:640px){
   .topbar{gap:12px;padding:0 14px}.top-actions{margin-left:auto}.brand small,.profile-label,.chevron{display:none}.topbar .profile-menu{width:auto;min-width:0}
-  .ap-confirm{align-items:flex-start}
 }
-@media(prefers-reduced-motion:reduce){.ap-card.flash{animation:none}}
 
 /* ============================================================
    Booking in steps (bk-*): the drop on the left, the current step on the right
@@ -145,7 +112,7 @@
 
 .bk button:focus-visible,.bk a:focus-visible,.bk-place:has(input:focus-visible),.bk-yn input:focus-visible+span,.bk-consent input:focus-visible{outline:3px solid #d3223f66;outline-offset:2px}
 .bk-steps button:focus-visible{outline-color:#fff}
-#myAppointments,#bookingForm{scroll-margin-top:95px}
+#bookingForm{scroll-margin-top:95px}
 
 @media(max-width:1100px){.bk{grid-template-columns:270px minmax(0,1fr)}.bk-side{padding:28px 22px}.bk-main{padding:32px 28px 28px}.bk-places{grid-template-columns:minmax(0,1fr)}}
 /* phone: the drop becomes a small bar on top */
