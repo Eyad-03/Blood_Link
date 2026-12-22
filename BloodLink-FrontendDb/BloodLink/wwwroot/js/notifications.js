@@ -38,6 +38,20 @@
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(all)); } catch { }
   }
 
+  // Small line icons, so the list looks the same on every device (an unknown icon falls back to the emoji itself).
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    "🩸": svg('<path d="M12 3s-6 6.6-6 10.8a6 6 0 0012 0C18 9.6 12 3 12 3z"/>'),
+    "💬": svg('<path d="M5 5h14a2 2 0 012 2v8a2 2 0 01-2 2h-8l-5 4v-4H5a2 2 0 01-2-2V7a2 2 0 012-2z"/><path d="M8 10h8M8 13h5"/>'),
+    "✓": svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.6 2.6L16 9.6"/>'),
+    "✕": svg('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+    "📅": svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'),
+    "🏛": svg('<path d="M3 10l9-6 9 6M5 10v9M9.5 10v9M14.5 10v9M19 10v9M3 20h18"/>'),
+    "💳": svg('<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18M7 15h3"/>'),
+    "📥": svg('<path d="M4 13l2-7h12l2 7v5a1 1 0 01-1 1H5a1 1 0 01-1-1z"/><path d="M4 13h4l1.5 2h5L16 13h4"/>')
+  };
+  const iconHtml = (n) => ICONS[n.icon] || esc(n.icon || "🔔");
+
   // "2026-12-05T10:00:00Z" → "3h ago"
   function timeAgo(value) {
     if (!value) return "";
@@ -61,24 +75,34 @@
     const menu = document.createElement("div");
     menu.className = "bl-notif-menu";
     menu.hidden = true;
-    menu.innerHTML = `<div class="bl-notif-head"><b>Notifications</b><span>0</span></div><div class="bl-notif-list"></div>`;
+    menu.innerHTML = `<div class="bl-notif-head"><div><b>Notifications</b><small>Stay up to date</small></div><span class="bl-notif-count" hidden></span><button type="button" class="bl-notif-markall" hidden>Mark all as read</button></div><div class="bl-notif-list"></div>`;
     wrap.appendChild(menu);
 
     button.setAttribute("aria-expanded", "false");
     let items = [];
 
-    // Draws the list inside the dropdown.
+    // Draws the list inside the dropdown: "New" first, then "Earlier".
     function draw() {
       const seen = getSeen();
-      menu.querySelector(".bl-notif-head span").textContent = items.length;
+      const isNew = (n) => !seen.includes(n.id);
+      const newCount = items.filter(isNew).length;
+      const count = menu.querySelector(".bl-notif-count");
+      count.hidden = newCount === 0;
+      count.textContent = newCount + " new";
+      menu.querySelector(".bl-notif-markall").hidden = newCount === 0;
+
+      const row = (n, i) => `
+        <button type="button" class="bl-notif-item${isNew(n) ? " is-new" : ""}" data-index="${i}">
+          <span class="bl-notif-icon ${esc(n.tone || "red")}">${iconHtml(n)}</span>
+          <span class="bl-notif-text"><b>${esc(n.title)}</b><small>${esc(n.text || "")}</small></span>
+          <span class="bl-notif-time">${esc(timeAgo(n.time))}<i></i></span>
+        </button>`;
+      const group = (label, list) => list.length ? `<div class="bl-notif-group">${label}</div>${list.map(({ n, i }) => row(n, i)).join("")}` : "";
+      const indexed = items.map((n, i) => ({ n, i }));
+
       menu.querySelector(".bl-notif-list").innerHTML = items.length
-        ? items.map((n, i) => `
-            <button type="button" class="bl-notif-item${seen.includes(n.id) ? "" : " is-new"}" data-index="${i}">
-              <span class="bl-notif-icon ${esc(n.tone || "red")}">${esc(n.icon || "🔔")}</span>
-              <span class="bl-notif-text"><b>${esc(n.title)}</b><small>${esc(n.text || "")}</small></span>
-              <span class="bl-notif-time">${esc(timeAgo(n.time))}</span>
-            </button>`).join("")
-        : `<div class="bl-notif-empty"><span>✓</span><b>All caught up</b><small>No new notifications.</small></div>`;
+        ? group("New", indexed.filter(({ n }) => isNew(n))) + group("Earlier", indexed.filter(({ n }) => !isNew(n)))
+        : `<div class="bl-notif-empty"><span>${svg('<path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/><path d="M9.5 10.5l1.7 1.7 3.3-3.4"/>')}</span><b>You're all caught up</b><small>New requests and updates will show up here.</small></div>`;
     }
 
     // Red dot on the bell = there is something not seen yet.
@@ -100,14 +124,15 @@
       draw();
       menu.hidden = false;
       button.setAttribute("aria-expanded", "true");
-      markSeen(items.map((n) => n.id));   // opened → everything is seen now
+      // The "New" group stays visible while the list is open. Closing it (or "Mark all as read") makes everything seen.
       updateDot();
     }
     function close() {
+      if (menu.hidden) return;
       menu.hidden = true;
       button.setAttribute("aria-expanded", "false");
-      // Remove the "new" highlight for next time.
-      menu.querySelectorAll(".is-new").forEach((el) => el.classList.remove("is-new"));
+      markSeen(items.map((n) => n.id));   // you looked at the list → everything is seen now
+      updateDot();
     }
 
     // Click the bell → open / close.
@@ -115,6 +140,14 @@
       e.preventDefault();
       e.stopPropagation();   // so the "click outside" code below does not close it again
       menu.hidden ? open() : close();
+    });
+
+    // "Mark all as read" → everything is seen, the badge goes away.
+    menu.querySelector(".bl-notif-markall").addEventListener("click", (e) => {
+      e.stopPropagation();
+      markSeen(items.map((n) => n.id));
+      updateDot();
+      draw();
     });
 
     // Click one notification → go to it.
