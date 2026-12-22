@@ -64,15 +64,14 @@ function renderRequests() {
     $("requestList").innerHTML = pageRows.map(r => {
         const km = kmOf(r), waiting = r.status === "Pending";
         return `
-    <article class="rq-row${waiting ? " waiting" : ""}" data-select="${esc(r.id)}">
-      <span class="rq-drop">${DROP}<b>${esc(r.bloodType)}</b></span>
+    <article class="rq-row ${statusClass(r.status)}${waiting ? " waiting" : ""}" data-select="${esc(r.id)}">
+      <b class="rq-type">${esc(r.bloodType)}</b>
       <div class="rq-who">
-        <h3>${esc(r.recipientName)}${waiting && priorityOf(r) !== "Normal" ? `<span class="rq-tag urgent">${esc(priorityOf(r))}</span>` : ""}${["Accepted", "Completed"].includes(r.status) ? `<span class="chat-badge" data-chat-badge="${esc(r.id)}" hidden></span>` : ""}</h3>
+        <h3>${esc(r.recipientName)}<span class="rq-tag ${statusClass(r.status)}">${statusLabel(r.status)}</span>${waiting && priorityOf(r) !== "Normal" ? `<span class="rq-tag urgent">${esc(priorityOf(r))}</span>` : ""}${["Accepted", "Completed"].includes(r.status) ? `<span class="chat-badge" data-chat-badge="${esc(r.id)}" hidden></span>` : ""}</h3>
         <p>${esc([r.hospital || r.location, plural(r.units, "unit"), r.sentAt].filter(Boolean).join(", "))}</p>
       </div>
-      <b class="rq-km">${Number.isNaN(km) ? "" : km + " km"}</b>
-      <span class="rq-tag ${statusClass(r.status)}">${statusLabel(r.status)}</span>
-      <button class="rq-btn" type="button" aria-label="${waiting ? "Answer" : "Details of"} ${esc(r.recipientName)}">${waiting ? "Answer" : "Details"}</button>
+      <div class="rq-km">${Number.isNaN(km) ? "<span>Distance unknown</span>" : `<b>${km} km</b><span>from you</span>`}</div>
+      <button class="rq-btn${waiting ? " main" : ""}" type="button" aria-label="${waiting ? "Answer" : "Details of"} ${esc(r.recipientName)}">${waiting ? "Answer" : "Details"}</button>
     </article>`;
     }).join("");
 
@@ -213,6 +212,7 @@ function renderReady() {
     const [title, text] = availableAgainOn ? [`${plural(left, "day")} of rest left`, `Available again on ${niceDate(availableAgainOn)}.`]
         : profile.available === false ? ["Paused", "New requests won't reach you."] : ["Ready to donate", "New requests will reach you."];
     const done = Math.max(4, Math.min(100, (REST_DAYS - left) / REST_DAYS * 100));
+    $("readyBox").className = "rq-ready " + (availableAgainOn ? "rest" : profile.available === false ? "paused" : "");   // green = ready, white = resting, dark = paused
     $("readyBox").innerHTML = `<b>${title}</b><p>${esc(text)}</p>${availableAgainOn ? `<div class="rq-rest"><i style="width:${done}%"></i></div>` : ""}`;
 }
 
