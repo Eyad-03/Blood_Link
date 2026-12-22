@@ -209,13 +209,3 @@ $("contactModal").addEventListener("click", e => { if (e.target === $("contactMo
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach(m => closeModal(m.id)); });
 loadRequests();
 
-
-/* Motion polish: sticky-glass header */
-(() => {
-    const header = document.querySelector(".topbar");
-    const updateHeader = () => {
-        if (header) header.classList.toggle("scrolled", window.scrollY > 8);
-    };
-    updateHeader();
-    window.addEventListener("scroll", updateHeader, { passive: true });
-})();

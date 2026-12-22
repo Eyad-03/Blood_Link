@@ -423,7 +423,7 @@ function setBigMap(big) {
     section.classList.toggle("big", big);
     document.body.classList.toggle("map-open", big);
     // While the map is big, the rest of the page can't be clicked or reached with Tab.
-    document.querySelectorAll(".topbar, .fd-hero, .fd-note, .fd footer").forEach(el => { el.inert = big; });
+    document.querySelectorAll(".nb, .fd-hero, .fd-note, .fd footer").forEach(el => { el.inert = big; });
     $("mapSize").querySelector("span").textContent = big ? "Make it smaller" : "Enlarge map";
     $("mapSize").querySelector("path").setAttribute("d", big ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
     if (!donorMap) return;
@@ -743,9 +743,6 @@ function burstHearts(origin) {
 /* ==========================================
    START
 ========================================== */
-
-const topbar = document.querySelector(".topbar");
-window.addEventListener("scroll", () => topbar.classList.toggle("scrolled", window.scrollY > 8), { passive: true });
 
 initDonorMap();
 loadHospitals();

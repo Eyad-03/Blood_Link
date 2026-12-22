@@ -149,88 +149,13 @@ button,input{font:inherit}
   .dn-review{padding:4px 16px}.dn-review>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.dn-review dt,.dn-review dd{grid-column:1}.dn-review button{grid-column:2;grid-row:1/3}
 }
 
-/* ---------- top bar (same as the other pages) ---------- */
-.topbar nav{display:flex;align-items:center;gap:25px;font-size:12px;font-weight:700;color:#666773}
-.topbar nav a{position:relative}
-/* ===== Navbar matched to donorSearch ===== */
-.topbar{
-  height:78px;background:rgba(255,255,255,.82);backdrop-filter:blur(20px);
-  border-bottom:1px solid rgba(225,229,239,.85);display:flex;align-items:center;
-  justify-content:space-between;padding:0 max(calc((100vw - 1180px)/2),5.5%);
-  position:sticky;top:0;z-index:1000;transition:box-shadow .3s,background .3s
-}
-.topbar.scrolled{background:rgba(255,255,255,.92);box-shadow:0 8px 30px rgba(32,43,67,.07)}
-.brand{display:flex;align-items:center;gap:11px;font:800 22px Manrope,sans-serif;letter-spacing:-1px}
-.brand-mark{width:43px;height:43px;border-radius:15px;background:linear-gradient(145deg,#f04461,#c9183b);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px #e3294b38;animation:heartBeat 2.4s ease-in-out infinite}
-.brand-mark svg{width:26px;height:26px;transform-origin:50% 60%}
-.brand-accent{color:var(--red)}
-.brand small{display:block;font:500 9px "DM Sans",sans-serif;letter-spacing:.15px;color:#8b93a3;margin-top:2px}
-.top-actions{display:flex;align-items:center;gap:30px}
-.profile-menu{position:relative}
-.profile-chip{display:flex;align-items:center;gap:10px;min-width:142px;padding:7px 10px;border:1px solid transparent;border-radius:15px;background:transparent;color:var(--ink);cursor:pointer;text-align:left;transition:background .22s,border-color .22s,box-shadow .22s}
-.profile-chip:hover,.profile-menu.is-open .profile-chip{background:#fff;border-color:#f0e5e9;box-shadow:0 7px 22px #36111a0b}
-.profile-avatar{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;background:#ffe5ea;color:var(--red);border-radius:50%;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 1px #f8d6dd}
-.profile-label{display:grid;gap:3px;min-width:0}
-.profile-label strong{font-size:12px;font-weight:800;color:#343440}
-.profile-label small{font-size:9px;color:#9a99a5;white-space:nowrap}
-.chevron{display:inline-block;margin-left:auto;font-size:17px;color:#929bad;transition:transform .22s}
-.profile-menu.is-open .chevron{transform:rotate(180deg);color:var(--red)}
-.profile-dropdown{position:absolute;top:calc(100% + 12px);right:0;width:292px;padding:10px;border:1px solid #eee7ec;border-radius:17px;background:#fff;box-shadow:0 20px 55px #27101b1c;z-index:3000;transform-origin:top right;animation:profileDropdownIn .2s ease both}
-.profile-dropdown[hidden]{display:none}
-.dropdown-user{display:flex;align-items:center;gap:11px;padding:10px 9px 13px}
-.dropdown-user>span:last-child,.dropdown-item>span:nth-child(2){display:grid;gap:4px}
-.dropdown-user strong,.dropdown-item strong{font-size:11px;color:#343440}
-.dropdown-user small,.dropdown-item small{font-size:9px;line-height:1.4;color:#9695a1}
-.dropdown-divider{height:1px;background:#f0edf1;margin:3px 2px 8px}
-.dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 9px;border-radius:11px;transition:background .18s,transform .18s}
-.dropdown-item:hover{background:#fff3f5;transform:translateX(2px)}
-.dropdown-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#fff0f3;color:var(--red);font-size:17px}
-.dropdown-arrow{margin-left:auto;color:#b6aab0;font-size:20px}
-@keyframes profileDropdownIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes heartBeat{0%,100%{transform:scale(1)}8%,18%{transform:scale(1.06)}13%{transform:scale(1.12)}}
-@media(max-width:640px){
- .topbar{height:69px;padding:0 5%}
- .brand{font-size:19px}.brand-mark{width:37px;height:37px;border-radius:13px}
- .top-actions{gap:12px}
- .profile-chip{min-width:0;gap:7px;padding:5px}
- .profile-label{display:none}
- .profile-avatar{width:34px;height:34px;flex-basis:34px}
- .profile-dropdown{width:min(292px,calc(100vw - 28px));right:0}
-}
-@media(prefers-reduced-motion:reduce){.profile-dropdown,.brand-mark{animation:none}.chevron,.profile-chip,.dropdown-item{transition:none}}
 /* ==========================================
    NAVBAR FIX – match Find Donors page exactly
 ========================================== */
-.topbar{
-  --red:#e3294b;
-  --ink:#1b2334;
-  gap:0;
-  font-family:"DM Sans",sans-serif;
-  font-size:13px;
-}
-.topbar nav{margin:0}
 
 /* center links */
-.topbar .main-nav-link{font:700 15px "DM Sans",sans-serif;color:#5d677b}
-.topbar .main-nav-link:hover,
-.topbar .main-nav-link.active{color:var(--red)}
 
 /* profile menu */
-.topbar .top-actions{display:flex;margin:0}
-.topbar .profile-chip{font-family:"DM Sans",sans-serif}
-.topbar .chevron{color:#929bad}
-.topbar .profile-menu.is-open .chevron{color:var(--red)}
-.topbar .dropdown-item{color:var(--ink);font-size:inherit;font-weight:400}
-.topbar .dropdown-item:hover{color:var(--ink)}
 
 /* scroll shadow */
-.topbar.scrolled{background:rgba(255,255,255,.92);box-shadow:0 8px 30px rgba(32,43,67,.07)}
-
-@media(max-width:900px){
-  .topbar .main-nav-link{font-size:13px}
-}
-@media(max-width:720px){
-  .topbar .main-nav{display:none}
-  .topbar .top-actions{display:flex}
-}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

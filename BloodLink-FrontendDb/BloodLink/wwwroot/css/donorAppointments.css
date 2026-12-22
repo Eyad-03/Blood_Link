@@ -1,5 +1,5 @@
 /* BloodLink — Donation appointments (donor side).
-   Builds on donorRequests.css (topbar, summary cards, panels, status pills, toast). */
+   Builds on donorRequests.css (summary cards, panels, status pills, toast). */
 
 .ap-fac-icon{flex:0 0 auto;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--red-soft);color:var(--red);font-size:17px;font-weight:800}
 
@@ -26,11 +26,6 @@
 .ap-submit:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .primary-btn{transition:transform .25s,box-shadow .25s}
 .primary-btn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 22px #d91e3b33}
-
-
-@media(max-width:640px){
-  .topbar{gap:12px;padding:0 14px}.top-actions{margin-left:auto}.brand small,.profile-label,.chevron{display:none}.topbar .profile-menu{width:auto;min-width:0}
-}
 
 /* ============================================================
    Booking in steps (bk-*): the drop on the left, the current step on the right

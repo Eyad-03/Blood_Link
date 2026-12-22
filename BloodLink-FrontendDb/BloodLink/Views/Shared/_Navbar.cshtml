@@ -1,0 +1,19 @@
+@* The navbar of the donor, "needs blood" and profile pages. Use it with:  <partial name="_Navbar" />
+   Look: wwwroot/css/navbar.css.  Links, sliding red box and profile menu: wwwroot/js/nav.js *@
+<link rel="stylesheet" href="/css/navbar.css" asp-append-version="true">
+<header class="nb">
+  <a class="nb-brand" href="/" aria-label="BloodLink home">
+    <svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>
+    <b>Blood<span>Link</span></b>
+  </a>
+
+  <nav class="nb-links" id="nbLinks" aria-label="Primary"><!-- filled by nav.js for the signed-in role --></nav>
+
+  <div class="nb-right"><!-- notifications.js adds the bell here -->
+    <div class="nb-profile" id="profileMenu">
+      <button class="nb-chip" id="profileMenuToggle" type="button" aria-expanded="false" aria-controls="profileDropdown"></button>
+      <div class="nb-menu" id="profileDropdown" hidden></div>
+    </div>
+  </div>
+</header>
+<script src="/js/nav.js" asp-append-version="true"></script>

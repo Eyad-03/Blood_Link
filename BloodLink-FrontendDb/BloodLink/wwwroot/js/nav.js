@@ -1,98 +1,99 @@
 /* =====================================================================
    BloodLink — navbar for each role
-   Load it right after the page header:  <script src="/js/nav.js"></script>
+   Donor, "needs blood" and profile pages load it with <partial name="_Navbar" />.
+   The other pages load it after their own header:  <script src="/js/nav.js"></script>
 
    The signed-in user (saved by login.js / api.js in localStorage) decides
    which links appear. To add or change a link, edit the NAV object below.
    ===================================================================== */
 (function () {
   // ---------- 1. The links of every role ----------
-  // main     = links in the top bar
+  // main     = links in the navbar (icon = a name from ICONS below)
   // dropdown = links in the profile menu (Sign out is added automatically)
   const NAV = {
     Guest: {
       label: "Guest",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Find Donors", href: "/Donor/Search" },
-        { text: "List your venue", href: "/Hall/List" },
-        { text: "Health events", href: "/Home/Ads" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "pin", text: "Find Donors", href: "/Donor/Search" },
+        { icon: "building", text: "List your venue", href: "/Hall/List" },
+        { icon: "calendar", text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
-        { icon: "→", text: "Log in", small: "Sign in to your account", href: "/Account/Login" },
-        { icon: "+", text: "Create account", small: "Join BloodLink", href: "/Account/Register" }
+        { icon: "login", text: "Log in", small: "Sign in to your account", href: "/Account/Login" },
+        { icon: "plus", text: "Create account", small: "Join BloodLink", href: "/Account/Register" }
       ]
     },
     Donor: {
       label: "Blood donor",
       home: "/Donor/Requests",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Requests for me", href: "/Donor/Requests" },
-        { text: "Book Donation", href: "/Donor/Appointments" },
-        { text: "Donate", href: "/Donor/Donate" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "list", text: "Requests for me", href: "/Donor/Requests" },
+        { icon: "calendar", text: "Book Donation", href: "/Donor/Appointments" },
+        { icon: "drop", text: "Donate", href: "/Donor/Donate" }
       ],
       dropdown: [
-        { icon: "♙", text: "My profile", small: "Donations and certificate", href: "/Account/Profile" },
-        { icon: "▦", text: "My appointments", small: "Your visits and their status", href: "/Donor/MyAppointments" },
-        { icon: "!", text: "Report an issue", small: "Tell us about a problem", href: "/Home/Report" }
+        { icon: "user", text: "My profile", small: "Donations and certificate", href: "/Account/Profile" },
+        { icon: "calendar", text: "My appointments", small: "Your visits and their status", href: "/Donor/MyAppointments" },
+        { icon: "flag", text: "Report an issue", small: "Tell us about a problem", href: "/Home/Report" }
       ]
     },
     Recipient: {
       label: "Needs blood",
       home: "/Donor/Search",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Find Donors", href: "/Donor/Search" },
-        { text: "My Requests", href: "/Recipient/Requests" },
-        { text: "Health events", href: "/Home/Ads" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "pin", text: "Find Donors", href: "/Donor/Search" },
+        { icon: "list", text: "My Requests", href: "/Recipient/Requests" },
+        { icon: "calendar", text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
-        { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" },
-        { icon: "!", text: "Report an issue", small: "Tell us about a problem", href: "/Home/Report" }
+        { icon: "user", text: "My profile", small: "View your personal details", href: "/Account/Profile" },
+        { icon: "flag", text: "Report an issue", small: "Tell us about a problem", href: "/Home/Report" }
       ]
     },
     Hospital: {
       label: "Hospital staff",
       home: "/Hospital",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Dashboard", href: "/Hospital" },
-        { text: "Book a hall", href: "/Hospital#hall-browse" },
-        { text: "Health events", href: "/Home/Ads" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "grid", text: "Dashboard", href: "/Hospital" },
+        { icon: "building", text: "Book a hall", href: "/Hospital#hall-browse" },
+        { icon: "calendar", text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
-        { icon: "▦", text: "Hospital dashboard", small: "Stock, appointments, ads", href: "/Hospital" },
-        { icon: "▤", text: "My hall bookings", small: "Track and pay bookings", href: "/Hospital#hall-bookings" },
-        { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
+        { icon: "grid", text: "Hospital dashboard", small: "Stock, appointments, ads", href: "/Hospital" },
+        { icon: "list", text: "My hall bookings", small: "Track and pay bookings", href: "/Hospital#hall-bookings" },
+        { icon: "user", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
       ]
     },
     Admin: {
       label: "Administrator",
       home: "/Admin",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Admin console", href: "/Admin" },
-        { text: "List your venue", href: "/Hall/List" },
-        { text: "Health events", href: "/Home/Ads" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "grid", text: "Admin console", href: "/Admin" },
+        { icon: "building", text: "List your venue", href: "/Hall/List" },
+        { icon: "calendar", text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
-        { icon: "▦", text: "Admin console", small: "Accounts, bookings, reports", href: "/Admin" },
-        { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
+        { icon: "grid", text: "Admin console", small: "Accounts, bookings, reports", href: "/Admin" },
+        { icon: "user", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
       ]
     },
     ConferenceSupervisor: {
       label: "Conference supervisor",
       home: "/Conference",
       main: [
-        { text: "Home", href: "/" },
-        { text: "Conference desk", href: "/Conference" },
-        { text: "List your venue", href: "/Hall/List" },
-        { text: "Health events", href: "/Home/Ads" }
+        { icon: "home", text: "Home", href: "/" },
+        { icon: "grid", text: "Conference desk", href: "/Conference" },
+        { icon: "building", text: "List your venue", href: "/Hall/List" },
+        { icon: "calendar", text: "Health events", href: "/Home/Ads" }
       ],
       dropdown: [
-        { icon: "▦", text: "Conference desk", small: "Hall booking requests", href: "/Conference" },
-        { icon: "♙", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
+        { icon: "grid", text: "Conference desk", small: "Hall booking requests", href: "/Conference" },
+        { icon: "user", text: "My profile", small: "View your personal details", href: "/Account/Profile" }
       ]
     }
   };
@@ -111,38 +112,79 @@
   const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
   const isCurrent = (href) => href === "/" ? location.pathname === "/" : location.pathname.toLowerCase().startsWith(href.toLowerCase());
 
-  // ---------- 3. Top bar links (pages with <nav class="main-nav">) ----------
-  document.querySelectorAll(".main-nav").forEach((el) => {
-    el.innerHTML = nav.main.map((link) => {
-      const active = isCurrent(link.href) && link.href !== "/";
-      return `<a href="${link.href}" class="main-nav-link${active ? " active" : ""}"${active ? ' aria-current="page"' : ""}>${esc(link.text)}</a>`;
-    }).join("");
-  });
+  // Line icons, used by name in the NAV object above.
+  const ICONS = {
+    home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+    pin: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+    list: "M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1zM9.5 8h5M9.5 12h5",
+    calendar: "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10.5h16M8 3.5V7M16 3.5V7",
+    drop: "M12 3s-6.5 7-6.5 11.5a6.5 6.5 0 0 0 13 0C18.5 10 12 3 12 3z",
+    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    building: "M5 21V4h9v17M14 9h5v12M3 21h18M8.5 8h2M8.5 12h2M8.5 16h2",
+    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0",
+    flag: "M6 21V4h11l-2 4 2 4H6",
+    login: "M10 17l5-5-5-5M15 12H4M14 4h5v16h-5",
+    logout: "M14 17l5-5-5-5M19 12H8M10 4H5v16h5",
+    plus: "M12 5v14M5 12h14",
+    down: "M7 10l5 5 5-5"
+  };
+  const icon = (name) => `<svg class="nb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+  const current = (link) => link.href !== "/" && isCurrent(link.href) ? ' aria-current="page"' : "";
 
-  // ---------- 4. Profile menu (pages with #profileMenu) ----------
+  // ---------- 3. Navbar links (Views/Shared/_Navbar.cshtml) ----------
+  const links = document.getElementById("nbLinks");
+  if (links) {
+    links.innerHTML = `<span class="nb-pill"></span>` +
+      nav.main.map((link) => `<a href="${link.href}"${current(link)}>${icon(link.icon)}<span>${esc(link.text)}</span></a>`).join("");
+
+    // The red box: behind the open page, and it slides to the link under the mouse (or the keyboard focus).
+    const pill = links.querySelector(".nb-pill");
+    const movePill = (link, animate) => {
+      links.querySelectorAll("a").forEach((a) => a.classList.toggle("lit", a === link));
+      // The first time it appears it should not slide in from the left edge.
+      pill.classList.toggle("move", animate && pill.style.opacity === "1");
+      pill.style.opacity = link ? "1" : "0";
+      if (!link) return;
+      pill.style.width = link.offsetWidth + "px";
+      pill.style.transform = `translateX(${link.offsetLeft}px)`;
+    };
+    const openPage = () => links.querySelector("a[aria-current]");
+    links.addEventListener("mouseover", (e) => { const a = e.target.closest("a"); if (a) movePill(a, true); });
+    links.addEventListener("mouseleave", () => movePill(openPage(), true));
+    links.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) movePill(e.target.closest("a"), true); });
+    links.addEventListener("focusout", () => movePill(openPage(), true));
+    // Runs once now, and again when the font loads or the window changes size.
+    new ResizeObserver(() => movePill(openPage(), false)).observe(links);
+  }
+
+  // ---------- 4. Profile button and its menu ----------
   const menu = document.getElementById("profileMenu");
   if (menu) {
     const name = user ? user.name : "Guest";
-    const sub = user ? nav.label : "Welcome to BloodLink";
+    const toggle = document.getElementById("profileMenuToggle");
+    const dropdown = document.getElementById("profileDropdown");
 
-    const chip = menu.querySelector(".profile-chip");
-    if (chip) {
-      chip.querySelector(".profile-avatar").textContent = initials(name);
-      chip.querySelector(".profile-label").innerHTML = `<strong>${esc(name)}</strong><small>${esc(sub)}</small>`;
-    }
+    toggle.setAttribute("aria-label", "Account menu, " + name);
+    toggle.innerHTML = `<span class="nb-avatar">${esc(initials(name))}</span>
+      <span class="nb-name"><b>${esc(name)}</b><small>${esc(user ? nav.label : "Welcome to BloodLink")}</small></span>${icon("down")}`;
 
-    const dropdown = menu.querySelector(".profile-dropdown");
-    if (dropdown) {
-      const item = (l) => `<a href="${l.href}" class="dropdown-item"><span class="dropdown-icon">${l.icon}</span><span><strong>${esc(l.text)}</strong><small>${esc(l.small)}</small></span><span class="dropdown-arrow">›</span></a>`;
-      const signOut = user ? `<a href="/" class="dropdown-item" data-logout><span class="dropdown-icon">⎋</span><span><strong>Sign out</strong><small>${esc(user.email)}</small></span><span class="dropdown-arrow">›</span></a>` : "";
-      dropdown.innerHTML = `
-        <div class="dropdown-user">
-          <span class="profile-avatar">${esc(initials(name))}</span>
-          <span><strong>${esc(user ? name : "Guest account")}</strong><small>${esc(user ? user.email : "Sign in to manage your profile")}</small></span>
-        </div>
-        <div class="dropdown-divider"></div>
-        ${nav.dropdown.map(item).join("")}${signOut}`;
-    }
+    const item = (l, extra = "") => `<a href="${l.href}"${extra}><i>${icon(l.icon)}</i><span><b>${esc(l.text)}</b>${l.small ? `<small>${esc(l.small)}</small>` : ""}</span></a>`;
+    dropdown.innerHTML = `
+      <div class="nb-user"><b>${esc(user ? name : "Guest account")}</b><small>${esc(user ? user.email : "Sign in to manage your profile")}</small></div>
+      ${nav.main.map((l) => item(l, ` class="only-small"${current(l)}`)).join("")}
+      ${nav.dropdown.map((l) => item(l)).join("")}
+      ${user ? item({ icon: "logout", text: "Sign out", href: "/" }, " data-logout") : ""}`;
+
+    const setOpen = (open) => {
+      dropdown.hidden = !open;
+      menu.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", () => setOpen(dropdown.hidden));
+    document.addEventListener("click", (e) => { if (!menu.contains(e.target)) setOpen(false); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !dropdown.hidden) { setOpen(false); toggle.focus(); }
+    });
   }
 
   // ---------- 5. Dashboards (hospital / admin): show the real name ----------
