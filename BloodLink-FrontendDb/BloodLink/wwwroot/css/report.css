@@ -30,21 +30,21 @@ svg{display:block}
 .rp-page{display:grid;grid-template-columns:minmax(380px,5fr) 7fr;min-height:100vh}
 
 /* ---------- Left panel ---------- */
-.rp-side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:30px;
-  padding:32px clamp(24px,3.6vw,56px) 36px;color:#fff;scrollbar-width:none;
+.rp-side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:clamp(12px,3vh,30px);
+  padding:clamp(16px,3.4vh,32px) clamp(24px,3.6vw,56px) clamp(16px,3.4vh,36px);color:#fff;scrollbar-width:none;
   background:radial-gradient(520px 340px at 90% 0,rgba(255,110,135,.30),transparent 62%),
              radial-gradient(460px 320px at 0 100%,rgba(20,0,8,.7),transparent 70%),
              linear-gradient(150deg,var(--plasma-3) 0%,var(--plasma-2) 46%,var(--plasma-1) 100%)}
 .rp-side :focus-visible{outline-color:rgba(255,255,255,.75)}
 .rp-brand{display:inline-flex;align-items:center;gap:11px;align-self:flex-start;font:800 20px var(--display);letter-spacing:-.02em}
-.rp-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24)}
+.rp-mark{width:clamp(30px,4.6vh,38px);height:clamp(30px,4.6vh,38px);display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24)}
 .rp-mark svg{width:18px;height:18px;fill:#fff}
-.rp-intro h1{font:800 clamp(34px,3.7vw,52px)/1.02 var(--display);letter-spacing:-.035em;max-width:11em;text-wrap:balance}
-.rp-intro p{margin-top:16px;max-width:34ch;font-size:16px;line-height:1.55;color:#ffd9e0}
-.rp-stage{display:grid;justify-items:center;margin-block:auto;padding:6px 0;filter:drop-shadow(0 26px 34px rgba(18,0,8,.5))}
+.rp-intro h1{font:800 clamp(26px,min(3.7vw,5.4vh),52px)/1.02 var(--display);letter-spacing:-.035em;max-width:11em;text-wrap:balance}
+.rp-intro p{margin-top:clamp(8px,1.6vh,16px);max-width:34ch;font-size:clamp(13px,1.9vh,16px);line-height:1.5;color:#ffd9e0}
+.rp-stage{display:grid;justify-items:center;margin-block:auto;padding:0;filter:drop-shadow(0 26px 34px rgba(18,0,8,.5))}
 
 /* ---------- Specimen ticket ---------- */
-.rp-ticket{--foot:100px;--cap:var(--mid);--cap-ink:#3a2500;
+.rp-ticket{--foot:clamp(68px,10.5vh,100px);--cap:var(--mid);--cap-ink:#3a2500;
   position:relative;width:min(350px,100%);overflow:hidden;color:var(--ink);background:#fff;border-radius:18px;
   -webkit-mask:radial-gradient(circle 10px at 0 calc(100% - var(--foot)),#0000 97%,#000) left/51% 100% no-repeat,
                radial-gradient(circle 10px at 100% calc(100% - var(--foot)),#0000 97%,#000) right/51% 100% no-repeat;
@@ -55,25 +55,25 @@ svg{display:block}
 .rp-ticket[data-prio="medium"]{--cap:var(--mid);--cap-ink:#3a2500}
 .rp-ticket[data-prio="high"]{--cap:var(--high);--cap-ink:#fff}
 
-.tk-cap{display:flex;align-items:center;gap:10px;padding:11px 20px;background:var(--cap);color:var(--cap-ink);font-size:14px;font-weight:700;transition:background .3s,color .3s}
+.tk-cap{display:flex;align-items:center;gap:10px;padding:clamp(7px,1.3vh,11px) 20px;background:var(--cap);color:var(--cap-ink);font-size:14px;font-weight:700;transition:background .3s,color .3s}
 .tk-cap-art{width:22px;height:22px;flex:0 0 auto}
 .tk-cap-art circle{fill:rgba(255,255,255,.28)}
 .tk-cap-art .ridge{fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:3;stroke-dasharray:1.6 2}
 .tk-cap-art .hub{fill:currentColor;fill-opacity:.55}
 
-.tk-body{padding:18px 20px 20px}
+.tk-body{padding:clamp(10px,2vh,18px) 20px clamp(12px,2.2vh,20px)}
 .tk-id small{display:block;font-size:12.5px;color:var(--muted)}
-.tk-id b{display:block;font:800 36px/1.05 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.tk-fields{display:grid;gap:7px;margin-top:16px}
+.tk-id b{display:block;font:800 clamp(26px,4.2vh,36px)/1.05 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tk-fields{display:grid;gap:clamp(4px,.8vh,7px);margin-top:clamp(8px,1.8vh,16px)}
 .tk-fields div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;align-items:baseline}
 .tk-fields dt{font-size:12.5px;color:var(--muted)}
 .tk-fields dd{font-size:14px;font-weight:600;overflow-wrap:anywhere}
-.tk-title{margin-top:16px;font:700 19px/1.2 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tk-text{margin-top:8px;font-size:13.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tk-title{margin-top:clamp(8px,1.8vh,16px);font:700 clamp(16px,2.2vh,19px)/1.2 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk-text{margin-top:clamp(4px,.9vh,8px);font-size:clamp(12px,1.6vh,13.5px);line-height:1.45;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .rp-ticket [data-empty]:empty::before{content:attr(data-empty);color:var(--faint);font-weight:400}
 
 .tk-foot{display:grid;align-content:center;gap:8px;height:var(--foot);padding:0 20px;border-top:2px dashed #d9d5df}
-.tk-code{width:100%;height:40px;fill:var(--ink)}
+.tk-code{width:100%;height:clamp(24px,4.4vh,40px);fill:var(--ink)}
 .tk-status{font-size:12.5px;color:var(--muted);transition:color .3s}
 .rp-ticket.sent .tk-status{color:var(--ok);font-weight:600}
 
@@ -204,6 +204,9 @@ textarea.inp{resize:vertical;min-height:140px;line-height:1.5}
   .rp-page{grid-template-columns:minmax(330px,5fr) 7fr}
   .cat-grid{grid-template-columns:repeat(2,1fr)}
   .caps{grid-template-columns:1fr}
+}
+@media(max-height:640px) and (min-width:901px){
+  .tk-text{display:none}
 }
 @media(max-width:900px){
   .rp-page{grid-template-columns:1fr}
