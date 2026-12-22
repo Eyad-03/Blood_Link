@@ -1,7 +1,7 @@
 /* =====================================================================
    BloodLink — Donate page (/Donor/Donate)
    The form has 4 steps: blood type, contact, location, review.
-   The red card on the left fills in with every step. Then the offer is saved:
+   The donor card on the left fills in with every step. Then the offer is saved:
      PUT /api/profile/donor-offer   (Controllers/ProfileController.cs)
    After that the donor is "available" and shows on the /Donor/Search map.
 
@@ -336,6 +336,27 @@ document.addEventListener("DOMContentLoaded", () => {
         if (form.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // Can someone with type "to" receive red cells from type "from"?
+    // 1) every letter of the donor must exist in the receiver (O has no letters, so it fits everyone)
+    // 2) a positive donor can only give to a positive receiver
+    const TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+    function canGive(from, to) {
+        const letters = from.slice(0, -1).replace("O", "");
+        return [...letters].every(x => to.includes(x)) && (from.endsWith("-") || to.endsWith("+"));
+    }
+
+    // The pink box under the blood types: "Your A+ blood can help 2 types"
+    function renderHelp(blood) {
+        $("helpBox").hidden = !blood;
+        if (!blood) return;
+        const ok = TYPES.filter(t => canGive(blood, t));
+        const list = ok.length > 1 ? `${ok.slice(0, -1).join(", ")} and ${ok.at(-1)}` : ok[0];
+        $("helpTitle").textContent = `Your ${blood} blood can help ${ok.length === 8 ? "all 8 types" : ok.length === 1 ? "1 type" : ok.length + " types"}`;
+        $("helpText").textContent = ok.length === 8 ? "Anyone can receive it." : `People with ${list} can receive it.`;
+        $("helpDrops").innerHTML = TYPES.map(t => `<span class="${ok.includes(t) ? "yes" : ""}">
+            <svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>${t}</b></span>`).join("");
+    }
+
     // Progress bar, donor card and review list
     function renderSteps() {
         const name = $("fullName").value.trim(), blood = checked("bloodType"), contact = CONTACT[checked("contactMethod")];
@@ -350,10 +371,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const card = (id, fromStep, text) => {   // a line stays faded until its step is reached
             const el = $(id), ready = step >= fromStep && !!text;
-            el.textContent = ready ? text : `Added in step ${fromStep + 1}`;
+            el.textContent = ready ? text : `Step ${fromStep + 1}`;
             el.parentElement.classList.toggle("empty", !ready);
         };
         $("cardType").textContent = blood || "?";
+        renderHelp(blood);
         card("cardName", 1, name);
         card("cardContact", 1, contact);
         card("cardPlace", 2, place);

@@ -41,22 +41,22 @@
   </nav>
 </header>
 <script src="/js/nav.js" asp-append-version="true"></script>
-<main class="shell">
-  <div class="dn">
-    <!-- LEFT: the donor card. It fills in with every step (see renderSteps() in donate.js). -->
+<main class="dn">
+    <!-- LEFT: a hand holding the donor card. The card fills in with every step (see renderSteps() in donate.js). -->
     <aside class="dn-side">
-      <div class="dn-card">
-        <svg class="dn-drop" viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>
-        <b class="dn-brand">BloodLink donor</b>
-        <strong class="dn-type" id="cardType">?</strong>
-        <span id="cardState">Your donor card</span>
-        <dl>
-          <div><dt>Name</dt><dd id="cardName"></dd></div>
-          <div><dt>Contact by</dt><dd id="cardContact"></dd></div>
-          <div><dt>Location</dt><dd id="cardPlace"></dd></div>
-        </dl>
+      <div class="dn-stage">
+        <div class="dn-card">
+          <b class="dn-brand">BloodLink donor</b>
+          <span id="cardState">Your donor card</span>
+          <strong class="dn-type" id="cardType">?</strong>
+          <dl>
+            <div><dt>Name</dt><dd id="cardName"></dd></div>
+            <div><dt>Contact by</dt><dd id="cardContact"></dd></div>
+            <div class="wide"><dt>Location</dt><dd id="cardPlace"></dd></div>
+          </dl>
+        </div>
+        <img class="dn-hand" src="/images/hand-donation.png" alt="">
       </div>
-      <p>Your card fills in as you answer.</p>
     </aside>
 
     <!-- RIGHT: the form in 4 steps. Only one <section data-step> is visible at a time (see goTo()). -->
@@ -81,6 +81,11 @@
             <label><input type="radio" name="bloodType" value="O+"><span>O+</span></label>
             <label><input type="radio" name="bloodType" value="O-"><span>O-</span></label>
         </div>
+        <!-- Who can receive this blood type? Filled by renderHelp() in donate.js -->
+        <div class="dn-help" id="helpBox" hidden>
+          <div><b id="helpTitle"></b><small id="helpText"></small></div>
+          <div class="dn-drops" id="helpDrops" aria-hidden="true"></div>
+        </div>
       </section>
 
       <section data-step="1" hidden>
@@ -90,11 +95,11 @@
           <label>Full name<input id="fullName" name="fullName" maxlength="80" autocomplete="name" placeholder="Enter your full name"></label>
           <label>Phone number<input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+962 7X XXX XXXX"></label>
         </div>
-        <fieldset class="dn-contact">
+        <fieldset class="dn-modes three">
           <legend>Best way to contact you</legend>
-          <label><input type="radio" name="contactMethod" value="phone" checked><span>Phone call</span></label>
-          <label><input type="radio" name="contactMethod" value="sms"><span>SMS</span></label>
-          <label><input type="radio" name="contactMethod" value="email"><span>Email</span></label>
+          <label><input type="radio" name="contactMethod" value="phone" checked><span><b>Phone call</b><small>Fastest</small></span></label>
+          <label><input type="radio" name="contactMethod" value="sms"><span><b>SMS</b><small>Text message</small></span></label>
+          <label><input type="radio" name="contactMethod" value="email"><span><b>Email</b><small>To your account email</small></span></label>
         </fieldset>
       </section>
 
@@ -138,7 +143,6 @@
         <button type="submit" class="dn-btn main" id="submitBtn">Continue</button>
       </div>
     </form>
-  </div>
 </main>
 
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>

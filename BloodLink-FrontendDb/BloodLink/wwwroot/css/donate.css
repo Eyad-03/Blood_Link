@@ -1,29 +1,31 @@
-/* BloodLink — Donate page (/Donor/Donate): the donor card on the left, a form in 4 steps on the right */
+/* BloodLink — Donate page (/Donor/Donate): a hand with the donor card on the left, a form in 4 steps on the right */
 *{box-sizing:border-box}
 :root{--red:#d3223f;--red-dark:#a8142f;--ink:#172033;--muted:#667085;--line:#ecdfe1;--bg:#f7f6f9;--green:#16835b}
 body{margin:0;min-height:100vh;color:var(--ink);font:500 14.5px/1.45 "DM Sans",sans-serif;background:linear-gradient(115deg,#f9ecee,#f6f4f8 55%,#eef1f9)}
 a{color:inherit;text-decoration:none}
 button,input{font:inherit}
-.shell{width:min(1296px,92%);margin:auto;padding:44px 0 64px}
 
-/* ---------- layout ---------- */
-.dn{display:grid;grid-template-columns:minmax(300px,410px) minmax(0,1fr);gap:56px;align-items:start}
+/* ---------- layout: red side + form ---------- */
+.dn{display:grid;grid-template-columns:39% minmax(0,1fr);min-height:calc(100vh - 78px)}
 .dn [hidden]{display:none!important}
+.dn-side{background:radial-gradient(circle at 60% 30%,#ec4a66 0,transparent 55%),linear-gradient(150deg,#c91d3a,#8c1029 65%,#5d0a1d)}
+/* the stage stays on screen while a long step scrolls */
+.dn-stage{position:sticky;top:78px;display:flex;flex-direction:column;height:calc(100vh - 78px);min-height:520px;overflow:hidden}
+.dn-stage::before{content:"";position:absolute;left:50%;top:42%;width:78%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:1.5px solid rgba(255,255,255,.16);box-shadow:0 0 0 60px rgba(255,255,255,.045),0 0 0 130px rgba(255,255,255,.03)}
+.dn-hand{position:relative;align-self:flex-end;width:86%;margin:0 -8% -22px 0;animation:rise .7s both}
 
 /* ---------- donor card ---------- */
-.dn-side>p{margin:18px 0 0;color:var(--muted);text-align:center}
-.dn-card{position:relative;display:flex;flex-direction:column;min-height:480px;padding:28px 30px;border-radius:28px;overflow:hidden;color:#fff;background:linear-gradient(150deg,#e02c4a,#a8142f 62%,#7d0f26);box-shadow:0 30px 60px rgba(150,20,50,.28);animation:rise .6s both}
-.dn-card>*{position:relative}
-.dn-card .dn-drop{position:absolute;right:-70px;bottom:-60px;width:330px;fill:#fff;opacity:.13}
-.dn-brand{font:800 18px Manrope,sans-serif;letter-spacing:-.02em}
-.dn-type{margin:24px 0 6px;font:800 116px/1 Manrope,sans-serif;letter-spacing:-.06em}
-.dn-card dl{display:grid;gap:11px;margin:auto 0 0;padding-top:24px}
-.dn-card dl>div{transition:opacity .3s}.dn-card .empty{opacity:.6}
-.dn-card dt{font-size:12.5px;color:#ffdfe4}#cardName:first-letter{text-transform:uppercase}
-.dn-card dd{margin:0;font-size:16.5px;font-weight:700;overflow-wrap:anywhere}
+.dn-card{position:relative;z-index:1;display:flex;flex-direction:column;width:min(390px,80%);min-height:240px;margin:auto;padding:22px 24px;border-radius:24px;background:linear-gradient(135deg,#fff,#ffe9ed);box-shadow:0 34px 60px rgba(50,0,15,.42);transform:rotate(-5deg);animation:float 5s ease-in-out infinite}
+.dn-brand{font:800 16.5px Manrope,sans-serif;letter-spacing:-.02em}
+#cardState{max-width:150px;margin-top:3px;color:var(--muted);font-size:13px}
+.dn-type{position:absolute;right:20px;top:16px;font:800 76px/1 Manrope,sans-serif;letter-spacing:-.06em;color:var(--red)}
+.dn-card dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:auto 0 0;padding-top:34px}
+.dn-card .wide{grid-column:1/-1}.dn-card .empty dd{color:#8d7a83}
+.dn-card dt{font-size:12.5px;color:var(--muted)}#cardName:first-letter{text-transform:uppercase}
+.dn-card dd{margin:0;font-size:15px;font-weight:700;overflow-wrap:anywhere}
 
 /* ---------- steps ---------- */
-.dn-main{display:flex;flex-direction:column;min-width:0;min-height:560px;animation:rise .6s .08s both}
+.dn-main{display:flex;flex-direction:column;width:100%;max-width:960px;min-width:0;padding:36px max(5.5vw,28px) 44px clamp(30px,4vw,64px);animation:rise .6s .08s both}
 .dn-bar{display:flex;gap:9px;margin:0 0 28px;padding:0;list-style:none}.dn-bar li{flex:1}
 .dn-bar button{width:100%;padding:0;border:0;background:none;color:var(--muted);font-size:13.5px;font-weight:700;text-align:left;cursor:pointer}
 .dn-bar button:disabled{cursor:default}.dn-bar .done button:not(:disabled):hover{color:var(--red)}
@@ -34,22 +36,28 @@ button,input{font:inherit}
 .dn-main section>.dn-hint{margin:9px 0 0;font-size:13.5px}
 .dn-foot{display:flex;gap:12px;margin-top:auto;padding-top:26px}.dn-foot .main{margin-left:auto}
 .dn-btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border:1.5px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
-.dn-btn:hover{border-color:#dcbcc2}.dn-btn.main{border-color:var(--red);background:var(--red);color:#fff}.dn-btn.main:hover{border-color:#b51833;background:#b51833}.dn-btn:disabled{opacity:.6;cursor:wait}
+.dn-btn:hover{border-color:#dcbcc2}.dn-btn.main{border-color:transparent;background:linear-gradient(110deg,#e02c4a,#b81a36) border-box;color:#fff;box-shadow:0 12px 24px rgba(200,30,60,.26)}.dn-btn.main:hover{background:#b51833 border-box}.dn-btn:disabled{opacity:.6;cursor:wait}
 .dn-error{margin:18px 0 0;padding:12px 15px;border:1px solid #f6ccd4;border-radius:12px;background:#fff1f3;color:#a30f2a;font-weight:700}
 
 /* radio buttons are hidden; the <span> next to them is what you see and click */
-.dn-blood label,.dn-contact label,.dn-modes label{position:relative;cursor:pointer}
-.dn-blood input,.dn-contact input,.dn-modes input{position:absolute;opacity:0;pointer-events:none}
-.dn-blood span,.dn-contact span,.dn-modes label>span{display:block;border:1.5px solid var(--line);background:#fff;transition:border-color .15s,background .15s}
-.dn-blood label:hover span,.dn-contact label:hover span,.dn-modes label:hover>span{border-color:#e9b3bd}
+.dn-blood label,.dn-modes label{position:relative;cursor:pointer}
+.dn-blood input,.dn-modes input{position:absolute;opacity:0;pointer-events:none}
+.dn-blood span,.dn-modes label>span{display:block;border:1.5px solid var(--line);background:#fff;transition:border-color .15s,background .15s}
+.dn-blood label:hover span,.dn-modes label:hover>span{border-color:#e9b3bd}
 .dn-blood{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.dn-blood span{display:grid;place-items:center;height:104px;border-radius:18px;font:800 28px Manrope,sans-serif}
-.dn-blood input:checked+span,.dn-blood label:hover input:checked+span{border-color:var(--red);background:var(--red);color:#fff}
-.dn-contact{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0;padding:0;border:0}.dn-contact legend{margin-bottom:9px;padding:0;font-size:13.5px;font-weight:700}
-.dn-contact span{padding:12px 22px;border-radius:13px;font-weight:700}
+.dn-blood span{display:grid;place-items:center;height:98px;border-radius:18px;font:800 32px Manrope,sans-serif}
+.dn-blood input:checked+span,.dn-blood label:hover input:checked+span{border-color:transparent;background:linear-gradient(140deg,#e8395a,#b81a36) border-box;color:#fff;box-shadow:0 14px 26px rgba(200,30,60,.28)}
+.dn-blood input:checked+span::after{content:"✓";position:absolute;right:10px;top:10px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--red);font:800 12px "DM Sans",sans-serif}
+.dn-help{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-top:16px;padding:13px 20px;border-radius:18px;background:#fdeaed}
+.dn-help>div:first-child{flex:1 1 220px}.dn-help>div>b{font:800 15.5px/1.35 Manrope,sans-serif}.dn-help small{display:block;color:#7c5560;font-size:13px}
+.dn-drops{display:flex;gap:8px}
+.dn-drops span{position:relative;display:grid;place-items:center;width:36px;height:46px;padding-top:12px;color:#8d6771;font:800 10.5px Manrope,sans-serif}
+.dn-drops svg{position:absolute;inset:0;width:100%;height:100%;fill:#fff;stroke:#ecc5cd;stroke-width:9;transition:fill .25s}.dn-drops b{position:relative}
+.dn-drops .yes{color:#fff}.dn-drops .yes svg{fill:var(--red);stroke:var(--red)}
 .dn-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
-.dn-modes label>span{height:100%;padding:13px 17px;border-radius:16px}.dn-modes b{display:block;font:800 15px/1.35 Manrope,sans-serif}.dn-modes small{color:var(--muted);font-size:13px}
-.dn-contact input:checked+span,.dn-modes input:checked+span{border-color:var(--red);background:#fdeef0;box-shadow:0 0 0 1px var(--red)}
+.dn-modes label>span{height:100%;padding:13px 17px;border-radius:16px}.dn-modes.three{grid-template-columns:repeat(3,1fr);margin:22px 0 0;padding:0;border:0}.dn-modes legend{margin-bottom:9px;padding:0;font-size:13.5px;font-weight:700}
+.dn-modes b{display:block;font:800 15px/1.35 Manrope,sans-serif}.dn-modes small{color:var(--muted);font-size:13px}
+.dn-modes input:checked+span{border-color:var(--red);background:#fdeef0;box-shadow:0 0 0 1px var(--red)}
 
 .dn-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px}.dn-fields.one{grid-template-columns:minmax(0,1fr)}
 .dn-fields label{display:grid;gap:7px;min-width:0;font-size:13.5px;font-weight:700}
@@ -119,23 +127,24 @@ button,input{font:inherit}
 @keyframes chip-blink{50%{opacity:.35}}
 @keyframes dp-ground{0%{opacity:.8;transform:scale(.4)}100%{opacity:0;transform:scale(1.8)}}
 @keyframes status-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes float{50%{transform:rotate(-4deg) translateY(-9px)}}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
-@media(max-width:1100px){.dn{grid-template-columns:270px minmax(0,1fr);gap:30px}.dn-card{padding:24px}.dn-type{font-size:88px}}
-/* phone: the card becomes a small strip on top */
+@media(max-width:1100px){.dn{grid-template-columns:34% minmax(0,1fr)}.dn-card{width:86%;padding:20px}.dn-type{right:16px;font-size:54px}#cardState{max-width:110px}.dn-card dl{grid-template-columns:1fr}}
+/* phone: the red side becomes a strip on top, with a small card in the hand */
 @media(max-width:800px){
-  .shell{padding-top:20px}
-  .dn{grid-template-columns:minmax(0,1fr);gap:22px}
-  .dn-side>p{display:none}
-  .dn-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 18px;min-height:0;padding:16px 20px;border-radius:22px}
-  .dn-card .dn-drop{width:150px;right:-30px;bottom:-60px}
-  .dn-type{grid-row:1/3;margin:0;font-size:54px}.dn-brand{align-self:end;font-size:16px}#cardState{align-self:start;font-size:13.5px}.dn-card dl{display:none}
-  .dn-main{min-height:0}
+  .dn{grid-template-columns:minmax(0,1fr);min-height:0}
+  .dn-stage{position:relative;top:0;height:176px;min-height:0}
+  .dn-card{position:absolute;left:24px;top:28px;width:226px;min-height:112px;margin:0;padding:15px 18px;border-radius:18px;box-shadow:0 18px 34px rgba(50,0,15,.4)}
+  .dn-card dl{display:none}.dn-type{right:15px;top:auto;bottom:10px;font-size:50px}#cardState{max-width:100px}
+  .dn-hand{position:absolute;right:-40px;bottom:-26px;width:270px;margin:0}
+  .dn-main{max-width:none;padding:26px 5% 64px}
 }
 @media(max-width:560px){
   .dn-bar{gap:6px;margin-bottom:22px}.dn-bar button{font-size:12.5px}
   .dn-blood{gap:9px}.dn-blood span{height:76px;font-size:22px}
-  .dn-fields,.dn-modes{grid-template-columns:minmax(0,1fr)}.dn-modes{gap:9px}
+  .dn-fields,.dn-modes,.dn-modes.three{grid-template-columns:minmax(0,1fr)}.dn-modes{gap:9px}
+  .dn-help{padding:13px 16px}.dn-drops{flex:1;justify-content:space-between;gap:4px}.dn-drops span{width:32px;height:41px;font-size:9.5px}
   .dn-foot .main{flex:1;margin:0}.dn-btn{padding:0 18px}
   .dn-review{padding:4px 16px}.dn-review>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.dn-review dt,.dn-review dd{grid-column:1}.dn-review button{grid-column:2;grid-row:1/3}
 }
