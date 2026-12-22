@@ -1,19 +1,18 @@
 /* ==========================================
-   BloodLink - Donor Search
-   Leaflet map (OpenStreetMap tiles), animated radar hero,
-   blood-cell background, heartbeat line, compatibility
-   matching and micro-interactions. No API key required.
+   BloodLink - Find Donors (/Donor/Search)
+   Left: the list of donors. Right: a Leaflet map (OpenStreetMap, no API key).
+   Animation on the map: waves around you, and drops of blood that travel from the donors to you.
 ========================================== */
 
-/* Donors come from the backend: GET /api/donors (Controllers/Api/DonorsController.cs) */
-let sampleDonors = [];
+/* Donors come from the backend: GET /api/donors (Controllers/DonorsController.cs) */
+let donors = [];
 let hospitals = [];   // verified hospitals / centers for the request window — GET /api/facilities
 
 async function loadDonors() {
     try {
-        sampleDonors = await Api.get("/api/donors");
+        donors = await Api.get("/api/donors");
     } catch (err) {
-        sampleDonors = [];
+        donors = [];
         showToast("Could not load donors: " + err.message, "info");
     }
 }
@@ -36,27 +35,13 @@ const COMPATIBLE_DONORS = {
 
 const $ = id => document.getElementById(id);
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const CAN_HOVER = window.matchMedia("(hover: hover)").matches;
+const DROP = '<svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>';
+const PAGE_SIZE = 5;               // donors per page in the list
 
-const searchForm = $("searchForm");
-const bloodType = $("bloodType");
-const cityInput = $("city");
-const availabilitySelect = $("availability");
-const sortBy = $("sortBy");
-const donorGrid = $("donorGrid");
-const emptyState = $("emptyState");
-const compatToggle = $("compatToggle");
-
-let activeFilters = {
-    type: "",
-    city: "",
-    availability: "all",
-    compatible: false
-};
-
-let donorMap = null;
-let markerLayer = null;
-let markerByDonorId = new Map();
+let filters = { type: "", city: "", available: false, compatible: true };
+let results = [];                  // donors that match the filters, in the order of the list
+let selectedId = null;             // the donor that is open on the map
+let page = 1;
 
 /* Safely escape text before adding it to HTML */
 function escapeHTML(value) {
@@ -70,31 +55,7 @@ function escapeHTML(value) {
 }
 
 /* ==========================================
-   INITIALIZE MAP
-========================================== */
-
-const MAP_CENTER = [32.2, 35.9];
-const MAP_ZOOM = 8;
-const OSM_ATTR =
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
-
-const ESRI_ATTR =
-    'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
-
-let baseLayer = null;
-let highlightCircle = null;
-let lastBounds = [];
-
-function setMapStatus(message, isError) {
-    const status = $("mapStatus");
-    if (!status) return;
-    status.hidden = !message;
-    status.textContent = message || "";
-    status.classList.toggle("map-status-error", Boolean(isError));
-}
-
-/* ==========================================
-   NEAREST DONORS FROM MY CURRENT LOCATION
+   MY LOCATION
    - Asks for the browser location when the page opens
    - Recalculates every distance from the real position (in the browser)
    - Falls back to the profile city (server distances) when location is off
@@ -109,10 +70,7 @@ let locationMode = "city";                     // "gps" | "city"
 let radiusKm = 0;
 let locationDecided = false;                   // stays false until GPS / city is chosen
 let profileCity = "";
-let meMarker = null;
-let meAccuracy = null;
-let radiusCircle = null;
-let nearestLine = null;
+let cityPoint = [32.5556, 35.85];              // centre of the profile city (Irbid until the profile is loaded)
 
 /* Great-circle distance in km */
 function distanceKm(lat1, lng1, lat2, lng2) {
@@ -131,11 +89,6 @@ function nearestOrder(list) {
         (a.approximate ? 1 : 0) - (b.approximate ? 1 : 0) || a.distance - b.distance);
 }
 
-/* Rough city driving time: ~2 minutes per km */
-function driveMinutes(km) {
-    return Math.max(1, Math.round(km * 2));
-}
-
 function readChoice() {
     try { return localStorage.getItem(LOCATION_CHOICE_KEY) || ""; } catch { return ""; }
 }
@@ -146,7 +99,7 @@ function saveChoice(value) {
 
 /* GPS → distances from the user; city → the distances the server sent */
 function applyDistances() {
-    sampleDonors.forEach(donor => {
+    donors.forEach(donor => {
         if (donor.serverDistance === undefined) donor.serverDistance = donor.distance;
         donor.distance = userLocation
             ? distanceKm(userLocation.lat, userLocation.lng, donor.lat, donor.lng)
@@ -154,111 +107,50 @@ function applyDistances() {
     });
 }
 
-/* Pick the smallest radius that still shows at least 3 donors */
+/* Pick the smallest radius that still shows at least 3 matching donors */
 function autoRadius() {
-    for (const km of RADIUS_OPTIONS) {
-        if (km === 0) return 0;
-        if (sampleDonors.filter(d => d.distance <= km).length >= 3) return km;
-    }
-    return 0;
+    if (locationMode !== "gps") return 0;
+    return RADIUS_OPTIONS.find(km => km === 0 || donors.filter(d => matches(d) && d.distance <= km).length >= 3);
 }
 
-function cityName() {
-    return profileCity || "Irbid";
-}
+function cityName() { return profileCity || "Irbid"; }
 
 function updateLocationUI() {
     if (!locationDecided) return;
-
     const gps = locationMode === "gps";
-    const title = $("mapTitle");
-    const subtitle = $("mapSubtitle");
-
-    if (title) title.textContent = gps ? "Donors closest to you" : `Donors near ${cityName()}`;
-    if (subtitle) {
-        subtitle.textContent = gps
-            ? "Sorted by distance from your current location. Tap a donor to see them on the map."
-            : "Turn on your location to see exact distances and the closest donors first.";
-    }
-
-    const fallback = $("locFallback");
-    if (fallback) {
-        fallback.hidden = gps || !$("locPrompt").hidden;
-        const name = $("locCityName");
-        if (name) name.textContent = cityName();
-    }
-
-    const radiusBar = $("radiusBar");
-    if (radiusBar) {
-        radiusBar.hidden = !gps;
-        radiusBar.querySelectorAll("button").forEach(button => {
-            button.classList.toggle("on", Number(button.dataset.radius) === radiusKm);
-            button.setAttribute("aria-pressed", String(Number(button.dataset.radius) === radiusKm));
-        });
-    }
-
-    const promptCity = $("locPromptCity");
-    if (promptCity) promptCity.textContent = cityName();
+    $("locCityName").textContent = $("locPromptCity").textContent = cityName();
+    $("locFallback").hidden = gps || !$("locPrompt").hidden || !$("locHelp").hidden;
+    $("radiusBar").hidden = !gps;
+    $("radiusBar").querySelectorAll("button").forEach(button => {
+        const on = Number(button.dataset.radius) === radiusKm;
+        button.classList.toggle("on", on);
+        button.setAttribute("aria-pressed", String(on));
+    });
 }
 
 function showLocationPrompt(show) {
     locationDecided = true;
-    const prompt = $("locPrompt");
-    if (prompt) prompt.hidden = !show;
+    $("locPrompt").hidden = !show;
     updateLocationUI();
-}
-
-function drawMe() {
-    if (!donorMap || !userLocation) return;
-
-    const latlng = [userLocation.lat, userLocation.lng];
-    const icon = L.divIcon({
-        className: "me-marker",
-        html: '<div class="me-wrap"><span class="me-pulse"></span><span class="me-dot"></span></div>',
-        iconSize: [60, 60],
-        iconAnchor: [30, 30]
-    });
-
-    if (meMarker) donorMap.removeLayer(meMarker);
-    if (meAccuracy) donorMap.removeLayer(meAccuracy);
-
-    if (userLocation.accuracy && userLocation.accuracy < 3000) {
-        meAccuracy = L.circle(latlng, {
-            radius: userLocation.accuracy,
-            weight: 0,
-            fillColor: "#2f6bff",
-            fillOpacity: 0.1,
-            interactive: false
-        }).addTo(donorMap);
-    }
-
-    meMarker = L.marker(latlng, { icon, interactive: false, zIndexOffset: 1000, keyboard: false })
-        .bindTooltip("You are here", { direction: "top", offset: [0, -12] })
-        .addTo(donorMap);
 }
 
 function useCityLocation(remember) {
     userLocation = null;
     locationMode = "city";
     radiusKm = 0;
-    locationDecided = true;
     if (remember) saveChoice("city");
-
-    if (meMarker && donorMap) donorMap.removeLayer(meMarker);
-    if (meAccuracy && donorMap) donorMap.removeLayer(meAccuracy);
-    meMarker = meAccuracy = null;
-
     showLocationPrompt(false);
     applyDistances();
-    renderDonors();
+    drawOrigin();
+    showResults();
 }
 
 /* Location BLOCKED in the browser.
    After someone presses "Block" once, the browser never asks again — the site can't change that.
    So instead of a toast, we show a card that explains how to allow it in the browser (#locHelp). */
 function showLocationHelp(show) {
-    const help = $("locHelp");
-    if (help) help.hidden = !show;
+    $("locHelp").hidden = !show;
+    updateLocationUI();
 }
 
 // Is location blocked right now? ("granted" | "denied" | "prompt")
@@ -310,8 +202,8 @@ async function requestLocation() {
 
             applyDistances();
             radiusKm = autoRadius();
-            drawMe();
-            renderDonors();
+            drawOrigin();
+            showResults();
         },
         error => {
             setMapStatus("");
@@ -329,761 +221,350 @@ async function initLocationFlow() {
     if (Api.isLoggedIn && Api.isLoggedIn()) {
         try {
             const profile = await Api.get("/api/profile");
-            profileCity = (profile && profile.location) || "";
+            profileCity = profile.location || "";
+            if (profile.cityLat) cityPoint = [profile.cityLat, profile.cityLng];
         } catch { profileCity = ""; }
     }
 
     const permission = await locationPermission();
     watchLocationPermission();
 
-    if (!navigator.geolocation || permission === "denied") {
-        useCityLocation(false);
-    } else if (permission === "granted") {
-        requestLocation();
-    } else if (readChoice() === "city") {
-        useCityLocation(false);
-    } else {
-        showLocationPrompt(true);
-    }
+    if (!navigator.geolocation || permission === "denied" || readChoice() === "city" && permission !== "granted") useCityLocation(false);
+    else if (permission === "granted") requestLocation();
+    else { drawOrigin(); drawFlow(); showLocationPrompt(true); }
 }
 
-function initLocationControls() {
-    const on = (id, handler) => { const el = $(id); if (el) el.addEventListener("click", handler); };
+$("locUseGps").addEventListener("click", requestLocation);
+$("locUseCity").addEventListener("click", () => useCityLocation(true));
+$("locTurnOn").addEventListener("click", requestLocation);
+$("locHelpRetry").addEventListener("click", requestLocation);
+$("locHelpCity").addEventListener("click", () => showLocationHelp(false));
+$("radiusBar").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    radiusKm = Number(button.dataset.radius);
+    showResults();
+});
 
-    on("locUseGps", requestLocation);
-    on("locUseCity", () => useCityLocation(true));
-    on("locTurnOn", requestLocation);
-    on("locHelpRetry", requestLocation);
-    on("locHelpCity", () => showLocationHelp(false));
+/* ==========================================
+   THE MAP
+========================================== */
 
-    const radiusBar = $("radiusBar");
-    if (radiusBar) {
-        radiusBar.addEventListener("click", event => {
-            const button = event.target.closest("button[data-radius]");
-            if (!button) return;
-            radiusKm = Number(button.dataset.radius);
-            renderDonors();
-        });
-    }
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
+const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
-    const nearList = $("nearList");
-    if (nearList) {
-        nearList.addEventListener("click", event => {
-            const item = event.target.closest("[data-near]");
-            if (!item) return;
-            const donor = sampleDonors.find(d => d.id === Number(item.dataset.near));
-            if (donor) focusDonor(donor);
-        });
-    }
+let donorMap = null;
+let markerLayer = null;                        // groups close pins into one bubble
+let markerById = new Map();                    // donor id → Leaflet marker
+let originMarker = null;                       // "You", or a dot on my city
+let flowBox = null;                            // the lines and the travelling drops
+
+function setMapStatus(message) {
+    $("mapStatus").hidden = !message;
+    $("mapStatus").textContent = message || "";
 }
 
-/* "Closest donors" floating card */
-function renderNearCard(results) {
-    const card = $("nearCard");
-    const list = $("nearList");
-    if (!card || !list) return;
-
-    const nearest = nearestOrder(results).slice(0, 4);
-    card.hidden = locationMode !== "gps" || nearest.length === 0;
-    if (card.hidden) return;
-
-    list.innerHTML = nearest.map((donor, i) => `
-      <button type="button" class="near-item ${i === 0 ? "first" : ""}" data-near="${donor.id}">
-        <span class="near-rank">${i + 1}</span>
-        <span class="near-info">
-          <span class="near-name">${escapeHTML(donor.name)} <i class="near-type">${escapeHTML(donor.type)}</i></span>
-          <span class="near-meta ${donor.available ? "ok" : ""}">${donor.available ? "Available" : "Not available"}${donor.approximate ? " · approx. location" : ""}</span>
-        </span>
-        <span class="near-km">${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)} km<small>~${driveMinutes(donor.distance)} min drive</small></span>
-      </button>`).join("");
-}
-
-function fitToResults() {
-    if (!donorMap) return;
-
-    if (locationMode === "gps" && userLocation) {
-        const me = [userLocation.lat, userLocation.lng];
-        const near = lastBounds.slice(0, 5);
-        const wide = donorMap.getSize().x > 760;
-
-        if (near.length === 0) {
-            donorMap.flyTo(me, 14, { duration: 0.8 });
-        } else {
-            donorMap.flyToBounds([me, ...near], {
-                paddingTopLeft: [wide ? 340 : 40, 80],
-                paddingBottomRight: [70, 80],
-                maxZoom: 15,
-                duration: 0.8
-            });
-        }
-        return;
-    }
-
-    if (lastBounds.length === 0) {
-        donorMap.flyTo(MAP_CENTER, MAP_ZOOM, { duration: 0.7 });
-    } else if (lastBounds.length === 1) {
-        donorMap.flyTo(lastBounds[0], 13, { duration: 0.7 });
-    } else {
-        donorMap.fitBounds(lastBounds, {
-            padding: [50, 50],
-            maxZoom: 12,
-            animate: true,
-            duration: 0.7
-        });
-    }
-}
+function originPoint() { return userLocation ? [userLocation.lat, userLocation.lng] : cityPoint; }
 
 function initDonorMap() {
-    const mapElement = $("donorMap");
+    if (typeof L === "undefined") { setMapStatus("The map did not load. Check your internet connection."); return; }
 
-    if (!mapElement) return;
+    donorMap = L.map("donorMap", { scrollWheelZoom: false, zoomControl: false, zoomSnap: 0.5, minZoom: 6 }).setView(cityPoint, 11);
+    donorMap.attributionControl.setPrefix(false);
 
-    if (typeof L === "undefined") {
-        setMapStatus("Leaflet did not load. Check your internet connection.", true);
-        return;
-    }
+    /* OpenStreetMap (no API key). If its tiles fail 4 times, use Esri World Street Map. The pink colour comes from the CSS. */
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM_ATTR, crossOrigin: true });
+    const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: ESRI_ATTR, crossOrigin: true });
+    let errors = 0;
+    osm.on("tileerror", () => { if (++errors === 4) { donorMap.removeLayer(osm); esri.addTo(donorMap); } });
+    esri.on("tileerror", () => setMapStatus("Map tiles could not load. Check your internet connection."));
+    [osm, esri].forEach(layer => layer.on("tileload", () => setMapStatus("")));
+    osm.addTo(donorMap);
+    setMapStatus("");
 
-    try {
-        donorMap = L.map(mapElement, {
-            scrollWheelZoom: false,
-            zoomControl: false,
-            zoomSnap: 0.5,
-            zoomDelta: 0.5,
-            wheelPxPerZoomLevel: 90,
-            minZoom: 6,
-            maxBoundsViscosity: 0.6,
-            attributionControl: true
-        }).setView(MAP_CENTER, MAP_ZOOM);
+    /* + and − buttons, and "find me" under them */
+    L.control.zoom({ position: "topright" }).addTo(donorMap);
+    const locate = L.control({ position: "topright" });
+    locate.onAdd = () => {
+        const button = L.DomUtil.create("button", "fd-locate");
+        button.type = "button";
+        button.setAttribute("aria-label", "Use my current location");
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+        L.DomEvent.disableClickPropagation(button);
+        L.DomEvent.on(button, "click", requestLocation);
+        return button;
+    };
+    locate.addTo(donorMap);
 
-        donorMap.attributionControl.setPrefix(false);
+    /* Two extra layers under the pins: the lines, then the waves around me */
+    flowBox = donorMap.createPane("flow");
+    flowBox.style.zIndex = 450;
+    donorMap.createPane("origin").style.zIndex = 590;
 
-        /* Clean light basemap: OpenStreetMap (no API key), softened by CSS.
-           If OSM tiles fail repeatedly, fall back to Esri World Street Map. */
-        const osmLayer = L.tileLayer(
-            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-            { maxZoom: 19, attribution: OSM_ATTR, crossOrigin: true }
-        );
+    markerLayer = typeof L.markerClusterGroup === "function"
+        ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40, spiderfyDistanceMultiplier: 1.8, iconCreateFunction: buildClusterIcon })
+        : L.layerGroup();
+    markerLayer.addTo(donorMap);
 
-        const esriLayer = L.tileLayer(
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-            { maxZoom: 19, attribution: ESRI_ATTR, crossOrigin: true }
-        );
-
-        let osmErrors = 0;
-        osmLayer.on("tileerror", () => {
-            osmErrors += 1;
-            if (osmErrors === 4 && baseLayer === osmLayer) {
-                donorMap.removeLayer(osmLayer);
-                baseLayer = esriLayer.addTo(donorMap);
-            }
-        });
-
-        esriLayer.on("tileerror", () => {
-            setMapStatus("Map tiles could not load. Check your internet connection or try again.", true);
-        });
-
-        [osmLayer, esriLayer].forEach(layer => layer.on("tileload", () => setMapStatus("")));
-
-        baseLayer = osmLayer.addTo(donorMap);
-
-        /* Controls */
-        const FitControl = L.Control.extend({
-            options: { position: "topright" },
-            onAdd() {
-                const button = L.DomUtil.create("button", "map-fit");
-                button.type = "button";
-                button.setAttribute("aria-label", "Fit map to all shown donors");
-                button.innerHTML = "<span>⤢</span> Show all";
-                L.DomEvent.disableClickPropagation(button);
-                L.DomEvent.on(button, "click", fitToResults);
-                return button;
-            }
-        });
-
-        const LocateControl = L.Control.extend({
-            options: { position: "bottomright" },
-            onAdd() {
-                const button = L.DomUtil.create("button", "map-locate");
-                button.type = "button";
-                button.setAttribute("aria-label", "Show my location");
-                button.innerHTML =
-                    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5z" fill="currentColor"/></svg>';
-                L.DomEvent.disableClickPropagation(button);
-                L.DomEvent.on(button, "click", requestLocation);
-                return button;
-            }
-        });
-
-        new FitControl().addTo(donorMap);
-        L.control.zoom({ position: "bottomright" }).addTo(donorMap);
-        new LocateControl().addTo(donorMap);
-
-        /* Group nearby pins into clean clusters when the plugin is available */
-        markerLayer = typeof L.markerClusterGroup === "function"
-            ? L.markerClusterGroup({
-                showCoverageOnHover: false,
-                spiderfyOnMaxZoom: true,
-                maxClusterRadius: 48,
-                spiderfyDistanceMultiplier: 1.6,
-                iconCreateFunction: buildClusterIcon
-            })
-            : L.layerGroup();
-        markerLayer.addTo(donorMap);
-
-        setMapStatus("");
-
-        requestAnimationFrame(() => { if (donorMap) donorMap.invalidateSize(); });
-        window.addEventListener("resize", () => { if (donorMap) donorMap.invalidateSize(); });
-    } catch (error) {
-        console.error("Unable to initialize map:", error);
-        setMapStatus("The map could not initialize. Check the browser console.", true);
-    }
+    /* The lines are drawn in pixels, so draw them again whenever the map stops moving or zooming. */
+    donorMap.on("zoomstart", () => { flowBox.innerHTML = ""; });
+    donorMap.on("moveend zoomend", drawFlow);
+    markerLayer.on("animationend spiderfied unspiderfied", drawFlow);
+    window.addEventListener("resize", () => donorMap.invalidateSize());
 }
 
-/* ==========================================
-   FOCUS ON A DONOR
-========================================== */
+/* Waves around my position */
+function drawOrigin() {
+    if (!donorMap) return;
+    if (originMarker) donorMap.removeLayer(originMarker);
+    originMarker = L.marker(originPoint(), {
+        pane: "origin", interactive: false, keyboard: false,
+        icon: L.divIcon({
+            className: "fd-origin" + (userLocation ? "" : " city"),
+            html: `<i></i><i></i><i></i><b>${userLocation ? "You" : ""}</b>`,
+            iconSize: [0, 0]
+        })
+    }).addTo(donorMap);
+}
 
-function focusDonor(donor) {
-    const marker = markerByDonorId.get(donor.id);
-    if (!donorMap || !marker) return;
+/* A curved line from each available donor to me, with a drop of blood travelling on it (the movement is in the CSS). */
+function drawFlow() {
+    if (!donorMap || !locationDecided) return;
+    const to = donorMap.latLngToLayerPoint(originPoint()), view = donorMap.getBounds().pad(0.2);
+    const seen = new Set(), paths = [];
 
-    if (typeof markerLayer.zoomToShowLayer === "function" && !marker.getElement()) {
-        markerLayer.zoomToShowLayer(marker, () => marker.openPopup());
-        return;
+    for (const donor of [...results].sort((a, b) => a.distance - b.distance)) {
+        if (paths.length === 8) break;                                   // more lines would be too busy
+        const marker = markerById.get(donor.id);
+        if (!donor.available || !marker) continue;
+        const pin = markerLayer.getVisibleParent && markerLayer.getVisibleParent(marker) || marker;   // the pin itself, or the group it is in
+        if (seen.has(pin) || !view.contains(pin.getLatLng())) continue;
+        seen.add(pin);
+        const from = donorMap.latLngToLayerPoint(pin.getLatLng()), length = from.distanceTo(to);
+        if (length < 45) continue;                                       // too close for a line
+        const lift = Math.min(70, length * 0.25);
+        paths.push(`M${from.x} ${from.y}Q${(from.x + to.x) / 2} ${(from.y + to.y) / 2 - lift} ${to.x} ${to.y}`);
     }
 
-    donorMap.flyTo([donor.lat, donor.lng], Math.max(donorMap.getZoom(), 13), { duration: 0.7 });
-    setTimeout(() => marker.openPopup(), 650);
+    flowBox.innerHTML = `<svg width="1" height="1">${paths.map((d, i) =>
+        `<path d="${d}"/><path class="run" pathLength="100" style="animation-delay:${-i * 0.7}s" d="${d}"/>`).join("")}</svg>` +
+        paths.map((d, i) => `<i style="offset-path:path('${d}');animation-delay:${-i * 0.7}s"></i>`).join("");
 }
 
-/* Bounce a pin when its card is hovered */
-function setPinHover(id, on) {
-    const marker = markerByDonorId.get(id);
-    const el = marker && marker.getElement();
-    if (!el) return;
-    el.classList.toggle("hovered", on);
-    marker.setZIndexOffset(on ? 900 : 0);
+/* Show me and the donors of the current list page (a donor in a far city would zoom the map out too much, so skip those over 25 km). */
+function fitToResults() {
+    if (!donorMap || !locationDecided) return;
+    const near = pageRows().filter(d => d.distance <= 25);
+    fitPoints([originPoint(), ...(near.length ? near : pageRows()).map(d => [d.lat, d.lng])]);
 }
 
-/* ==========================================
-   MAP PINS + POPUPS
-========================================== */
+/* The list and the donor card cover a part of the map, so leave room for them. */
+function fitPoints(points) {
+    const { x: width, y: height } = donorMap.getSize();
+    const phone = width < 640, list = $("mapSection").classList.contains("big") && !phone ? 370 : 0;
+    donorMap.fitBounds(points, {
+        paddingTopLeft: [list + (phone ? 55 : 60), Math.min(150, height * 0.3)],
+        paddingBottomRight: [phone ? 60 : 90, phone ? 215 : 60],
+        maxZoom: 15, animate: !REDUCED_MOTION
+    });
+}
+
+/* The pin of a donor. Only the donors on the current page of the list show their name. */
+function buildPinIcon(donor) {
+    const on = donor.id === selectedId, label = on || pageRows().includes(donor);
+    return L.divIcon({
+        className: "fd-pin" + (on ? " on" : "") + (donor.available ? "" : " off"),
+        html: `<i></i><span class="fd-drop" style="animation-delay:${-(donor.id % 6) * 0.6}s">${DROP}<b>${escapeHTML(donor.type)}</b></span>` +
+            (label ? `<span class="fd-tag">${escapeHTML(donor.name.split(" ")[0])}, ${kmText(donor)}</span>` : ""),
+        iconSize: [48, 61],
+        iconAnchor: [24, 61]
+    });
+}
 
 function buildClusterIcon(cluster) {
     const markers = cluster.getAllChildMarkers();
-    const count = markers.length;
-    const available = markers.filter(m => m.options.donorAvailable).length;
-    const size = count < 5 ? 48 : count < 15 ? 56 : 64;
-
+    const away = markers.every(m => !m.options.available), on = markers.some(m => m.options.donorId === selectedId);
     return L.divIcon({
-        className: "donor-cluster",
-        html:
-            `<div class="cluster-bubble${available ? "" : " cluster-away"}" style="width:${size}px;height:${size}px">` +
-            `<b>${count}</b><small>donors</small></div>`,
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size / 2]
+        className: "fd-cluster" + (away ? " off" : "") + (on ? " on" : ""),
+        html: `<b>${markers.length}</b><small>donors</small>`,
+        iconSize: [58, 58]
     });
 }
 
-function buildPinIcon(donor, index, rank) {
-    return L.divIcon({
-        className: `custom-donor-marker ${donor.available ? "" : "unavailable"}`,
-        html:
-            `<div class="pin" style="animation-delay:${Math.min(index, 10) * 70}ms">` +
-            (rank ? `<span class="pin-rank" aria-label="Closest donor number ${rank}">${rank}</span>` : "") +
-            '<span class="pin-pulse"></span>' +
-            '<svg class="pin-shape" viewBox="0 0 44 54" aria-hidden="true">' +
-            '<path d="M22 52C22 52 4 33.5 4 21a18 18 0 1 1 36 0C40 33.5 22 52 22 52Z"/>' +
-            '<circle cx="22" cy="21" r="13"/>' +
-            '</svg>' +
-            `<b class="pin-blood-type" aria-label="Blood type ${escapeHTML(donor.type)}">${escapeHTML(donor.type)}</b>` +
-            '</div>',
-        iconSize: [44, 54],
-        iconAnchor: [22, 52],
-        popupAnchor: [0, -48]
-    });
-}
-
-function buildPopup(donor) {
-    return `
-    <div class="pop-head">
-      <div class="pop-avatar">${escapeHTML(donor.initials)}</div>
-      <div>
-        <div class="map-popup-name">${escapeHTML(donor.name)}</div>
-        <div class="map-popup-meta">⌖ ${escapeHTML(donor.area)}, ${escapeHTML(donor.city)}</div>
-      </div>
-    </div>
-    <div class="pop-body">
-      <div class="pop-tags">
-        <span class="pop-tag type">${escapeHTML(donor.type)}</span>
-        <span class="pop-tag ${donor.available ? "ok" : ""}">
-          ${donor.available ? "Available (self-reported)" : "Not currently available"}
-        </span>
-        <span class="pop-tag">${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)} km${locationMode === "gps" ? " from you" : ""}</span>
-      </div>
-      <button type="button" class="pop-btn" data-popup-contact="${donor.id}">View contact ↗</button>
-    </div>`;
-}
-
-function clearHighlight() {
-    if (highlightCircle && donorMap) donorMap.removeLayer(highlightCircle);
-    highlightCircle = null;
-}
-
-/* ==========================================
-   UPDATE MAP MARKERS
-========================================== */
-
-function updateMap(results) {
-    const shown = $("mapShown");
-
-    const gps = locationMode === "gps" && userLocation;
-    const byDistance = nearestOrder(results);
-    const rankOf = new Map(gps ? byDistance.slice(0, 3).map((donor, i) => [donor.id, i + 1]) : []);
-
-    if (shown) {
-        const available = results.filter(donor => donor.available).length;
-        const count = `${results.length} donor${results.length === 1 ? "" : "s"}`;
-        shown.textContent = !results.length
-            ? (gps && radiusKm ? `No donors within ${radiusKm} km` : "No donors in view")
-            : gps && radiusKm
-                ? `${count} within ${radiusKm} km · ${available} available`
-                : `${count} · ${available} available`;
-    }
-
-    renderNearCard(results);
-    updateLocationUI();
-
-    if (!donorMap || !markerLayer) return;
-
-    clearHighlight();
+/* Put a pin on the map for every result */
+function drawPins() {
+    if (!donorMap) return;
     markerLayer.clearLayers();
-    markerByDonorId.clear();
-    lastBounds = [];
-
-    if (radiusCircle) { donorMap.removeLayer(radiusCircle); radiusCircle = null; }
-    if (nearestLine) { donorMap.removeLayer(nearestLine); nearestLine = null; }
-
-    if (gps && radiusKm) {
-        radiusCircle = L.circle([userLocation.lat, userLocation.lng], {
-            radius: radiusKm * 1000,
-            color: "#2f6bff",
-            weight: 1.5,
-            dashArray: "4 7",
-            fillColor: "#2f6bff",
-            fillOpacity: 0.04,
-            interactive: false
-        }).addTo(donorMap);
-    }
-
-    if (gps && byDistance.length) {
-        const nearest = byDistance[0];
-        nearestLine = L.polyline(
-            [[userLocation.lat, userLocation.lng], [nearest.lat, nearest.lng]],
-            { className: "nearest-line", interactive: false }
-        ).addTo(donorMap);
-    }
-
-    results.forEach((donor, index) => {
+    markerById.clear();
+    results.forEach(donor => {
         const marker = L.marker([donor.lat, donor.lng], {
-            icon: buildPinIcon(donor, index, rankOf.get(donor.id)),
-            riseOnHover: true,
-            donorAvailable: donor.available,
-            keyboard: true,
-            title: `${donor.name} · ${donor.type}`
+            icon: buildPinIcon(donor), donorId: donor.id, available: donor.available,
+            riseOnHover: true, title: `${donor.name}, ${donor.type}`, alt: `${donor.name}, ${donor.type}`
         });
-
-        marker.bindPopup(buildPopup(donor), {
-            className: "donor-popup",
-            minWidth: 240,
-            maxWidth: 240,
-            autoPanPadding: [30, 60]
-        });
-
-        marker.on("popupopen", event => {
-            const element = marker.getElement();
-            if (element) element.classList.add("active");
-
-            clearHighlight();
-            highlightCircle = L.circle([donor.lat, donor.lng], {
-                radius: 1800,
-                color: donor.available ? "#ff4d6d" : "#8f9bb0",
-                weight: 1.5,
-                dashArray: "5 7",
-                fillColor: donor.available ? "#ff4d6d" : "#8f9bb0",
-                fillOpacity: 0.08,
-                interactive: false,
-                className: "donor-ring"
-            }).addTo(donorMap);
-
-            const button = event.popup.getElement().querySelector("[data-popup-contact]");
-            if (button) button.addEventListener("click", () => showModal(donor, true));
-
-            /* Highlight the matching card */
-            const card = donorGrid.querySelector(`[data-card="${donor.id}"]`);
-            if (card) card.classList.add("linked");
-        });
-
-        marker.on("popupclose", () => {
-            const element = marker.getElement();
-            if (element) element.classList.remove("active");
-            clearHighlight();
-            const card = donorGrid.querySelector(`[data-card="${donor.id}"]`);
-            if (card) card.classList.remove("linked");
-        });
-
-        marker.addTo(markerLayer);
-        markerByDonorId.set(donor.id, marker);
-
-        if (rankOf.get(donor.id) === 1) {
-            marker.bindTooltip(`Nearest · ${donor.distance.toFixed(1)} km`, {
-                permanent: true,
-                direction: "right",
-                offset: [16, -30],
-                className: "nearest-tip"
-            });
-        }
+        marker.on("click", () => selectDonor(donor.id));
+        markerById.set(donor.id, marker);
     });
+    if (markerLayer.addLayers) markerLayer.addLayers([...markerById.values()]);
+    else markerById.forEach(marker => marker.addTo(markerLayer));
+}
 
-    /* Bounds in distance order so "fit" can frame you + the closest donors */
-    lastBounds = (gps ? byDistance : results).map(donor => [donor.lat, donor.lng]);
+/* The selection or the page changed: update the look of the pins without moving the map */
+function refreshPins() {
+    results.forEach(donor => {
+        const marker = markerById.get(donor.id), icon = buildPinIcon(donor);
+        if (marker && (icon.options.html !== marker.options.icon.options.html || icon.options.className !== marker.options.icon.options.className)) marker.setIcon(icon);
+    });
+    if (markerLayer && markerLayer.refreshClusters) markerLayer.refreshClusters();
+}
 
+/* ---------- Enlarge map ---------- */
+function setBigMap(big) {
+    const section = $("mapSection");
+    section.classList.toggle("big", big);
+    document.body.classList.toggle("map-open", big);
+    // While the map is big, the rest of the page can't be clicked or reached with Tab.
+    document.querySelectorAll(".topbar, .fd-hero, .fd-note, .fd-urgent, .fd footer").forEach(el => { el.inert = big; });
+    $("mapSize").querySelector("span").textContent = big ? "Make it smaller" : "Enlarge map";
+    $("mapSize").querySelector("path").setAttribute("d", big ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
+    if (!donorMap) return;
+    donorMap.scrollWheelZoom[big ? "enable" : "disable"]();   // on the normal page the wheel scrolls the page
+    donorMap.invalidateSize({ animate: false });
     fitToResults();
 }
+$("mapSize").addEventListener("click", () => setBigMap(!$("mapSection").classList.contains("big")));
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && $("mapSection").classList.contains("big") && !$("donorModal")) { setBigMap(false); $("mapSize").focus(); }
+});
 
 /* ==========================================
-   COMPATIBILITY PANEL
+   THE LIST
 ========================================== */
 
-function renderCompatPanel() {
-    const panel = $("compatPanel");
-    if (!panel) return;
-
-    const type = bloodType.value;
-
-    if (!type) {
-        panel.innerHTML = '<span class="compat-hint">Pick a blood type to see who can donate</span>';
-        return;
-    }
-
-    const donors = COMPATIBLE_DONORS[type] || [type];
-    const all = ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"];
-
-    panel.innerHTML =
-        `<span class="compat-title">Can donate to <b>${escapeHTML(type)}</b></span>` +
-        '<span class="compat-chips">' +
-        all.map((t, i) => {
-            const ok = donors.includes(t);
-            const exact = t === type;
-            return `<span class="compat-chip ${ok ? "ok" : "no"} ${exact ? "exact" : ""}" style="--i:${i}">${escapeHTML(t)}</span>`;
-        }).join("") +
-        "</span>";
+function matches(donor) {
+    const types = !filters.type ? null : filters.compatible ? COMPATIBLE_DONORS[filters.type] : [filters.type];
+    const city = filters.city.trim().toLowerCase();
+    return (!types || types.includes(donor.type)) &&
+        (!city || donor.city.toLowerCase().includes(city) || donor.area.toLowerCase().includes(city)) &&
+        (!filters.available || donor.available);
 }
 
-/* ==========================================
-   RENDER DONOR CARDS AND APPLY FILTERS
-========================================== */
+function pageRows() { return results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE); }
+function kmText(donor) { return `${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)} km`; }   // ≈ = only the city is known
 
-function getResults() {
-    const cityQuery = activeFilters.city.trim().toLowerCase();
-    const allowedTypes = activeFilters.type
-        ? (activeFilters.compatible ? COMPATIBLE_DONORS[activeFilters.type] : [activeFilters.type])
-        : null;
+/* Something changed (filters, sort, radius, location): build the results again and draw everything */
+function showResults() {
+    const inRadius = donor => !radiusKm || donor.distance <= radiusKm;
+    results = donors.filter(d => matches(d) && inRadius(d));
+    results = $("sortBy").value === "name" ? results.sort((a, b) => a.name.localeCompare(b.name)) : nearestOrder(results);
+    page = 1;
+    selectedId = results.length ? results[0].id : null;
 
-    const results = sampleDonors.filter(donor => {
-        const matchesType = !allowedTypes || allowedTypes.includes(donor.type);
-        const matchesCity =
-            !cityQuery ||
-            donor.city.toLowerCase().includes(cityQuery) ||
-            donor.area.toLowerCase().includes(cityQuery);
-        const matchesAvailability = activeFilters.availability !== "available" || donor.available;
-        const matchesRadius = locationMode !== "gps" || !radiusKm || donor.distance <= radiusKm;
-        return matchesType && matchesCity && matchesAvailability && matchesRadius;
+    const n = results.length;
+    $("resultTitle").textContent = filters.type
+        ? `${n} donor${n === 1 ? " matches" : "s match"} ${filters.type}`
+        : `${n} donor${n === 1 ? "" : "s"}${locationMode === "gps" ? " near you" : ""}`;
+    $("typePills").querySelectorAll("button").forEach(b => {
+        b.classList.toggle("on", b.dataset.type === filters.type);
+        b.setAttribute("aria-pressed", String(b.dataset.type === filters.type));
     });
 
-    if (sortBy.value === "name") {
-        results.sort((a, b) => a.name.localeCompare(b.name));
-    } else {
-        /* Exact matches first when compatible donors are included, then distance */
-        results.sort((a, b) => {
-            if (activeFilters.compatible && activeFilters.type) {
-                const ea = a.type === activeFilters.type ? 0 : 1;
-                const eb = b.type === activeFilters.type ? 0 : 1;
-                if (ea !== eb) return ea - eb;
-            }
-            /* With GPS on, donors at an exact point come before city-centre guesses */
-            if (locationMode === "gps" && Boolean(a.approximate) !== Boolean(b.approximate)) {
-                return a.approximate ? 1 : -1;
-            }
-            return a.distance - b.distance;
-        });
-    }
+    $("emptyState").hidden = n > 0;
+    $("emptyText").textContent = radiusKm ? `No one within ${radiusKm} km. Try a bigger distance.` : "Try another blood type or city.";
 
-    return results;
+    updateLocationUI();
+    renderList();
+    renderPreview();
+    drawPins();
+    fitToResults();
+    drawFlow();
 }
 
-function donorCardHTML(donor, index) {
-    const isExact = activeFilters.type && donor.type === activeFilters.type;
-    const matchBadge = activeFilters.type
-        ? `<span class="match-badge ${isExact ? "exact" : "compat"}">${isExact ? "Exact match" : "Compatible"}</span>`
-        : "";
+function renderList() {
+    $("donorGrid").innerHTML = pageRows().map(donor => `
+      <button type="button" class="fd-card${donor.id === selectedId ? " on" : ""}${donor.available ? "" : " off"}" data-id="${donor.id}" aria-pressed="${donor.id === selectedId}">
+        <span class="fd-drop">${DROP}<b>${escapeHTML(donor.type)}</b></span>
+        <span class="fd-who"><strong>${escapeHTML(donor.name)}</strong><small>${escapeHTML([donor.area, donor.city].filter(Boolean).join(", "))}</small>
+          <em>${donor.available ? "Available now" : "Not available"}</em></span>
+        <span class="fd-km">${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)}<small> km</small></span>
+      </button>`).join("");
 
-    return `
-    <article class="donor-card ${donor.available ? "" : "is-away"}" data-card="${donor.id}" style="--delay:${Math.min(index, 8) * 70}ms">
-      <span class="card-glow" aria-hidden="true"></span>
-      <div class="card-top">
-        <div class="donor-avatar" aria-hidden="true">${escapeHTML(donor.initials)}</div>
-        <div>
-          <div class="donor-name">${escapeHTML(donor.name)}</div>
-          <div class="donor-location">⌖ ${escapeHTML(donor.area)}, ${escapeHTML(donor.city)}</div>
-        </div>
-        <span class="availability ${donor.available ? "" : "unavailable"}">${donor.available ? "Available" : "Not active"}</span>
-      </div>
-
-      <div class="card-divider"></div>
-
-      <div class="donor-meta">
-        <div class="blood-tag">
-          <span class="blood-drop">
-            <svg viewBox="0 0 32 40" aria-hidden="true"><path d="M16 2C12 9 4 17 4 25a12 12 0 0 0 24 0C28 17 20 9 16 2Z"/></svg>
-            <b>${escapeHTML(donor.type)}</b>
-          </span>
-          <span>
-            <span class="blood-caption">Blood type</span>
-            <strong class="blood-value">${escapeHTML(donor.type)}</strong>
-          </span>
-        </div>
-        ${matchBadge}
-        <div class="distance">
-          <strong>${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)} km away</strong>
-          <small>${locationMode === "gps" ? (donor.approximate ? "From you · approx. location" : "From your location") : `From ${escapeHTML(cityName())}`}</small>
-          <span class="distance-bar"><i style="--w:${Math.max(8, 100 - donor.distance * 9)}%"></i></span>
-        </div>
-      </div>
-
-      <div class="card-bottom">
-        <button class="contact-button" type="button" data-contact="${donor.id}">
-          View contact <span aria-hidden="true">↗</span>
-        </button>
-        <button class="profile-button" type="button" data-map="${donor.id}" aria-label="Show ${escapeHTML(donor.name)} on map">
-          Map pin
-        </button>
-      </div>
-    </article>`;
+    const pages = Math.ceil(results.length / PAGE_SIZE);
+    $("pager").hidden = pages < 2;
+    $("pager").innerHTML = `<button type="button" data-step="-1" aria-label="Previous page"${page === 1 ? " disabled" : ""}>‹</button><span>${page} of ${pages}</span><button type="button" data-step="1" aria-label="Next page"${page === pages ? " disabled" : ""}>›</button>`;
 }
 
-function renderDonors() {
-    const results = getResults();
-
-    animateNumber($("resultCount"), results.length, 500);
-
-    const filters = [];
-    if (activeFilters.type) filters.push(activeFilters.compatible ? `${activeFilters.type} + compatible` : activeFilters.type);
-    if (activeFilters.city) filters.push(activeFilters.city);
-    if (activeFilters.availability === "available") filters.push("available now");
-
-    $("resultsDescription").textContent = filters.length
-        ? `Showing ${results.length} sample donor${results.length === 1 ? "" : "s"} for ${filters.join(" · ")}.`
-        : "Explore sample donors and their approximate locations.";
-
-    donorGrid.innerHTML = results.map(donorCardHTML).join("");
-
-    emptyState.hidden = results.length !== 0;
-    donorGrid.hidden = results.length === 0;
-
-    document.querySelectorAll(".type-pill").forEach(button => {
-        const selected = button.dataset.type === activeFilters.type;
-        button.classList.toggle("active", selected);
-        button.setAttribute("aria-pressed", selected ? "true" : "false");
-    });
-
-    updateMap(results);
+/* The white card on the map */
+function renderPreview() {
+    const donor = results.find(d => d.id === selectedId);
+    $("donorPreview").hidden = !donor;
+    if (!donor) return;
+    $("donorPreview").innerHTML = `<h3>${escapeHTML(donor.name)}, ${escapeHTML(donor.type)}</h3>
+      <p>${kmText(donor)} from ${userLocation ? "you" : escapeHTML(cityName())}, ${donor.available ? "available now" : "not available"}</p>
+      <button type="button" data-request>Send a request</button>`;
 }
 
-/* Skeleton + map "scan" sweep before results appear */
-let scanTimer = null;
+/* A donor was pressed in the list or on the map */
+function selectDonor(id) {
+    const index = results.findIndex(d => d.id === id), marker = markerById.get(id);
+    if (index < 0) return;
+    selectedId = id;
+    page = Math.floor(index / PAGE_SIZE) + 1;          // open the page of the list this donor is on
+    renderList();
+    renderPreview();
+    refreshPins();
+    if (!marker) return;
 
-function runSearch({ scroll = true } = {}) {
-    clearTimeout(scanTimer);
-
-    const scanBtn = searchForm.querySelector(".search-button");
-    const mapScan = $("mapScan");
-
-    if (REDUCED_MOTION) {
-        renderDonors();
-    } else {
-        scanBtn.classList.add("loading");
-        if (mapScan) mapScan.classList.add("on");
-        emptyState.hidden = true;
-        donorGrid.hidden = false;
-        donorGrid.innerHTML = Array.from({ length: 3 }, () => `
-      <div class="donor-card skeleton" aria-hidden="true">
-        <div class="sk-row"><span class="sk sk-avatar"></span><span class="sk-col"><span class="sk sk-line w60"></span><span class="sk sk-line w40"></span></span></div>
-        <span class="sk sk-line w100"></span>
-        <span class="sk sk-btn"></span>
-      </div>`).join("");
-
-        scanTimer = setTimeout(() => {
-            scanBtn.classList.remove("loading");
-            if (mapScan) mapScan.classList.remove("on");
-            renderDonors();
-            const count = donorGrid.querySelectorAll(".donor-card").length;
-            showToast(
-                count ? `Found ${count} potential donor${count === 1 ? "" : "s"}` : "No donors match these filters",
-                count ? "success" : "info"
-            );
-        }, 850);
-    }
-
-    if (scroll) $("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    const hidden = markerLayer.getVisibleParent && markerLayer.getVisibleParent(marker) !== marker;
+    if (hidden) markerLayer.zoomToShowLayer(marker, drawFlow);                                         // the pin is inside a group: open it
+    else if (!donorMap.getBounds().pad(-0.1).contains(marker.getLatLng())) fitPoints([originPoint(), marker.getLatLng()]);
 }
 
-/* ==========================================
-   SEARCH FORM
-========================================== */
-
-searchForm.addEventListener("submit", event => {
-    event.preventDefault();
-
-    if (!bloodType.value) {
-        bloodType.setCustomValidity("Please select a blood type to search.");
-        bloodType.reportValidity();
-        const wrap = bloodType.closest(".select-wrap");
-        wrap.classList.remove("shake");
-        void wrap.offsetWidth;
-        wrap.classList.add("shake");
-        return;
-    }
-
-    bloodType.setCustomValidity("");
-
-    activeFilters = {
-        type: bloodType.value,
-        city: cityInput.value,
-        availability: availabilitySelect.value,
-        compatible: compatToggle.checked
-    };
-
-    runSearch();
+$("donorGrid").addEventListener("click", event => {
+    const card = event.target.closest("[data-id]");
+    if (!card) return;
+    selectDonor(Number(card.dataset.id));
+    document.querySelector(".fd-card.on").focus({ preventScroll: true });
 });
-
-bloodType.addEventListener("change", () => {
-    bloodType.setCustomValidity("");
-    renderCompatPanel();
-});
-
-compatToggle.addEventListener("change", () => {
-    if (!activeFilters.type) return;
-    activeFilters.compatible = compatToggle.checked;
-    runSearch({ scroll: false });
-});
-
-/* Ripple on primary buttons */
-document.addEventListener("pointerdown", event => {
-    const button = event.target.closest(".search-button, .contact-button, .modal-action, .type-pill, .pop-btn");
-    if (!button || REDUCED_MOTION) return;
-    const rect = button.getBoundingClientRect();
-    const ripple = document.createElement("span");
-    ripple.className = "ripple-fx";
-    const size = Math.max(rect.width, rect.height) * 2;
-    ripple.style.width = ripple.style.height = size + "px";
-    ripple.style.left = event.clientX - rect.left - size / 2 + "px";
-    ripple.style.top = event.clientY - rect.top - size / 2 + "px";
-    button.appendChild(ripple);
-    ripple.addEventListener("animationend", () => ripple.remove());
-});
-
-/* ==========================================
-   QUICK BLOOD-TYPE FILTERS
-========================================== */
-
-document.querySelectorAll(".type-pill").forEach(button => {
-    button.addEventListener("click", () => {
-        bloodType.value = button.dataset.type;
-        bloodType.setCustomValidity("");
-        renderCompatPanel();
-
-        activeFilters = {
-            type: button.dataset.type,
-            city: cityInput.value,
-            availability: availabilitySelect.value,
-            compatible: compatToggle.checked
-        };
-
-        runSearch();
-    });
-});
-
-sortBy.addEventListener("change", renderDonors);
-
-$("resetSearch").addEventListener("click", () => {
-    searchForm.reset();
-    compatToggle.checked = false;
-    activeFilters = { type: "", city: "", availability: "all", compatible: false };
-    sortBy.value = "nearby";
-    renderCompatPanel();
-    renderDonors();
-});
-
-/* ==========================================
-   DONOR CARD BUTTONS + EFFECTS
-========================================== */
-
-donorGrid.addEventListener("click", event => {
+$("pager").addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-
-    const id = Number(button.dataset.contact || button.dataset.profile || button.dataset.map);
-    const donor = sampleDonors.find(item => item.id === id);
-    if (!donor) return;
-
-    if (button.hasAttribute("data-map")) {
-        focusDonor(donor);
-        $("donorMap").scrollIntoView({ behavior: "smooth", block: "center" });
-    } else {
-        showModal(donor, button.hasAttribute("data-contact"));
-    }
+    page += Number(button.dataset.step);
+    selectDonor(pageRows()[0].id);
+});
+$("donorPreview").addEventListener("click", event => {
+    if (event.target.closest("[data-request]")) showModal(donors.find(d => d.id === selectedId));
 });
 
-/* Hover a card -> bounce its pin; 3D tilt + spotlight following the cursor */
-let hoveredCardId = null;
-
-donorGrid.addEventListener("pointerover", event => {
-    const card = event.target.closest(".donor-card[data-card]");
-    const id = card ? Number(card.dataset.card) : null;
-    if (id === hoveredCardId) return;
-    if (hoveredCardId !== null) setPinHover(hoveredCardId, false);
-    hoveredCardId = id;
-    if (id !== null) setPinHover(id, true);
-});
-
-donorGrid.addEventListener("pointerleave", () => {
-    if (hoveredCardId !== null) setPinHover(hoveredCardId, false);
-    hoveredCardId = null;
-});
-
-if (CAN_HOVER && !REDUCED_MOTION) {
-    donorGrid.addEventListener("pointermove", event => {
-        const card = event.target.closest(".donor-card[data-card]");
-        if (!card) return;
-        const rect = card.getBoundingClientRect();
-        const px = (event.clientX - rect.left) / rect.width;
-        const py = (event.clientY - rect.top) / rect.height;
-        card.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
-        card.style.setProperty("--my", (py * 100).toFixed(1) + "%");
-        card.style.setProperty("--ry", ((px - 0.5) * 8).toFixed(2) + "deg");
-        card.style.setProperty("--rx", ((0.5 - py) * 8).toFixed(2) + "deg");
-    });
-
-    donorGrid.addEventListener("pointerout", event => {
-        const card = event.target.closest(".donor-card[data-card]");
-        if (card && !card.contains(event.relatedTarget)) {
-            card.style.setProperty("--ry", "0deg");
-            card.style.setProperty("--rx", "0deg");
-        }
-    });
+/* ---------- Search and filters ---------- */
+function applyFilters() {
+    filters.city = $("city").value;
+    filters.compatible = $("compatToggle").checked;
+    filters.available = $("availableToggle").checked;
+    radiusKm = autoRadius();
+    showResults();
 }
+$("typePills").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    filters.type = filters.type === button.dataset.type ? "" : button.dataset.type;   // press the same type again = all types
+    applyFilters();
+});
+$("searchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    applyFilters();
+    $("mapSection").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("compatToggle").addEventListener("change", applyFilters);
+$("availableToggle").addEventListener("change", applyFilters);
+$("sortBy").addEventListener("change", showResults);
+$("resetSearch").addEventListener("click", () => {
+    $("searchForm").reset();
+    $("compatToggle").checked = true;
+    $("availableToggle").checked = false;
+    $("sortBy").value = "nearby";
+    filters.type = "";
+    applyFilters();
+});
 
 /* ==========================================
    TOASTS
@@ -1112,7 +593,7 @@ function showToast(message, kind = "info") {
    CONTACT / DONOR MODAL
 ========================================== */
 
-function showModal(donor, isContact) {
+function showModal(donor) {
     const oldModal = $("donorModal");
     if (oldModal) oldModal.remove();
 
@@ -1124,7 +605,7 @@ function showModal(donor, isContact) {
     modal.innerHTML = `
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-head">
-        <h3 id="modalTitle">${isContact ? "Contact donor" : "Donor details"}</h3>
+        <h3 id="modalTitle">Send a request</h3>
         <button class="modal-close" type="button" aria-label="Close dialog">×</button>
       </div>
 
@@ -1147,9 +628,7 @@ function showModal(donor, isContact) {
       </div>
 
       <p>
-        ${isContact
-            ? "Send a request first. The donor's phone and email appear on your Requests page after they accept."
-            : "This profile shows the donor's listed blood type, area, and self-reported availability."}
+        Send a request first. The donor's phone and email appear on your Requests page after they accept.
       </p>
 
       <fieldset class="priority-picker">
@@ -1237,7 +716,7 @@ const PRIORITIES = ["Normal", "High", "Urgent"];
 
 async function saveBloodRequest(donor, priority, hospitalId) {
     if (!PRIORITIES.includes(priority)) priority = "Normal";
-    const neededType = bloodType && bloodType.value ? bloodType.value : donor.type;
+    const neededType = filters.type || donor.type;
     return await Api.post("/api/requests", { donorId: donor.id, bloodType: neededType, priority, hospitalId: Number(hospitalId) });
 }
 
@@ -1262,365 +741,16 @@ function burstHearts(origin) {
 }
 
 /* ==========================================
-   NUMBER ANIMATION HELPER
+   START
 ========================================== */
 
-function animateNumber(el, target, duration = 1400, delay = 0) {
-    if (!el) return;
-    if (REDUCED_MOTION) { el.textContent = target; return; }
+const topbar = document.querySelector(".topbar");
+window.addEventListener("scroll", () => topbar.classList.toggle("scrolled", window.scrollY > 8), { passive: true });
 
-    const from = Number(el.textContent) || 0;
-    const start = performance.now() + delay;
-
-    const tick = now => {
-        const p = Math.min(Math.max((now - start) / duration, 0), 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = Math.round(from + (target - from) * eased);
-        if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-
-    el.classList.remove("bump");
-    void el.offsetWidth;
-    el.classList.add("bump");
-}
-
-/* ==========================================
-   HERO RADAR ANIMATION
-========================================== */
-
-function initRadar() {
-    const svg = $("radarSvg");
-    const linkLayer = $("radarLinks");
-    const pinLayer = $("radarPins");
-
-    if (!svg || !linkLayer || !pinLayer) return;
-
-    const NS = "http://www.w3.org/2000/svg";
-    const CENTER = { x: 260, y: 180 };
-    const SWEEP_SECONDS = 7; /* keep in sync with the CSS "sweep" animation */
-
-    const donorPoints = [
-        { x: 92, y: 152, type: "O+", bend: -30 },
-        { x: 200, y: 92, type: "A+", bend: 24 },
-        { x: 384, y: 98, type: "B+", bend: 34 },
-        { x: 446, y: 214, type: "AB+", bend: -26 },
-        { x: 146, y: 264, type: "O-", bend: 28 },
-        { x: 322, y: 256, type: "A-", bend: -22 },
-        { x: 262, y: 64, type: "B-", bend: -18 }
-    ];
-
-    const make = (name, attrs) => {
-        const el = document.createElementNS(NS, name);
-        Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
-        return el;
-    };
-
-    donorPoints.forEach((point, index) => {
-        const dx = point.x - CENTER.x;
-        const dy = point.y - CENTER.y;
-        const length = Math.hypot(dx, dy);
-
-        let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-        if (angle < 0) angle += 360;
-
-        const delay = ((angle / 360) * SWEEP_SECONDS).toFixed(2) + "s";
-        const appear = (0.7 + index * 0.16).toFixed(2) + "s";
-
-        const cx = (point.x + CENTER.x) / 2 + (-dy / length) * point.bend;
-        const cy = (point.y + CENTER.y) / 2 + (dx / length) * point.bend;
-        const d = `M${point.x} ${point.y} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${CENTER.x} ${CENTER.y}`;
-
-        const link = make("path", { class: "radar-link", d });
-        link.style.setProperty("--d", delay);
-        linkLayer.appendChild(link);
-
-        const travel = (3 + (index % 3) * 0.4).toFixed(1) + "s";
-        const begin = (1.2 + index * 0.45).toFixed(2) + "s";
-
-        const drop = make("circle", { r: "3.4", fill: "#e3294b", opacity: "0" });
-        drop.appendChild(make("animateMotion", { dur: travel, begin, repeatCount: "indefinite", path: d, calcMode: "spline", keyTimes: "0;1", keySplines: ".4 0 .6 1" }));
-        drop.appendChild(make("animate", { attributeName: "opacity", values: "0;1;1;0", keyTimes: "0;.15;.8;1", dur: travel, begin, repeatCount: "indefinite" }));
-        linkLayer.appendChild(drop);
-
-        const group = make("g", { transform: `translate(${point.x} ${point.y})` });
-        const pop = make("g", { class: "pin-pop" });
-        pop.style.setProperty("--appear", appear);
-
-        pop.appendChild(make("circle", { class: "pin-halo", r: "17" }));
-
-        const ping = make("circle", { class: "pin-ping", r: "7" });
-        ping.style.setProperty("--d", delay);
-        pop.appendChild(ping);
-
-        pop.appendChild(make("circle", { class: "pin-dot", r: "7" }));
-
-        const tag = make("g", { class: "pin-tag" });
-        tag.style.setProperty("--d", delay);
-        tag.appendChild(make("rect", { x: "-17", y: "-39", width: "34", height: "19", rx: "9" }));
-        const label = make("text", { x: "0", y: "-26" });
-        label.textContent = point.type;
-        tag.appendChild(label);
-        pop.appendChild(tag);
-
-        group.appendChild(pop);
-        pinLayer.appendChild(group);
-    });
-
-    const counter = $("radarCount");
-    const target = donorPoints.length * 3;
-
-    if (REDUCED_MOTION) {
-        if (svg.pauseAnimations) svg.pauseAnimations();
-        if (counter) counter.textContent = target;
-        return;
-    }
-
-    animateNumber(counter, target, 1600, 900);
-
-    /* Cycling blood type in the "matching locations" chip */
-    const typeBadge = $("radarType");
-    let typeIndex = 0;
-
-    if (typeBadge) {
-        setInterval(() => {
-            if (document.hidden) return;
-            typeIndex = (typeIndex + 1) % donorPoints.length;
-            typeBadge.textContent = donorPoints[typeIndex].type;
-            typeBadge.classList.remove("swap");
-            void typeBadge.offsetWidth;
-            typeBadge.classList.add("swap");
-        }, 2300);
-    }
-
-    /* Subtle 3D tilt that follows the pointer */
-    const stage = svg.closest(".radar-stage");
-    const card = $("radarCard");
-
-    if (stage && card && CAN_HOVER) {
-        stage.addEventListener("mousemove", event => {
-            const rect = stage.getBoundingClientRect();
-            const px = (event.clientX - rect.left) / rect.width - 0.5;
-            const py = (event.clientY - rect.top) / rect.height - 0.5;
-            card.style.setProperty("--ry", (px * 7).toFixed(2) + "deg");
-            card.style.setProperty("--rx", (-py * 7).toFixed(2) + "deg");
-        });
-
-        stage.addEventListener("mouseleave", () => {
-            card.style.setProperty("--ry", "0deg");
-            card.style.setProperty("--rx", "0deg");
-        });
-    }
-}
-
-/* ==========================================
-   FLOATING RED BLOOD CELLS (hero section only)
-   Biconcave discs drifting slowly, gently pushed
-   away by the pointer.
-========================================== */
-
-function initBloodCells() {
-    const canvas = $("cellCanvas");
-    if (!canvas || REDUCED_MOTION) return;
-
-    const ctx = canvas.getContext("2d");
-    let width = 0, height = 0, dpr = 1;
-    let cells = [];
-    const pointer = { x: -9999, y: -9999 };
-
-    const resize = () => {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const rect = canvas.getBoundingClientRect();
-        width = rect.width;
-        height = rect.height;
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        canvas.style.width = width + "px";
-        canvas.style.height = height + "px";
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const count = Math.round(Math.min(22, Math.max(9, width / 70)));
-        cells = Array.from({ length: count }, () => ({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            r: 7 + Math.random() * 15,
-            vx: (Math.random() - 0.5) * 0.18,
-            vy: -0.08 - Math.random() * 0.22,
-            rot: Math.random() * Math.PI,
-            vr: (Math.random() - 0.5) * 0.004,
-            tilt: 0.45 + Math.random() * 0.55,
-            alpha: 0.05 + Math.random() * 0.09
-        }));
-    };
-
-    const drawCell = c => {
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.rotate(c.rot);
-        ctx.scale(1, c.tilt);
-
-        const g = ctx.createRadialGradient(0, 0, c.r * 0.15, 0, 0, c.r);
-        g.addColorStop(0, `rgba(190,20,50,${c.alpha * 0.45})`);
-        g.addColorStop(0.55, `rgba(227,41,75,${c.alpha * 0.9})`);
-        g.addColorStop(1, `rgba(227,41,75,${c.alpha * 1.4})`);
-
-        ctx.beginPath();
-        ctx.arc(0, 0, c.r, 0, Math.PI * 2);
-        ctx.fillStyle = g;
-        ctx.fill();
-
-        /* concave centre highlight */
-        ctx.beginPath();
-        ctx.arc(0, 0, c.r * 0.42, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${c.alpha * 0.9})`;
-        ctx.fill();
-        ctx.restore();
-    };
-
-    let running = true;
-
-    const frame = () => {
-        if (!running) return;
-        ctx.clearRect(0, 0, width, height);
-
-        cells.forEach(c => {
-            const dx = c.x - pointer.x;
-            const dy = c.y - pointer.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 140 && dist > 0) {
-                const force = (140 - dist) / 140 * 0.6;
-                c.x += (dx / dist) * force;
-                c.y += (dy / dist) * force;
-            }
-
-            c.x += c.vx;
-            c.y += c.vy;
-            c.rot += c.vr;
-
-            if (c.y < -40) { c.y = height + 40; c.x = Math.random() * width; }
-            if (c.x < -40) c.x = width + 40;
-            if (c.x > width + 40) c.x = -40;
-
-            drawCell(c);
-        });
-
-        requestAnimationFrame(frame);
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-    if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas.parentElement);
-
-    window.addEventListener("pointermove", e => {
-        const rect = canvas.getBoundingClientRect();
-        pointer.x = e.clientX - rect.left;
-        pointer.y = e.clientY - rect.top;
-    });
-
-    /* Only animate while the hero is on screen and the tab is visible */
-    let inView = true;
-    const setRunning = () => {
-        const next = inView && !document.hidden;
-        if (next && !running) { running = true; requestAnimationFrame(frame); }
-        else running = next;
-    };
-    if ("IntersectionObserver" in window) {
-        new IntersectionObserver(entries => {
-            inView = entries[0].isIntersecting;
-            setRunning();
-        }).observe(canvas.parentElement);
-    }
-    document.addEventListener("visibilitychange", setRunning);
-    requestAnimationFrame(frame);
-}
-
-/* ==========================================
-   HEARTBEAT / BPM + STATS + SCROLL EFFECTS
-========================================== */
-
-function initHeartbeat() {
-    const bpm = $("bpmValue");
-    if (!bpm || REDUCED_MOTION) return;
-    setInterval(() => {
-        if (document.hidden) return;
-        bpm.textContent = 68 + Math.round(Math.random() * 10);
-    }, 1800);
-}
-
-function initStats() {
-    const values = {
-        donors: sampleDonors.length,
-        available: sampleDonors.filter(d => d.available).length,
-        cities: new Set(sampleDonors.map(d => d.city)).size,
-        types: new Set(sampleDonors.map(d => d.type)).size
-    };
-
-    const els = document.querySelectorAll("[data-count]");
-    const start = () => els.forEach((el, i) => animateNumber(el, values[el.dataset.count] || 0, 1300, i * 120));
-
-    const strip = document.querySelector(".stats-strip");
-    if (!strip || !("IntersectionObserver" in window)) { start(); return; }
-
-    const io = new IntersectionObserver(entries => {
-        if (entries.some(e => e.isIntersecting)) { start(); io.disconnect(); }
-    }, { threshold: 0.4 });
-    io.observe(strip);
-}
-
-function initScrollEffects() {
-    /* Reveal on scroll */
-    const items = document.querySelectorAll("[data-reveal]");
-    if (REDUCED_MOTION || !("IntersectionObserver" in window)) {
-        items.forEach(el => el.classList.add("revealed"));
-    } else {
-        const io = new IntersectionObserver(entries => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add("revealed");
-                    io.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-        items.forEach(el => io.observe(el));
-    }
-
-    /* Blood-vessel progress bar + topbar shadow */
-    const bar = $("scrollProgress");
-    const topbar = document.querySelector(".topbar");
-    let ticking = false;
-
-    const update = () => {
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        const p = max > 0 ? window.scrollY / max : 0;
-        if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
-        if (topbar) topbar.classList.toggle("scrolled", window.scrollY > 8);
-        ticking = false;
-    };
-
-    window.addEventListener("scroll", () => {
-        if (!ticking) { requestAnimationFrame(update); ticking = true; }
-    }, { passive: true });
-    update();
-}
-
-/* ==========================================
-   START APPLICATION
-========================================== */
-
-initRadar();
-initBloodCells();
-initHeartbeat();
-initScrollEffects();
 initDonorMap();
-renderCompatPanel();
-
-// Load the donors from the server, then show them.
 loadHospitals();
-initLocationControls();
 loadDonors().then(() => {
-    initStats();
     applyDistances();
-    updateLocationUI();
-    renderDonors();
-    initLocationFlow();
+    showResults();
+    return initLocationFlow();
 });

@@ -183,6 +183,9 @@ namespace BloodLink.Controllers
 
             var cert = db.Certificates.FirstOrDefault(c => c.UserId == me.Id);
 
+            // Centre of my city: the map on /Donor/Search starts here when the browser location is off (Irbid by default, like GET /api/donors).
+            if (!Format.Cities.TryGetValue(me.City ?? "", out var center)) center = Format.Cities["Irbid"];
+
             return new
             {
                 name = me.FullName,
@@ -190,6 +193,8 @@ namespace BloodLink.Controllers
                 phone = me.Phone ?? "",
                 location = me.City ?? "",
                 area = me.Area ?? "",
+                cityLat = center.Lat,
+                cityLng = center.Lng,
                 contactMethod = me.PreferredContactMethod ?? "",   // phone | sms | email
                 shareLocation = me.ShareLocation,
                 latitude = me.ShareLocation ? me.Latitude : null,
