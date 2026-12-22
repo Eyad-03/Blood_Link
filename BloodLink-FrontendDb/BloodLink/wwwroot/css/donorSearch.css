@@ -1540,20 +1540,15 @@ body {
     border-radius: 30px;
     overflow: hidden;
     isolation: isolate; /* keeps the map's own z-index numbers inside this box */
-    background: #f7eef1;
+    background: #f2efe9;
     box-shadow: 0 20px 46px rgba(110,35,60,.14)
 }
 
 #donorMap {
     position: absolute;
     inset: 0;
-    background: #f7eef1;
+    background: #f2efe9;
     font-family: "DM Sans",sans-serif
-}
-
-/* Turns the normal OpenStreetMap colours into a soft pink */
-.leaflet-tile-pane {
-    filter: grayscale(1) contrast(.75) brightness(1.12) sepia(.5) hue-rotate(290deg) saturate(1.1)
 }
 
 .leaflet-container .leaflet-control-attribution {
@@ -2029,38 +2024,6 @@ body {
     font-size: 13.5px
 }
 
-.fd-urgent {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-top: 24px;
-    padding: 20px 24px;
-    border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 10px 26px rgba(110,40,60,.075)
-}
-
-    .fd-urgent h3 {
-        font-size: 18px
-    }
-
-    .fd-urgent p {
-        margin-top: 3px;
-        color: #667085;
-        font-size: 14.5px
-    }
-
-    .fd-urgent a {
-        flex: none;
-        padding: 13px 20px;
-        border-radius: 14px;
-        background: #fdeef0;
-        color: #b81a36;
-        font-size: 15px;
-        font-weight: 700
-    }
-
 .fd footer {
     display: flex;
     justify-content: space-between;
@@ -2186,7 +2149,7 @@ body {
             display: none
         }
 
-    .fd-urgent, .fd footer {
+    .fd footer {
         flex-direction: column;
         align-items: flex-start
     }

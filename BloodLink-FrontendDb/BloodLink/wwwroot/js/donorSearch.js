@@ -272,7 +272,7 @@ function initDonorMap() {
     donorMap = L.map("donorMap", { scrollWheelZoom: false, zoomControl: false, zoomSnap: 0.5, minZoom: 6 }).setView(cityPoint, 11);
     donorMap.attributionControl.setPrefix(false);
 
-    /* OpenStreetMap (no API key). If its tiles fail 4 times, use Esri World Street Map. The pink colour comes from the CSS. */
+    /* OpenStreetMap (no API key). If its tiles fail 4 times, use Esri World Street Map. */
     const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM_ATTR, crossOrigin: true });
     const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: ESRI_ATTR, crossOrigin: true });
     let errors = 0;
@@ -423,7 +423,7 @@ function setBigMap(big) {
     section.classList.toggle("big", big);
     document.body.classList.toggle("map-open", big);
     // While the map is big, the rest of the page can't be clicked or reached with Tab.
-    document.querySelectorAll(".topbar, .fd-hero, .fd-note, .fd-urgent, .fd footer").forEach(el => { el.inert = big; });
+    document.querySelectorAll(".topbar, .fd-hero, .fd-note, .fd footer").forEach(el => { el.inert = big; });
     $("mapSize").querySelector("span").textContent = big ? "Make it smaller" : "Enlarge map";
     $("mapSize").querySelector("path").setAttribute("d", big ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
     if (!donorMap) return;
