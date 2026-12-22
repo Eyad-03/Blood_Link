@@ -4,10 +4,11 @@ Api.requireLogin(["Donor"]);
 /* Requests come from the server: GET /api/requests/received (Controllers/RequestsController.cs) */
 let requests = [];
 let profile = {};               // my profile: name, blood type, city, availability (GET /api/profile)
-let activeFilter = "All";       // status chosen in the Status dropdown
+let activeFilter = "All";       // status chosen in the tabs
 let sortMode = "nearest";       // nearest | urgent | newest
 let selectedRequestId = null;   // the request shown in the details panel
-let hlId = null;                // the waiting request highlighted in the list and on the radar
+let loadState = "loading";      // loading | ok | failed
+let saving = false;             // true while an answer is being saved, so a double click counts once
 let page = 1;
 const PAGE_SIZE = 5;            // requests per page
 BloodChat.init({ me: "donor" });
@@ -19,25 +20,26 @@ function initialsOf(r) { return r.initials || String(r.recipientName || "?").spl
 function kmOf(r) { return parseFloat(String(r.distance || "").replace(/[^\d.]/g, "")); }
 function priorityOf(r) { return r.priority || "Normal"; }
 function statusClass(status) { return ({ Pending: "pending", Accepted: "accepted", Declined: "declined", Completed: "completed" })[status] || "pending"; }
-function statusLabel(status) { return ({ Pending: "Awaiting", Accepted: "Accepted", Declined: "Declined", Completed: "Completed" })[status] || status; }
-const PRIORITY_COLOR = { Urgent: "#e32945", High: "#e0a02a", Normal: "#4779d3" };
-const STATUS_DOT = { All: "#9aa3b4", Pending: "#e0a02a", Accepted: "#0e9b70", Completed: "#4779d3", Declined: "#e32945" };
+function statusLabel(status) { return ({ Pending: "Waiting", Accepted: "Accepted", Declined: "Declined", Completed: "Completed" })[status] || status; }
+const DROP = '<svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>';
+function plural(n, word) { return `${n} ${word}${Number(n) === 1 ? "" : "s"}`; }
 
 async function loadRequests() {
-    try { requests = await Api.get("/api/requests/received"); }
-    catch (err) { toast(err.message); }
+    try { requests = await Api.get("/api/requests/received"); loadState = "ok"; }
+    catch (err) { if (loadState !== "ok") loadState = "failed"; toast(err.message); }
     renderRequests();
 }
 
-// The order of the list: nearest / most urgent / newest.
+// The order of the list: requests that wait for me come first, then nearest / most urgent / newest.
 function sortedRows(rows) {
     const rank = r => ({ Urgent: 0, High: 1, Normal: 2 }[r.priority] ?? 3);
     const km = r => Number.isNaN(kmOf(r)) ? Infinity : kmOf(r);
-    return [...rows].sort((a, b) => sortMode === "urgent" ? rank(a) - rank(b) || km(a) - km(b)
-        : sortMode === "newest" ? new Date(b.dateValue) - new Date(a.dateValue) : km(a) - km(b));
+    const done = r => r.status === "Pending" ? 0 : 1;
+    return [...rows].sort((a, b) => done(a) - done(b) || (sortMode === "urgent" ? rank(a) - rank(b) || km(a) - km(b)
+        : sortMode === "newest" ? new Date(b.dateValue) - new Date(a.dateValue) : km(a) - km(b)));
 }
 
-// Top numbers + the counters inside the Status dropdown.
+// The summary numbers + the counters on the tabs.
 function renderSummary(rows) {
     const count = s => rows.filter(r => r.status === s).length;
     $("totalCount").textContent = rows.length;
@@ -48,7 +50,6 @@ function renderSummary(rows) {
     ["Pending", "Accepted", "Completed", "Declined"].forEach(s => $("cnt" + s).textContent = count(s));
 }
 
-// animate = false is not needed any more: the list is simply redrawn.
 function renderRequests() {
     const all = readRequests(); renderSummary(all);
     const q = $("searchInput").value.trim().toLowerCase();
@@ -62,36 +63,67 @@ function renderRequests() {
     $("requestList").innerHTML = pageRows.map(r => {
         const km = kmOf(r), waiting = r.status === "Pending";
         return `
-    <article class="dl-item${waiting ? " waiting" : ""}" data-select="${esc(r.id)}" tabindex="0">
-      <div class="dl-km"><b>${Number.isNaN(km) ? "—" : km}</b><small>${Number.isNaN(km) ? "distance n/a" : "km away"}</small></div>
-      <div class="dl-mid">
-        <h3>${esc(r.recipientName)}${["Accepted", "Completed"].includes(r.status) ? `<span class="chat-badge" data-chat-badge="${esc(r.id)}" hidden></span>` : ""}</h3>
-        <div class="dl-tags"><span class="blood-tag">${esc(r.bloodType)}</span><span class="priority ${priorityOf(r).toLowerCase()}">${esc(priorityOf(r))}</span><span class="status ${statusClass(r.status)}">${statusLabel(r.status)}</span></div>
+    <article class="rq-row${waiting ? " waiting" : ""}" data-select="${esc(r.id)}">
+      <span class="rq-drop">${DROP}<b>${esc(r.bloodType)}</b></span>
+      <div class="rq-who">
+        <h3>${esc(r.recipientName)}${waiting && priorityOf(r) !== "Normal" ? `<span class="rq-tag urgent">${esc(priorityOf(r))}</span>` : ""}${["Accepted", "Completed"].includes(r.status) ? `<span class="chat-badge" data-chat-badge="${esc(r.id)}" hidden></span>` : ""}</h3>
+        <p>${esc([r.hospital || r.location, plural(r.units, "unit"), r.sentAt].filter(Boolean).join(", "))}</p>
       </div>
-      <div class="dl-acts">${waiting ? `<button class="primary-btn dl-btn" type="button" data-accept="${esc(r.id)}">Accept</button><button class="outline-btn dl-btn" type="button" data-decline="${esc(r.id)}">Decline</button>` : `<button class="outline-btn dl-btn" type="button" data-details="${esc(r.id)}">Details</button>`}</div>
+      <b class="rq-km">${Number.isNaN(km) ? "" : km + " km"}</b>
+      <span class="rq-tag ${statusClass(r.status)}">${statusLabel(r.status)}</span>
+      <button class="rq-btn" type="button" aria-label="${waiting ? "Answer" : "Details of"} ${esc(r.recipientName)}">${waiting ? "Answer" : "Details"}</button>
     </article>`;
     }).join("");
 
-    $("emptyState").classList.toggle("hidden", rows.length > 0);
+    // Nothing to show: say why (no requests at all, an empty tab, or a search without results).
+    const filtered = activeFilter !== "All" || !!q;
+    $("emptyTitle").textContent = q ? "No requests match your search" : filtered ? "Nothing in this list" : "No requests yet";
+    $("emptyText").textContent = q ? "Try another name or ID." : filtered ? "Your other requests are still there." : "When someone asks for your help, you will see it here.";
+    $("clearFilters").classList.toggle("hidden", !filtered);
+    $("emptyState").classList.toggle("hidden", rows.length > 0 || loadState !== "ok");
     $("requestList").classList.toggle("hidden", rows.length === 0);
     renderPager(pages, rows.length);
-    renderStatusDropdown();
-    document.querySelectorAll(".dl-chip").forEach(c => c.classList.toggle("active", c.dataset.sort === sortMode));
-
-    // The radar always shows ALL waiting requests (not only this page / filter).
-    const waitingRows = sortedRows(all.filter(r => r.status === "Pending"));
-    if (!waitingRows.some(r => String(r.id) === String(hlId))) hlId = waitingRows.length ? waitingRows[0].id : null;
-    renderRadar(waitingRows);
-    setHighlight(hlId);
+    document.querySelectorAll("#statusTabs button").forEach(b => {
+        b.classList.toggle("active", b.dataset.status === activeFilter);
+        b.setAttribute("aria-pressed", String(b.dataset.status === activeFilter));
+    });
+    renderSpotlight();
     renderDrawer();
     BloodChat.refreshBadges();
 }
 
-// The Status button shows the chosen status (red border while a filter is on).
-function renderStatusDropdown() {
-    $("statusValue").innerHTML = `<i style="background:${STATUS_DOT[activeFilter]}"></i>${activeFilter === "All" ? "All statuses" : activeFilter}`;
-    $("statusBtn").classList.toggle("filtered", activeFilter !== "All");
-    document.querySelectorAll(".dl-opt").forEach(o => o.classList.toggle("active", o.dataset.status === activeFilter));
+/* ---------- The big red card ----------
+   Someone is waiting → show the first waiting request (first = the chosen sort: nearest, urgent or newest).
+   Nobody is waiting  → tell the donor if new requests can reach them. */
+function renderSpotlight() {
+    const box = $("spotlight"), waiting = sortedRows(readRequests().filter(r => r.status === "Pending")), r = waiting[0];
+    const drop = type => type ? `<span class="rq-drop big">${DROP}<b>${esc(type)}</b></span>` : "";
+    box.classList.toggle("calm", !r);
+    $("waitingText").textContent = loadState === "loading" ? "Loading your requests…" : loadState === "failed" ? "Your requests could not be loaded."
+        : waiting.length ? `${waiting.length === 1 ? "1 person is" : waiting.length + " people are"} waiting for your answer.` : readRequests().length ? "Everything is answered." : "No one has asked for your help yet.";
+
+    if (r) {
+        const km = kmOf(r), kind = { nearest: Number.isNaN(km) ? "Waiting for you" : "Nearest request", urgent: "Most urgent request", newest: "Newest request" }[sortMode];
+        const facts = [[Number.isNaN(km) ? "" : km + " km", "From you"], [plural(r.units, "unit"), "Needed"], [r.hospital || r.location, r.hospital ? "Hospital" : "Location"]];
+        box.innerHTML = `
+          <p class="rq-kind"><span class="rq-tag">${esc(priorityOf(r))}</span>${kind} · ${esc(r.sentAt)}</p>
+          <h2>${esc(r.recipientName)} needs ${esc(r.bloodType)}</h2>
+          <dl>${facts.filter(f => f[0]).map(f => `<div><dd>${esc(f[0])}</dd><dt>${f[1]}</dt></div>`).join("")}</dl>
+          <div class="rq-acts"><button type="button" class="rq-btn" data-accept="${esc(r.id)}">Accept request</button><button type="button" class="rq-btn glass" data-decline="${esc(r.id)}">Decline</button><button type="button" class="rq-btn glass" data-details="${esc(r.id)}">Details</button></div>
+          ${drop(r.bloodType)}`;
+        return;
+    }
+    const name = String(profile.name || "").trim().split(" ")[0], hi = name ? ", " + esc(name[0].toUpperCase() + name.slice(1)) : "";
+    let title, text, button = "";
+    if (loadState === "loading") { title = "Loading…"; text = "We are getting your requests."; }
+    else if (loadState === "failed") { title = "We could not load your requests"; text = "Check your connection, then try again."; button = `<button type="button" class="rq-btn" data-retry>Try again</button>`; }
+    else {
+        title = (readRequests().length ? "You're all caught up" : "No requests yet") + hi;
+        if (availableAgainOn) text = `You donated recently. You can donate again from ${niceDate(availableAgainOn)}.`;
+        else if (profile.available === false) { text = "Your availability is off, so new requests won't reach you."; button = `<button type="button" class="rq-btn" data-turn-on>Turn on availability</button>`; }
+        else { text = "You are available to donate, so new requests can reach you."; button = `<a class="rq-btn" href="/Donor/Appointments">Book a donation</a>`; }
+    }
+    box.innerHTML = `<h2>${title}</h2><p class="rq-text">${text}</p>${button ? `<div class="rq-acts">${button}</div>` : ""}${drop(profile.bloodType)}`;
 }
 
 // Page buttons under the list (hidden when everything fits on one page).
@@ -100,61 +132,20 @@ function renderPager(pages, total) {
     el.classList.toggle("hidden", pages <= 1);
     if (pages <= 1) { el.innerHTML = ""; return; }
     const from = (page - 1) * PAGE_SIZE + 1, to = Math.min(total, page * PAGE_SIZE);
-    el.innerHTML = `<span class="dl-pager-info">Showing ${from}–${to} of ${total}</span><div class="dl-pager-nav">
-      <button class="dl-pager-btn" type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""} aria-label="Previous page">‹</button>
-      ${Array.from({ length: pages }, (_, i) => `<button class="dl-pager-btn${i + 1 === page ? " active" : ""}" type="button" data-page="${i + 1}">${i + 1}</button>`).join("")}
-      <button class="dl-pager-btn" type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""} aria-label="Next page">›</button></div>`;
+    el.innerHTML = `<span class="rq-pager-info">Showing ${from}–${to} of ${total}</span><div class="rq-pager-nav">
+      <button class="rq-pager-btn" type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""} aria-label="Previous page">‹</button>
+      ${Array.from({ length: pages }, (_, i) => `<button class="rq-pager-btn${i + 1 === page ? " active" : ""}" type="button" data-page="${i + 1}">${i + 1}</button>`).join("")}
+      <button class="rq-pager-btn" type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""} aria-label="Next page">›</button></div>`;
 }
 
-/* ---------- Radar: the requests that are still waiting for my answer ----------
-   The server sends only the DISTANCE (not a direction), so the pin's distance from the centre is real
-   and its angle is just spread around the circle (always the same angle for the same request). */
-const RADAR = 366;                       // the radar is drawn in a 366 x 366 box, then scaled with %
-function radarRadius(km) { return km <= 5 ? Math.max(km / 5 * 78, 60) : km <= 20 ? 78 + (km - 5) / 15 * 52 : 130 + Math.min((km - 20) / 40, 1) * 40; }
-function radarAngle(r) { return ((Number(r.id) || 0) * 137.508 + 20) % 360; }
-function renderRadar(waitingRows) {
-    const withKm = waitingRows.filter(r => !Number.isNaN(kmOf(r)));
-    let pins = "";
-    withKm.forEach(r => {
-        const a = radarAngle(r) * Math.PI / 180, rr = radarRadius(kmOf(r)), c = PRIORITY_COLOR[priorityOf(r)] || PRIORITY_COLOR.Normal;
-        const x = RADAR / 2 + Math.cos(a) * rr, y = RADAR / 2 + Math.sin(a) * rr, pct = v => (v / RADAR * 100).toFixed(2) + "%";
-        const tx = Math.min(Math.max(x, 56), RADAR - 56), ty = Math.min(y + 8, RADAR - 26);
-        pins += `<div class="rd-line" data-id="${esc(r.id)}" style="--c:${c};width:${pct(rr)};transform:rotate(${radarAngle(r).toFixed(1)}deg)"></div>
-          <div class="rd-halo${priorityOf(r) === "Urgent" ? " big" : ""}" style="left:${pct(x)};top:${pct(y)};--c:${c}"></div>
-          <button class="rd-pin" type="button" data-id="${esc(r.id)}" style="left:${pct(x)};top:${pct(y)};--c:${c}" aria-label="${esc(r.recipientName)}, ${kmOf(r)} km"><span>${esc(r.bloodType)}</span></button>
-          <div class="rd-tag" data-id="${esc(r.id)}" style="left:${pct(tx)};top:${pct(ty)};--c:${c}">${esc(String(r.recipientName).split(" ")[0])} · <b>${kmOf(r)} km</b></div>`;
-    });
-    const urgent = waitingRows.filter(r => priorityOf(r) === "Urgent").length;
-    const nearest = withKm.length ? Math.min(...withKm.map(kmOf)) : null;
-    $("radarCard").innerHTML = `
-      <div class="rd-head"><div><h3>Waiting for your answer</h3><span>Only requests you haven't accepted yet</span></div><em>Within 60 km</em></div>
-      <div class="rd-rw">
-        <div class="rd-disc d3"></div><div class="rd-disc d2"></div><div class="rd-disc d1"></div><div class="rd-cross"></div><div class="rd-clip"><div class="rd-sweep"></div></div>
-        <span class="rd-rl" style="top:26.2%">5 km</span><span class="rd-rl" style="top:12%">20 km</span><span class="rd-rl" style="top:-1%">60 km</span>
-        ${pins}<div class="rd-you">You</div>
-        ${waitingRows.length ? "" : `<div class="rd-empty"><b>No requests waiting</b><span>New ones appear here as soon as they arrive.</span></div>`}
-      </div>
-      <div class="rd-legend"><span><i style="background:${PRIORITY_COLOR.Urgent}"></i>Urgent</span><span><i style="background:${PRIORITY_COLOR.High}"></i>High</span><span><i style="background:${PRIORITY_COLOR.Normal}"></i>Normal</span></div>
-      <div class="rd-stats"><div><small>Awaiting</small><b>${waitingRows.length}</b></div><div><small>Urgent</small><b class="red">${urgent}</b></div><div><small>Nearest</small><b>${nearest === null ? "—" : nearest + " km"}</b></div></div>`;
-}
-// Highlight one waiting request in the list AND on the radar (without redrawing them).
-function setHighlight(id) {
-    hlId = id;
-    document.querySelectorAll(".dl-item").forEach(el => el.classList.toggle("hl", id !== null && String(el.dataset.select) === String(id)));
-    document.querySelectorAll("#radarCard [data-id]").forEach(el => el.classList.toggle("sel", id !== null && String(el.dataset.id) === String(id)));
-}
-
-/* ---------- Donor card (name, blood type and the rest-period ring) ---------- */
+/* ---------- Rest period (in the summary card) ---------- */
 const REST_DAYS = 90;                    // a donor rests about 3 months after a donation
-function renderDonorCard() {
-    const left = availableAgainOn ? Math.ceil((new Date(availableAgainOn + "T12:00:00") - new Date()) / 86400000) : 0;
-    let pct, big, small, line1, line2;
-    if (availableAgainOn && left > 0) { pct = Math.max(4, Math.min(100, (REST_DAYS - left) / REST_DAYS * 100)); big = left; small = "days left"; line1 = "Resting after your last donation."; line2 = `Available again ${niceDate(availableAgainOn)}`; }
-    else if (profile.available === false) { pct = 0; big = "Off"; small = "paused"; line1 = "Your availability is off."; line2 = "New requests won't reach you."; }
-    else { pct = 100; big = "Ready"; small = "to donate"; line1 = "You're available to donate."; line2 = "New requests will reach you."; }
-    $("donorCard").innerHTML = `
-      <div class="dc-top"><div><span class="dc-kick">DONOR CARD</span><h3>${esc(profile.name || "Blood donor")}</h3><small>Blood donor${profile.location ? " · " + esc(profile.location) : ""}</small></div><span class="dc-blood">${esc(profile.bloodType || "")}</span></div>
-      <div class="dc-body"><div class="dc-ring" style="--p:${pct}%;--rc:${pct === 100 && !availableAgainOn ? "#35d6a0" : "#ff6b82"}"><b class="${typeof big === "number" ? "" : "word"}">${esc(big)}<small>${small}</small></b></div><div class="dc-text">${line1}<br><b>${esc(line2)}</b></div></div>`;
+function renderReady() {
+    const left = availableAgainOn ? Math.max(0, Math.ceil((new Date(availableAgainOn + "T12:00:00") - new Date()) / 86400000)) : 0;
+    const [title, text] = availableAgainOn ? [`${plural(left, "day")} of rest left`, `Available again on ${niceDate(availableAgainOn)}.`]
+        : profile.available === false ? ["Paused", "New requests won't reach you."] : ["Ready to donate", "New requests will reach you."];
+    const done = Math.max(4, Math.min(100, (REST_DAYS - left) / REST_DAYS * 100));
+    $("readyBox").innerHTML = `<b>${title}</b><p>${esc(text)}</p>${availableAgainOn ? `<div class="rq-rest"><i style="width:${done}%"></i></div>` : ""}`;
 }
 
 /* ---------- Details panel (slides in from the right) ---------- */
@@ -212,9 +203,11 @@ async function updateStatus(id, status) {
     const r = readRequests().find(x => String(x.id) === String(id)); if (!r) return;
     if (status === "Accepted" && availableAgainOn) { toast(`You donated recently. You can accept requests again from ${niceDate(availableAgainOn)}.`); return; }
     if (status === "Accepted" && !$("availabilityToggle").checked) { toast("Turn on your availability before accepting a request."); return; }
-    try { await Api.put(`/api/requests/${encodeURIComponent(id)}/status`, { status }); }
+    if (saving) return;
+    saving = true;
+    try { await Api.put(`/api/requests/${encodeURIComponent(id)}/status`, { status }); await loadRequests(); }
     catch (err) { toast(err.message); return; }
-    await loadRequests();
+    finally { saving = false; }
     // Completing a donation starts the 3-month rest → read my availability again.
     if (status === "Completed") loadProfile();
     toast(status === "Accepted" ? "Request accepted. Coordinate through the hospital." : status === "Declined" ? "Request declined." : "Donation marked as completed.");
@@ -222,7 +215,11 @@ async function updateStatus(id, status) {
 
 // Changing the filter / search / sort starts again from page 1.
 function resetAndRender() { page = 1; renderRequests(); }
-document.querySelectorAll(".dl-chip").forEach(chip => chip.addEventListener("click", () => { sortMode = chip.dataset.sort; resetAndRender(); }));
+$("sortSelect").addEventListener("change", () => { sortMode = $("sortSelect").value; resetAndRender(); });
+$("statusTabs").addEventListener("click", e => {
+    const tab = e.target.closest("[data-status]"); if (!tab) return;
+    activeFilter = tab.dataset.status; resetAndRender();
+});
 $("searchInput").addEventListener("input", resetAndRender);
 $("clearFilters").addEventListener("click", () => { $("searchInput").value = ""; activeFilter = "All"; resetAndRender(); });
 $("pager").addEventListener("click", e => {
@@ -231,30 +228,18 @@ $("pager").addEventListener("click", e => {
     $("requestList").scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
-// Status dropdown: open / close / choose.
-function setMenu(open) { $("statusMenu").hidden = !open; $("statusDd").classList.toggle("open", open); $("statusBtn").setAttribute("aria-expanded", String(open)); }
-$("statusBtn").addEventListener("click", e => { e.stopPropagation(); setMenu($("statusMenu").hidden); });
-$("statusMenu").addEventListener("click", e => {
-    const opt = e.target.closest("[data-status]"); if (!opt) return;
-    activeFilter = opt.dataset.status; setMenu(false); resetAndRender();
-});
-document.addEventListener("click", e => { if (!$("statusDd").contains(e.target)) setMenu(false); });
+// Click a row (or its button) → open the details panel, where the donor accepts or declines.
+$("requestList").addEventListener("click", e => { const row = e.target.closest("[data-select]"); if (row) openDrawer(row.dataset.select); });
 
-// List: Accept / Decline / Details buttons, or click the card to open the details panel.
-$("requestList").addEventListener("click", e => {
-    const accept = e.target.closest("[data-accept]"), decline = e.target.closest("[data-decline]");
-    if (accept) return updateStatus(accept.dataset.accept, "Accepted");
-    if (decline) return updateStatus(decline.dataset.decline, "Declined");
-    const card = e.target.closest("[data-select]"); if (card) openDrawer(card.dataset.select);
+// Buttons of the big red card.
+$("spotlight").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.accept) updateStatus(b.dataset.accept, "Accepted");
+    if (b.dataset.decline) updateStatus(b.dataset.decline, "Declined");
+    if (b.dataset.details) openDrawer(b.dataset.details);
+    if ("turnOn" in b.dataset) $("availabilityToggle").click();
+    if ("retry" in b.dataset) { loadState = "loading"; renderSpotlight(); loadRequests(); }
 });
-$("requestList").addEventListener("keydown", e => {
-    const card = e.target.closest("[data-select]");
-    if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(card.dataset.select); }
-});
-// Hover a waiting request → its pin lights up on the radar (and the other way round).
-$("requestList").addEventListener("mouseover", e => { const card = e.target.closest(".dl-item.waiting"); if (card && String(card.dataset.select) !== String(hlId)) setHighlight(card.dataset.select); });
-$("radarCard").addEventListener("mouseover", e => { const pin = e.target.closest(".rd-pin"); if (pin && String(pin.dataset.id) !== String(hlId)) setHighlight(pin.dataset.id); });
-$("radarCard").addEventListener("click", e => { const pin = e.target.closest(".rd-pin"); if (pin) openDrawer(pin.dataset.id); });
 
 // Details panel buttons.
 $("drDrawer").addEventListener("click", e => {
@@ -267,8 +252,7 @@ $("drDrawer").addEventListener("click", e => {
 });
 $("drScrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e => {
-    if (e.key !== "Escape") return;
-    if (!$("statusMenu").hidden) setMenu(false); else if (selectedRequestId) closeDrawer();
+    if (e.key === "Escape" && selectedRequestId) closeDrawer();
 });
 
 /* Availability is saved on the server (PUT /api/profile/availability).
@@ -282,12 +266,12 @@ function renderAvailability() {
         : available ? "Available to donate" : "Not available right now";
     $("availabilityToggle").closest(".availability").classList.toggle("unavailable", !available);
 }
-// Read my profile (availability, name, blood type) and refresh the switch + the donor card.
+// Read my profile (availability, name, blood type) and refresh the switch, the red card and the summary.
 function applyProfile(p) {
     profile = p || {};
     availableAgainOn = profile.availableAgainOn || "";
     $("availabilityToggle").checked = !!profile.available;
-    renderAvailability(); renderDonorCard();
+    renderAvailability(); renderReady(); renderSpotlight();
 }
 function loadProfile() { return Api.get("/api/profile").then(applyProfile).catch(() => { }); }
 $("availabilityToggle").addEventListener("change", async () => {
@@ -295,7 +279,7 @@ $("availabilityToggle").addEventListener("change", async () => {
     renderAvailability();
     try {
         await Api.put("/api/profile/availability", { available });
-        profile.available = available; renderDonorCard();
+        profile.available = available; renderReady(); renderSpotlight();
         toast(available ? "Your status is now available." : "Your status is now unavailable.");
     } catch (err) {
         $("availabilityToggle").checked = !available; renderAvailability(); toast(err.message);
@@ -305,6 +289,6 @@ $("availabilityToggle").addEventListener("change", async () => {
 // Start: read my profile and my requests from the server.
 loadProfile();
 renderAvailability();
-renderDonorCard();
+renderReady();
 renderRequests();
 loadRequests();

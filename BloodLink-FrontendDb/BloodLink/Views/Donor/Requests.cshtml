@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/css/donorRequests.css" asp-append-version="true">
   <link rel="stylesheet" href="/css/chat.css" asp-append-version="true">
 </head>
-<body>
+<body class="rq-page">
 <header class="topbar">
   <a class="brand" href="/" aria-label="BloodLink home">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3.5C13 8.1 7.1 14.1 7.1 19.5a8.9 8.9 0 0 0 17.8 0C24.9 14.1 19 8.1 16 3.5Z" fill="currentColor"/><path d="M11.7 20.1c.3 2.1 1.7 3.4 3.8 3.7" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="1.8"/></svg></span>
@@ -44,60 +44,56 @@
 <script src="/js/nav.js" asp-append-version="true"></script>
 
 <main class="page">
-  <section class="welcome">
+  <section class="rq-head">
     <div>
-      <span class="eyebrow"><i></i> DONOR CENTER</span>
-      <h1>Incoming blood requests</h1>
-      <p>Review people who have requested your help, then accept or decline each request.</p>
+      <h1>Requests for me</h1>
+      <p id="waitingText">Loading your requests…</p>
     </div>
     <div class="availability">
       <span class="availability-dot"></span>
       <div><b id="availabilityText">Available to donate</b><small>Manage your availability</small></div>
-      <label class="switch"><input type="checkbox" id="availabilityToggle" checked><span></span></label>
+      <label class="switch"><input type="checkbox" id="availabilityToggle" aria-labelledby="availabilityText" checked><span></span></label>
     </div>
   </section>
 
-  <div class="dl-grid">
-    <!-- LEFT: numbers, filters and the list of requests -->
-    <section class="dl-main">
-      <div class="dl-stats" aria-label="Requests summary">
-        <div><small>Awaiting you</small><strong class="amber" id="pendingCount">0</strong></div>
-        <div><small>Accepted</small><strong class="green" id="acceptedCount">0</strong></div>
-        <div><small>Completed</small><strong class="blue" id="completedCount">0</strong></div>
-        <div><small>Total</small><strong id="totalCount">0</strong></div>
+  <!-- the big red card: the first request that waits for my answer (see renderSpotlight() in donorRequests.js) -->
+  <section class="rq-spot" id="spotlight" aria-live="polite"></section>
+
+  <div class="rq-grid">
+    <!-- LEFT: status tabs, sort, search and the list of requests -->
+    <section class="rq-main">
+      <div class="rq-toolbar">
+        <div class="rq-tabs" id="statusTabs" role="group" aria-label="Filter by status">
+          <button type="button" data-status="Pending">Waiting <b id="cntPending">0</b></button>
+          <button type="button" data-status="Accepted">Accepted <b id="cntAccepted">0</b></button>
+          <button type="button" data-status="Completed">Completed <b id="cntCompleted">0</b></button>
+          <button type="button" data-status="Declined">Declined <b id="cntDeclined">0</b></button>
+          <button type="button" data-status="All">All <b id="cntAll">0</b></button>
+        </div>
+        <select class="rq-sort" id="sortSelect" aria-label="Sort requests">
+          <option value="nearest">Nearest first</option>
+          <option value="urgent">Urgent first</option>
+          <option value="newest">Newest first</option>
+        </select>
+        <input class="rq-search" type="search" id="searchInput" placeholder="Search name or ID" aria-label="Search name or ID">
       </div>
 
-      <!-- sort buttons + status dropdown + search: all on one line, same height -->
-      <div class="dl-toolbar">
-        <div class="dl-sorts" role="group" aria-label="Sort requests">
-          <button class="dl-chip active" data-sort="nearest" type="button">Nearest first</button>
-          <button class="dl-chip" data-sort="urgent" type="button">Urgent first</button>
-          <button class="dl-chip" data-sort="newest" type="button">Newest</button>
-        </div>
-        <div class="dl-dd" id="statusDd">
-          <button class="dl-dd-btn" id="statusBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="dl-dd-label">Status</span><b id="statusValue"><i style="background:#9aa3b4"></i>All statuses</b><span class="dl-caret">⌄</span></button>
-          <div class="dl-menu" id="statusMenu" role="listbox" hidden>
-            <div class="dl-menu-title">Filter by status</div>
-            <button class="dl-opt active" data-status="All" type="button" role="option"><i style="background:#9aa3b4"></i>All statuses<em id="cntAll">0</em></button>
-            <button class="dl-opt" data-status="Pending" type="button" role="option"><i style="background:#e0a02a"></i>Pending<em id="cntPending">0</em></button>
-            <button class="dl-opt" data-status="Accepted" type="button" role="option"><i style="background:#0e9b70"></i>Accepted<em id="cntAccepted">0</em></button>
-            <button class="dl-opt" data-status="Completed" type="button" role="option"><i style="background:#4779d3"></i>Completed<em id="cntCompleted">0</em></button>
-            <button class="dl-opt" data-status="Declined" type="button" role="option"><i style="background:#e32945"></i>Declined<em id="cntDeclined">0</em></button>
-          </div>
-        </div>
-        <label class="dl-search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search name or ID"></label>
-      </div>
-
-      <div class="dl-list" id="requestList"></div>
-      <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
-      <div class="dl-pager hidden" id="pager"></div>
-      <p class="dl-safe"><span>ⓘ</span> Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
+      <div class="rq-list" id="requestList"></div>
+      <div class="rq-empty hidden" id="emptyState"><b id="emptyTitle"></b><p id="emptyText"></p><button type="button" class="rq-btn" id="clearFilters">Show all requests</button></div>
+      <div class="rq-pager hidden" id="pager"></div>
+      <p class="rq-safe">Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
     </section>
 
-    <!-- RIGHT: donor card, then the radar of requests that are still waiting -->
-    <aside class="dl-side">
-      <section class="dl-donor" id="donorCard"></section>
-      <section class="dl-radar" id="radarCard"></section>
+    <!-- RIGHT: my numbers and my rest period -->
+    <aside class="rq-side">
+      <h2>Your donor summary</h2>
+      <div class="rq-nums">
+        <div><strong id="pendingCount">0</strong><span>Waiting</span></div>
+        <div><strong id="acceptedCount">0</strong><span>Accepted</span></div>
+        <div><strong id="completedCount">0</strong><span>Completed</span></div>
+        <div><strong id="totalCount">0</strong><span>Total</span></div>
+      </div>
+      <div class="rq-ready" id="readyBox"></div>
     </aside>
   </div>
 
