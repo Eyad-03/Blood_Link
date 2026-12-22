@@ -1,11 +1,12 @@
 /* =====================================================================
    BloodLink — Donate page (/Donor/Donate)
-   The donor fills in blood type, phone and location, then the offer is saved:
-     PUT /api/profile/donor-offer   (Controllers/Api/ProfileController.cs)
+   The form has 4 steps: blood type, contact, location, review.
+   The red card on the left fills in with every step. Then the offer is saved:
+     PUT /api/profile/donor-offer   (Controllers/ProfileController.cs)
    After that the donor is "available" and shows on the /Donor/Search map.
 
    Location:
-     - "Approximate area": only the city is saved (the map shows the city area)
+     - "Approximate area": the city and area are saved, no exact point (the map shows the city centre)
      - "Exact point": GPS ("Use my current location") or a click on the map
    ===================================================================== */
 document.addEventListener("DOMContentLoaded", () => {
@@ -33,8 +34,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let exactPoint = null;             // { lat, lng, accuracy, source: "gps" | "map" }
     let map = null, marker = null, areaCircle = null, accuracyCircle = null;
     let locating = false;
+    let step = 0;                      // 0 blood type, 1 contact, 2 location, 3 review, 4 sent
+    let sending = false;               // true while the offer is on its way, so it is not sent twice
 
     /* ---------- Helpers ---------- */
+    const checked = name => form.querySelector(`input[name="${name}"]:checked`)?.value || "";
+    const escapeHtml = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const CONTACT = { phone: "Phone call", sms: "SMS", email: "Email" };
+
     function cityText() {
         return ($("city").value || "").split(",")[0].trim() || DEFAULT_CITY;
     }
@@ -48,8 +55,6 @@ document.addEventListener("DOMContentLoaded", () => {
         mode = next;
         const radio = form.querySelector(`input[name="locationMode"][value="${next}"]`);
         if (radio) radio.checked = true;
-        form.querySelectorAll(".location-option").forEach(o =>
-            o.classList.toggle("selected", o.querySelector("input").checked));
     }
 
     /* ---------- Status box (replaces alert) ---------- */
@@ -89,7 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const start = cityCentre() || CITY_CENTRES.irbid;
+        const start = (exactPoint && [exactPoint.lat, exactPoint.lng]) || cityCentre() || CITY_CENTRES.irbid;
         map = L.map($("locationMap"), { zoomControl: false, scrollWheelZoom: false }).setView(start, 12);
         L.control.zoom({ position: "bottomright" }).addTo(map);
         map.attributionControl.setPrefix(false);
@@ -118,7 +123,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Scroll-zoom only after the map is clicked (so the page scrolls normally)
         map.once("focus", () => map.scrollWheelZoom.enable());
-        setTimeout(() => map.invalidateSize(), 300);
     }
 
     /* Draw the pin, circles and label for the current choice */
@@ -132,6 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (mode === "precise" && exactPoint) {
             const ll = [exactPoint.lat, exactPoint.lng];
+            showFormError("");   // the point is set now, so "Set your exact point first" is no longer true
             const acc = exactPoint.accuracy ? ` · ±${Math.round(exactPoint.accuracy)} m` : "";
             label.textContent = `Exact point${exactPoint.source === "gps" ? " (GPS)" : " (picked on map)"}${acc}`;
             chip.className = "map-chip exact";
@@ -164,7 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? `Approximate area · ${cityText()}`
                 : `Approximate area · ${cityText()} (not on the map)`;
             chip.className = "map-chip approx";
-            hint.textContent = "Tip: click anywhere on the map to set an exact point";
+            hint.textContent = "People see the city and area you typed. Click the map if you want to set an exact point.";
             if (map && centre) {
                 marker.setLatLng(centre).setOpacity(1);
                 marker.dragging?.disable();
@@ -176,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        updateProgress();
+        renderSteps();
     }
 
     /* ---------- GPS ---------- */
@@ -282,7 +287,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (mode === "precise" && !exactPoint) requestGps();
             return;
         }
-        updateProgress();
+        renderSteps();
     });
 
     let cityTimer = null;
@@ -291,51 +296,93 @@ document.addEventListener("DOMContentLoaded", () => {
         cityTimer = setTimeout(() => render(mode === "approximate"), 350);
     });
 
-    form.addEventListener("input", updateProgress);
+    form.addEventListener("input", () => { showFormError(""); renderSteps(); });
 
-    /* ---------- Progress + live checklist ---------- */
-    function updateProgress() {
-        const checks = {
-            blood: !!$("bloodType").value,
-            phone: $("phone").value.trim().length >= 7,
-            availability: !!$("availability").value,
-            location: mode === "approximate" ? !!$("city").value.trim() : !!exactPoint,
-            consent: $("shareConsent").checked && $("availabilityConsent").checked
-        };
-        const nameOk = $("fullName").value.trim().length > 1;
-        const done = Object.values(checks).filter(Boolean).length;
-        const total = Object.keys(checks).length;
+    /* ---------- Steps ---------- */
+    const NEXT_LABELS = ["Continue to contact", "Continue to location", "Review my offer", "Submit donor offer"];
 
-        document.querySelectorAll("[data-check]").forEach(el =>
-            el.classList.toggle("done", !!checks[el.dataset.check]));
-
-        const fill = $("progressFill");
-        if (fill) fill.style.width = `${Math.round(done / total * 100)}%`;
-
-        const stepDone = {
-            1: nameOk && checks.blood && checks.phone && checks.availability,
-            2: checks.location,
-            3: checks.consent
-        };
-        document.querySelectorAll(".progress-step").forEach(el =>
-            el.classList.toggle("done", !!stepDone[el.dataset.step]));
-
-        const text = $("progressText");
-        if (text) {
-            text.textContent = done === total
-                ? "All set. You're ready to submit ♥"
-                : `${done} of ${total} done`;
+    // What is missing in step n? Returns [message, field to focus], or null when the step is complete.
+    function stepProblem(n) {
+        if (n === 0) return checked("bloodType") ? null : ["Please choose your blood type."];
+        if (n === 1) {
+            if ($("fullName").value.trim().length < 2) return ["Please enter your full name.", $("fullName")];
+            if (!/^[+\d][\d\s-]{6,}$/.test($("phone").value.trim())) return ["Please enter a valid phone number.", $("phone")];
         }
+        if (n === 2) {
+            if (!$("city").value.trim()) return ["Please enter your city.", $("city")];
+            if (mode === "precise" && !exactPoint) return ["Set your exact point first: use your current location or click the map. Or choose Approximate area."];
+        }
+        if (n === 3 && !($("shareConsent").checked && $("availabilityConsent").checked))
+            return ["Please accept both confirmations.", $("shareConsent").checked ? $("availabilityConsent") : $("shareConsent")];
+        return null;
     }
 
+    // Show step n and move the keyboard focus to its title
+    function goTo(n, focus = true) {
+        step = n;
+        document.querySelectorAll("[data-step]").forEach(x => { x.hidden = Number(x.dataset.step) !== n; });
+        showFormError("");
+        $("stepButtons").hidden = n === 4;
+        $("backBtn").hidden = n === 0;
+        $("submitBtn").textContent = NEXT_LABELS[n] || "";
+
+        if (n === 2) {   // the map needs a visible box, so it is created the first time this step opens
+            if (map) map.invalidateSize(); else initMap();
+            render(true);
+        }
+        renderSteps();
+        if (!focus) return;
+        document.querySelector(`[data-step="${n}"] h1`).focus({ preventScroll: true });
+        if (form.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Progress bar, donor card and review list
+    function renderSteps() {
+        const name = $("fullName").value.trim(), blood = checked("bloodType"), contact = CONTACT[checked("contactMethod")];
+        const place = `${$("city").value.trim() || cityText()}, ${mode === "precise" ? "exact point" : "approximate area"}`;
+
+        [...$("stepList").children].forEach((li, i) => {
+            li.className = i < step ? "done" : i === step ? "now" : "";
+            const b = li.querySelector("button");
+            b.disabled = step === 4 || i >= step;   // you can only go back from here
+            if (i === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+        });
+
+        const card = (id, fromStep, text) => {   // a line stays faded until its step is reached
+            const el = $(id), ready = step >= fromStep && !!text;
+            el.textContent = ready ? text : `Added in step ${fromStep + 1}`;
+            el.parentElement.classList.toggle("empty", !ready);
+        };
+        $("cardType").textContent = blood || "?";
+        card("cardName", 1, name);
+        card("cardContact", 1, contact);
+        card("cardPlace", 2, place);
+        if (step < 4) $("cardState").textContent = step === 3 ? "Ready to submit" : "Your donor card";
+
+        const rows = [["Blood type", blood], ["Contact", `${name}, ${$("phone").value.trim()}, ${contact}`], ["Location", place]];
+        $("reviewList").innerHTML = rows.map(([label, text], i) =>
+            `<div><dt>${label}</dt><dd>${escapeHtml(text)}</dd><button type="button" data-go="${i}" aria-label="Change ${label.toLowerCase()}">Change</button></div>`).join("");
+    }
+
+    const niceDate = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    form.addEventListener("click", e => {
+        const b = e.target.closest("[data-go]");
+        if (b) goTo(Number(b.dataset.go));
+    });
+    $("backBtn").addEventListener("click", () => goTo(step - 1));
+    $("editOffer").addEventListener("click", () => goTo(0));
+
     /* ---------- Fill the form with what we already know ---------- */
-    initMap();
     setMode("approximate");
     render();
+    goTo(0, false);
 
     Api.get("/api/profile").then(p => {
         if (p.name) $("fullName").value = p.name;
-        if (p.bloodType) $("bloodType").value = p.bloodType;
+        const blood = [...form.elements.bloodType].find(r => r.value === p.bloodType);
+        if (blood) blood.checked = true;
+        const contact = [...form.elements.contactMethod].find(r => r.value === p.contactMethod);
+        if (contact) contact.checked = true;
         if (p.phone) $("phone").value = p.phone;
         if (p.location) $("city").value = p.area ? `${p.location}, ${p.area}` : p.location;
 
@@ -343,6 +390,8 @@ document.addEventListener("DOMContentLoaded", () => {
             exactPoint = { lat: p.latitude, lng: p.longitude, accuracy: null, source: "map" };
             setMode("precise");
         }
+        if (p.availableAgainOn)   // "" when the donor is not resting
+            $("reviewText").textContent = `You donated recently, so people can find you from ${niceDate(p.availableAgainOn)}.`;
         render(true);
     }).catch(() => { });
 
@@ -351,55 +400,50 @@ document.addEventListener("DOMContentLoaded", () => {
         const box = $("formError");
         box.textContent = message;
         box.hidden = !message;
+        if (message) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
+    // The red button: "Continue" in steps 1 to 3, "Submit" in the last one
     form.addEventListener("submit", async e => {
         e.preventDefault();
+        if (sending || step === 4) return;
         showFormError("");
-        if (!form.reportValidity()) return;
-
-        const precise = mode === "precise";
-        if (precise && !exactPoint) {
-            showStatus("error", "Set your exact point first",
-                "Press <b>Use my current location</b> or click the map. Or switch to <b>Approximate area</b>.",
-                [tryAgain, pickOnMap]);
-            $("locationMap").scrollIntoView({ behavior: "smooth", block: "center" });
+        for (let n = 0; n <= step; n++) {   // earlier steps are checked again, in case something changed
+            const problem = stepProblem(n);
+            if (!problem) continue;
+            if (n !== step) goTo(n);
+            showFormError(problem[0]);
+            problem[1]?.focus({ preventScroll: true });
             return;
         }
+        if (step < 3) return goTo(step + 1);
 
+        const precise = mode === "precise";
         const offer = {
             fullName: $("fullName").value.trim(),
-            bloodType: $("bloodType").value,
+            bloodType: checked("bloodType"),
             phone: $("phone").value.trim(),
             city: $("city").value.trim(),
-            contactMethod: $("contactMethod").value,
+            contactMethod: checked("contactMethod"),
             shareExactLocation: precise,
             latitude: precise ? exactPoint.lat : null,
             longitude: precise ? exactPoint.lng : null
         };
 
-        const submit = form.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        try {
-            await Api.put("/api/profile/donor-offer", offer);
-        } catch (err) {
-            showFormError(err.message);
-            submit.disabled = false;
-            return;
-        }
-        submit.disabled = false;
+        const submit = $("submitBtn");
+        let saved;
+        sending = true; submit.disabled = true; submit.textContent = "Saving…";
+        try { saved = await Api.put("/api/profile/donor-offer", offer); }
+        catch (err) { submit.textContent = NEXT_LABELS[3]; return showFormError(err.message); }
+        finally { sending = false; submit.disabled = false; }
 
-        const where = precise ? "Exact point shared" : `Approximate area · ${escapeHtml(offer.city)}`;
-        $("successSummary").innerHTML =
-            `<p><b>${escapeHtml(offer.bloodType)}</b> · ${escapeHtml(offer.city)}</p>` +
-            `<p>${escapeHtml($("availability").selectedOptions[0].text)}</p><p>📍 ${where}</p>`;
-        $("successModal").hidden = false;
+        // A donor who donated recently is saved too, but people see him only after the rest period.
+        const word = offer.fullName.split(" ")[0], first = word[0].toUpperCase() + word.slice(1), live = saved.available;
+        $("doneTitle").textContent = live ? `You're on the map, ${first}` : `Your offer is saved, ${first}`;
+        $("doneText").textContent = live
+            ? "People who need blood can find you now and send you requests."
+            : `You donated recently, so people can find you from ${niceDate(saved.availableAgainOn)}.`;
+        $("cardState").textContent = live ? "Visible to people nearby" : "Resting";
+        goTo(4);
     });
-
-    function escapeHtml(v) {
-        return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    }
-
-    $("closeSuccess")?.addEventListener("click", () => { $("successModal").hidden = true; window.location.href = "/Donor/Requests"; });
-    $("cancelButton")?.addEventListener("click", () => { window.location.href = "/"; });
 });

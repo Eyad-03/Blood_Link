@@ -190,6 +190,7 @@ namespace BloodLink.Controllers
                 phone = me.Phone ?? "",
                 location = me.City ?? "",
                 area = me.Area ?? "",
+                contactMethod = me.PreferredContactMethod ?? "",   // phone | sms | email
                 shareLocation = me.ShareLocation,
                 latitude = me.ShareLocation ? me.Latitude : null,
                 longitude = me.ShareLocation ? me.Longitude : null,

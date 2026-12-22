@@ -42,98 +42,105 @@
 </header>
 <script src="/js/nav.js" asp-append-version="true"></script>
 <main class="shell">
-  <section class="hero">
-    <div><span class="eyebrow"><i></i> DONOR VOLUNTEER FORM</span><h1>Your donation can<br><em>give someone more time.</em></h1><p>Tell us when you're available and share an approximate location so nearby people can find a willing donor.</p><div class="hero-points"><span>✓ You choose when to be available</span><span>✓ You control location sharing</span></div></div>
-    <div class="hero-art" aria-hidden="true">
-        <div class="art-glow"></div>
-        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
-        <img class="hero-hand-image" src="/images/hand-donation.png" alt="" draggable="false">
-        <div class="blood-drop drop-main"><span>♥</span></div>
-        <div class="blood-drop drop-small drop-one"></div>
-        <div class="blood-drop drop-small drop-two"></div>
-        <div class="blood-drop drop-small drop-three"></div>
-        <span class="spark s1">✦</span><span class="spark s2">✧</span>
-        <span class="art-caption">GIVE LIFE</span>
+  <div class="dn">
+    <!-- LEFT: the donor card. It fills in with every step (see renderSteps() in donate.js). -->
+    <aside class="dn-side">
+      <div class="dn-card">
+        <svg class="dn-drop" viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>
+        <b class="dn-brand">BloodLink donor</b>
+        <strong class="dn-type" id="cardType">?</strong>
+        <span id="cardState">Your donor card</span>
+        <dl>
+          <div><dt>Name</dt><dd id="cardName"></dd></div>
+          <div><dt>Contact by</dt><dd id="cardContact"></dd></div>
+          <div><dt>Location</dt><dd id="cardPlace"></dd></div>
+        </dl>
       </div>
-  </section>
-
-  <div class="content-grid">
-    <form id="donorForm" class="form-card">
-      <div class="form-progress" aria-live="polite">
-        <div class="progress-steps">
-          <span class="progress-step" data-step="1"><i>1</i> Your details</span>
-          <span class="progress-line"></span>
-          <span class="progress-step" data-step="2"><i>2</i> Location</span>
-          <span class="progress-line"></span>
-          <span class="progress-step" data-step="3"><i>3</i> Confirm</span>
-        </div>
-        <div class="progress-bar"><span id="progressFill"></span></div>
-        <small id="progressText">Let's get started</small>
-      </div>
-
-      <div class="section-heading"><div><label>STEP 01 · DONOR DETAILS</label><h2>Donation availability</h2><p>Review your details before submitting.</p></div><span class="step-badge">01 / 03</span></div>
-      <div class="fields">
-        <label>Full name <span class="required"></span><input id="fullName" name="fullName" required maxlength="80" placeholder="Enter your full name"></label>
-        <label>Blood type <span class="required"></span><select id="bloodType" name="bloodType" required><option value="">Select your blood type</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
-        <label>Phone number <span class="required"></span><input id="phone" name="phone" type="tel" required placeholder="+962 7X XXX XXXX"></label>
-        <label>City / area <span class="required"></span><input id="city" name="city" required placeholder="e.g. Irbid, University Street" value="Irbid, Jordan"></label>
-        <label>When can you donate? <span class="required"></span><select id="availability" required><option value="">Choose availability</option><option value="today">Available today</option><option value="tomorrow">Available tomorrow</option><option value="week">Within the next 7 days</option><option value="contact">Contact me to arrange a time</option></select></label>
-        <label>Preferred contact method<select id="contactMethod"><option value="phone">Phone call</option><option value="sms">SMS</option><option value="email">Email (when available)</option></select></label>
-        <label class="full">Additional note <span class="optional">(optional)</span><textarea id="notes" rows="3" maxlength="350" placeholder="Add a short note about your availability. Avoid entering private medical details."></textarea></label>
-      </div>
-      <div class="form-divider"></div>
-      <div class="section-heading location-heading"><div><label>STEP 02 · LOCATION</label><h2>Share your location</h2><p>Choose how accurately people can see where you are.</p></div><span class="step-badge">02 / 03</span></div>
-
-      <div class="location-options">
-        <label class="location-option">
-          <input type="radio" name="locationMode" value="approximate" checked>
-          <span class="option-icon" aria-hidden="true">🏙️</span>
-          <span class="option-text"><b>Approximate area</b><small>Only your city is shown. Best for privacy.</small></span>
-          <span class="option-tag">PRIVATE</span>
-          <span class="radio-mark"></span>
-        </label>
-        <label class="location-option">
-          <input type="radio" name="locationMode" value="precise">
-          <span class="option-icon" aria-hidden="true">📍</span>
-          <span class="option-text"><b>Exact point</b><small>Use GPS or pick a spot on the map. Shows the closest distance.</small></span>
-          <span class="option-tag gps">GPS</span>
-          <span class="radio-mark"></span>
-        </label>
-      </div>
-
-      <div class="map-card">
-        <div id="locationMap" class="map" role="application" aria-label="Map: click to place your donation point"></div>
-        <div class="map-chip" id="locationChip"><span class="chip-dot"></span><span id="locationLabel">Approximate area · Irbid</span></div>
-        <button type="button" id="useLocation" class="gps-button"><span class="gps-icon" aria-hidden="true"></span><span class="gps-text">Use my current location</span></button>
-        <div class="map-hint" id="mapHint">Tip: click anywhere on the map to set an exact point</div>
-      </div>
-
-      <div id="locStatus" class="loc-status" role="status" hidden>
-        <span class="loc-status-icon" aria-hidden="true"></span>
-        <div class="loc-status-body"><b id="locStatusTitle"></b><p id="locStatusText"></p><div class="loc-status-actions" id="locStatusActions"></div></div>
-      </div>
-
-      <p class="map-help"><span>ⓘ</span> Your exact point is saved only if you choose "Exact point". Otherwise people only see your city.</p>
-
-      <div class="form-divider"></div>
-      <div class="section-heading"><div><label>STEP 03 · CONFIRM</label><h2>Confirm and submit</h2><p>One last check before you become visible to people who need blood.</p></div><span class="step-badge">03 / 03</span></div>
-      <label class="consent"><input type="checkbox" id="shareConsent" required><span>I agree to share my selected location with authorized BloodLink users so they can find me for donation requests. <b>*</b></span></label>
-      <label class="consent"><input type="checkbox" id="availabilityConsent" required><span>I confirm that my availability status is accurate to the best of my knowledge. <b>*</b></span></label>
-      <div id="formError" class="form-error" role="alert" hidden></div>
-      <div class="submit-row"><button type="button" class="secondary-button" id="cancelButton">Cancel</button><button type="submit" class="primary-button"><span>♥</span> Submit donor offer <b>→</b></button></div>
-      <p class="form-footnote">After you submit, recipients can find you on the donor map and send you requests.</p>
-    </form>
-
-    <aside class="side-column">
-      <section class="side-card impact-card"><div class="impact-icon">♥</div><label>YOUR IMPACT</label><h3>One generous choice<br>can make a difference.</h3><p>By making your availability visible, you may help someone connect with a potential donor faster.</p><div class="impact-stats"><div><b>8</b><small>Blood types</small></div><div><b>1</b><small>Community</small></div><div><b>∞</b><small>Possibilities</small></div></div></section>
-      <section class="side-card privacy-card"><div class="privacy-icon">♧</div><h3>Your location. Your choice.</h3><p>Only share what you're comfortable with. An approximate area is often enough to help someone find nearby donors.</p><ul><li>GPS is optional</li><li>You can change your selection</li><li>Never share your home address publicly</li></ul></section>
-      <section class="side-card checklist-card"><label>BEFORE YOU SUBMIT</label><h3>Quick checklist</h3><p data-check="blood"><span>✓</span> Your blood type is selected</p><p data-check="phone"><span>✓</span> Your phone number is filled in</p><p data-check="availability"><span>✓</span> You chose when you can donate</p><p data-check="location"><span>✓</span> Your location is set</p><p data-check="consent"><span>✓</span> You accepted both confirmations</p></section>
+      <p>Your card fills in as you answer.</p>
     </aside>
+
+    <!-- RIGHT: the form in 4 steps. Only one <section data-step> is visible at a time (see goTo()). -->
+    <form id="donorForm" class="dn-main" novalidate>
+      <ol class="dn-bar" id="stepList">
+          <li><button type="button" data-go="0">Blood type</button></li>
+          <li><button type="button" data-go="1">Contact</button></li>
+          <li><button type="button" data-go="2">Location</button></li>
+          <li><button type="button" data-go="3">Review</button></li>
+      </ol>
+
+      <section data-step="0">
+        <h1 tabindex="-1">What is your blood type?</h1>
+        <p>People who need your type can find you.</p>
+        <div class="dn-blood" role="radiogroup" aria-label="Blood type">
+            <label><input type="radio" name="bloodType" value="A+"><span>A+</span></label>
+            <label><input type="radio" name="bloodType" value="A-"><span>A-</span></label>
+            <label><input type="radio" name="bloodType" value="B+"><span>B+</span></label>
+            <label><input type="radio" name="bloodType" value="B-"><span>B-</span></label>
+            <label><input type="radio" name="bloodType" value="AB+"><span>AB+</span></label>
+            <label><input type="radio" name="bloodType" value="AB-"><span>AB-</span></label>
+            <label><input type="radio" name="bloodType" value="O+"><span>O+</span></label>
+            <label><input type="radio" name="bloodType" value="O-"><span>O-</span></label>
+        </div>
+      </section>
+
+      <section data-step="1" hidden>
+        <h1 tabindex="-1">How can people reach you?</h1>
+        <p>We filled in what we already know about you.</p>
+        <div class="dn-fields">
+          <label>Full name<input id="fullName" name="fullName" maxlength="80" autocomplete="name" placeholder="Enter your full name"></label>
+          <label>Phone number<input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+962 7X XXX XXXX"></label>
+        </div>
+        <fieldset class="dn-contact">
+          <legend>Best way to contact you</legend>
+          <label><input type="radio" name="contactMethod" value="phone" checked><span>Phone call</span></label>
+          <label><input type="radio" name="contactMethod" value="sms"><span>SMS</span></label>
+          <label><input type="radio" name="contactMethod" value="email"><span>Email</span></label>
+        </fieldset>
+      </section>
+
+      <section data-step="2" hidden>
+        <h1 tabindex="-1">Where can people find you?</h1>
+        <p>You choose how much of your location to show.</p>
+        <div class="dn-fields one"><label>City / area<input id="city" name="city" placeholder="e.g. Irbid, University Street" value="Irbid"></label></div>
+        <div class="dn-modes" role="radiogroup" aria-label="Location sharing">
+          <label><input type="radio" name="locationMode" value="approximate" checked><span><b>Approximate area</b><small>People see the city and area you typed.</small></span></label>
+          <label><input type="radio" name="locationMode" value="precise"><span><b>Exact point</b><small>Use GPS, or pick it on the map.</small></span></label>
+        </div>
+        <div id="locStatus" class="loc-status" role="status" hidden>
+          <span class="loc-status-icon" aria-hidden="true"></span>
+          <div class="loc-status-body"><b id="locStatusTitle"></b><p id="locStatusText"></p><div class="loc-status-actions" id="locStatusActions"></div></div>
+        </div>
+        <div class="map-card">
+          <div id="locationMap" class="map" role="application" aria-label="Map: click to place your donation point"></div>
+          <div class="map-chip" id="locationChip"><span class="chip-dot"></span><span id="locationLabel"></span></div>
+          <button type="button" id="useLocation" class="gps-button"><span class="gps-icon" aria-hidden="true"></span><span class="gps-text">Use my current location</span></button>
+        </div>
+        <p class="dn-hint" id="mapHint"></p>
+      </section>
+
+      <section data-step="3" hidden>
+        <h1 tabindex="-1">Ready to be found?</h1>
+        <p id="reviewText">Check your offer. After you submit, people can send you requests.</p>
+        <dl class="dn-review" id="reviewList"></dl>
+        <label class="dn-check"><input type="checkbox" id="shareConsent"><span>I agree to share my selected location with BloodLink users so they can find me.</span></label>
+        <label class="dn-check"><input type="checkbox" id="availabilityConsent"><span>I confirm that my information is accurate and I am willing to donate.</span></label>
+      </section>
+
+      <section data-step="4" class="dn-done" hidden>
+        <h1 tabindex="-1" id="doneTitle"></h1>
+        <p id="doneText"></p>
+        <div class="dn-done-actions"><a class="dn-btn main" href="/Donor/Requests">See requests for me</a><button type="button" class="dn-btn" id="editOffer">Change my offer</button></div>
+      </section>
+
+      <p id="formError" class="dn-error" role="alert" hidden></p>
+      <div class="dn-foot" id="stepButtons">
+        <button type="button" class="dn-btn" id="backBtn">Back</button>
+        <button type="submit" class="dn-btn main" id="submitBtn">Continue</button>
+      </div>
+    </form>
   </div>
-  <footer><span>© 2026 BloodLink</span><span>Made with <b>♥</b> for a more connected community</span><a href="/Account/Profile">My profile →</a></footer>
 </main>
 
-<div class="modal-backdrop" id="successModal" hidden><section class="success-modal" role="dialog" aria-modal="true" aria-labelledby="successTitle"><div class="success-check">✓</div><span class="eyebrow">DONOR OFFER SAVED</span><h2 id="successTitle">Thank you for stepping up.</h2><p>Your donor offer has been saved. You are now visible to people who need blood.</p><div class="success-summary" id="successSummary"></div><button class="primary-button" id="closeSuccess">Back to page</button></section></div>
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>
 <script src="/js/api.js" asp-append-version="true"></script>
 <script src="/js/donate.js" asp-append-version="true"></script>
