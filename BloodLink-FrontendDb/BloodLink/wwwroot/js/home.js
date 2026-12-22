@@ -948,13 +948,12 @@
     }
 
     function card(a) {
-      const color = (A.CATEGORIES && A.CATEGORIES[a.category] && A.CATEGORIES[a.category].color) || '#c91835';
       const d = new Date(a.eventDate + 'T12:00:00');
       const day = isNaN(d) ? '' : d.getDate();
       const mon = isNaN(d) ? '' : d.toLocaleDateString('en', { month: 'short' });
       const time = [fmtTime(a.startTime), fmtTime(a.endTime)].filter(Boolean).join(' – ');
       const sponsored = a.plan && a.plan !== 'basic' ? ' · Sponsored' : '';
-      return '<a class="news-card" href="/Home/Ads#' + encodeURIComponent(a.id) + '" style="--accent:' + escape(color) + '" data-spotlight>'
+      return '<a class="news-card" href="/Home/Ads#' + encodeURIComponent(a.id) + '" data-spotlight>'
         + '<div class="news-top"><span class="news-date"><b>' + day + '</b><span>' + escape(mon) + '</span></span>'
         + (a.badge ? '<span class="news-badge">' + escape(a.badge) + '</span>' : '') + '</div>'
         + '<span class="news-cat">' + escape(a.category || 'Announcement') + sponsored + '</span>'
