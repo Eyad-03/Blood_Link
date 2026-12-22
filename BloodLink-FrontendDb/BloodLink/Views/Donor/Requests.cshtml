@@ -57,43 +57,53 @@
     </div>
   </section>
 
-  <section class="dr-stripe" aria-label="Requests summary">
-    <div><small>Total received</small><strong id="totalCount">0</strong></div>
-    <div><small>Awaiting your response</small><strong class="amber" id="pendingCount">0</strong></div>
-    <div><small>Accepted</small><strong class="green" id="acceptedCount">0</strong></div>
-    <div><small>Declined</small><strong class="red" id="declinedCount">0</strong></div>
-    <div><small>Completed</small><strong class="blue" id="completedCount">0</strong></div>
-  </section>
-
-  <section class="dr-card">
-    <div class="dr-tools">
-      <div class="tabs" role="group" aria-label="Filter requests">
-        <button class="tab active" data-filter="All">All <span id="allTabCount">0</span></button>
-        <button class="tab" data-filter="Pending">Pending</button>
-        <button class="tab" data-filter="Accepted">Accepted</button>
-        <button class="tab" data-filter="Declined">Declined</button>
-        <button class="tab" data-filter="Completed">Completed</button>
-      </div>
-      <label class="search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search name, blood type or ID"></label>
-      <label class="sort-label">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="urgent">Urgent first</option><option value="oldest">Oldest first</option></select></label>
-    </div>
-
-    <div class="dr-body" id="drBody">
-      <div class="dr-tablewrap">
-        <table class="dr-table" id="drTable">
-          <thead><tr><th>Requester</th><th>Blood</th><th>Priority</th><th>Status</th><th>Distance</th></tr></thead>
-          <tbody id="requestList"></tbody>
-        </table>
-        <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
-        <div class="dr-pager hidden" id="pager"></div>
+  <div class="dl-grid">
+    <!-- LEFT: numbers, filters and the list of requests -->
+    <section class="dl-main">
+      <div class="dl-stats" aria-label="Requests summary">
+        <div><small>Awaiting you</small><strong class="amber" id="pendingCount">0</strong></div>
+        <div><small>Accepted</small><strong class="green" id="acceptedCount">0</strong></div>
+        <div><small>Completed</small><strong class="blue" id="completedCount">0</strong></div>
+        <div><small>Total</small><strong id="totalCount">0</strong></div>
       </div>
 
-      <div class="dr-scrim" id="drScrim"></div>
-      <aside class="dr-drawer" id="drDrawer" aria-label="Request details"></aside>
-    </div>
+      <!-- sort buttons + status dropdown + search: all on one line, same height -->
+      <div class="dl-toolbar">
+        <div class="dl-sorts" role="group" aria-label="Sort requests">
+          <button class="dl-chip active" data-sort="nearest" type="button">Nearest first</button>
+          <button class="dl-chip" data-sort="urgent" type="button">Urgent first</button>
+          <button class="dl-chip" data-sort="newest" type="button">Newest</button>
+        </div>
+        <div class="dl-dd" id="statusDd">
+          <button class="dl-dd-btn" id="statusBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="dl-dd-label">Status</span><b id="statusValue"><i style="background:#9aa3b4"></i>All statuses</b><span class="dl-caret">⌄</span></button>
+          <div class="dl-menu" id="statusMenu" role="listbox" hidden>
+            <div class="dl-menu-title">Filter by status</div>
+            <button class="dl-opt active" data-status="All" type="button" role="option"><i style="background:#9aa3b4"></i>All statuses<em id="cntAll">0</em></button>
+            <button class="dl-opt" data-status="Pending" type="button" role="option"><i style="background:#e0a02a"></i>Pending<em id="cntPending">0</em></button>
+            <button class="dl-opt" data-status="Accepted" type="button" role="option"><i style="background:#0e9b70"></i>Accepted<em id="cntAccepted">0</em></button>
+            <button class="dl-opt" data-status="Completed" type="button" role="option"><i style="background:#4779d3"></i>Completed<em id="cntCompleted">0</em></button>
+            <button class="dl-opt" data-status="Declined" type="button" role="option"><i style="background:#e32945"></i>Declined<em id="cntDeclined">0</em></button>
+          </div>
+        </div>
+        <label class="dl-search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search name or ID"></label>
+      </div>
 
-    <p class="dr-safe"><span>ⓘ</span> Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
-  </section>
+      <div class="dl-list" id="requestList"></div>
+      <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
+      <div class="dl-pager hidden" id="pager"></div>
+      <p class="dl-safe"><span>ⓘ</span> Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
+    </section>
+
+    <!-- RIGHT: donor card, then the radar of requests that are still waiting -->
+    <aside class="dl-side">
+      <section class="dl-donor" id="donorCard"></section>
+      <section class="dl-radar" id="radarCard"></section>
+    </aside>
+  </div>
+
+  <!-- the details panel slides in from the right when a request is opened -->
+  <div class="dr-scrim" id="drScrim"></div>
+  <aside class="dr-drawer" id="drDrawer" aria-label="Request details"></aside>
   <footer><span>© 2026 BloodLink</span><span>Every Second Can Save a Life <b>♥</b></span><span>Demo data</span></footer>
 </main>
 
