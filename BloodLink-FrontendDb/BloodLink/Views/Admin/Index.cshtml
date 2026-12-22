@@ -27,33 +27,31 @@
 <div class="app">
 <aside class="sidebar" id="sidebar">
   <a class="brand" href="/Admin">
-    <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span>
-    <span>Blood<span>Link</span><small>ADMIN CONSOLE</small></span>
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Admin console</small></span>
   </a>
-  <div class="hospital-switch"><div class="hospital-symbol admin-symbol"><svg viewBox="0 0 24 24"><path d="M12 2l8 3.5v6.2c0 5-3.4 8.6-8 10.3-4.6-1.7-8-5.3-8-10.3V5.5z"/></svg></div><div><b>Platform Administration</b><small>Full access</small></div><span class="verified">✓</span></div>
+  <span class="side-pill" aria-hidden="true"></span>
 
-  <div class="nav-caption">CONTROL</div>
+  <div class="nav-caption">Control</div>
   <nav class="side-nav">
     <a class="nav-item active" href="#overview" data-section="overview"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
     <a class="nav-item" href="#users" data-section="users"><span><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.2-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .6 3.3 2.4 3.8 5.2"/></svg></span> Users <b class="nav-count neutral" id="navUsers">0</b></a>
   </nav>
-  <div class="nav-caption">REVIEW QUEUES</div>
+  <div class="nav-caption">Review queues</div>
   <nav class="side-nav">
     <a class="nav-item" href="#accounts" data-section="accounts"><span><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg></span> Account verification <b class="nav-count" id="navAccounts">0</b></a>
     <a class="nav-item" href="#bookings" data-section="bookings"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg></span> Hall bookings <b class="nav-count neutral" id="navBookings">0</b></a>
     <a class="nav-item" href="#reports" data-section="reports"><span><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span> Reports <b class="nav-count" id="navReports">0</b></a>
   </nav>
-  <div class="nav-caption">SITE</div>
+  <div class="nav-caption">Site</div>
   <nav class="side-nav">
     <a class="nav-item" href="/Hall/List" data-external="true"><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg></span> List-a-venue page</a>
   </nav>
 
-  <div class="sidebar-bottom">
-    <div class="vitals-card">
-      <div class="vitals-top"><span class="live-dot"></span><b>Platform live</b><small id="sideQueueText">Queues synced</small></div>
-      <svg class="vitals-ecg ecg" data-cycles="3" viewBox="0 0 300 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
-    </div>
-    <button class="logout" id="logoutButton" data-logout><span><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></span> Sign out</button>
+  <div class="side-account">
+    <span class="side-avatar" id="sideInitials" aria-hidden="true">BA</span>
+    <div><b id="sideName">BloodLink Admin</b><small>Full access</small></div>
+    <button class="logout" id="logoutButton" type="button" data-logout aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
   </div>
 </aside>
 <div class="sidebar-backdrop" aria-hidden="true"></div>
@@ -180,6 +178,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
 <script src="/js/admin.js" asp-append-version="true"></script>
   <!-- BloodLink data assistant (hospital / admin only) — button at the bottom right -->
   <script src="/js/assistant.js" asp-append-version="true" defer></script>

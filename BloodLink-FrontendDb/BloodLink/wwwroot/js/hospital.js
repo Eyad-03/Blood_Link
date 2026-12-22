@@ -204,7 +204,12 @@ $("todayDate").textContent=new Date().toLocaleDateString("en-GB",{day:"numeric",
 const greetingHeading=document.querySelector(".welcome-row h1");
 if(greetingHeading){const hour=new Date().getHours();const greeting=hour<12?"Good morning, ":hour<18?"Good afternoon, ":"Good evening, ";greetingHeading.childNodes[0].textContent=greeting;}
 // Hospital profile from the server (GET /api/hospital/profile).
-function showHospitalName(name){const switchName=document.querySelector(".hospital-switch b");if(switchName&&name)switchName.textContent=name}
+// The name and its first letters in the account card of the sidebar
+function showHospitalName(name){
+ if(!name)return;
+ $("sideName").textContent=$("sideName").title=name;
+ $("sideInitials").textContent=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+}
 function fillProfile(p){
  const fields={hospitalName:p.name,hospitalEmail:p.email,hospitalPhone:p.phone,hospitalCity:p.city,hospitalAddress:p.address};
  Object.entries(fields).forEach(([id,value])=>{if($(id)&&value!==undefined)$(id).value=value});

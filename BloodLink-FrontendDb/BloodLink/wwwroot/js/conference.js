@@ -104,7 +104,6 @@ function renderOverview() {
   $("heroSummary").textContent = todo
     ? `${pending.length} new request${pending.length === 1 ? "" : "s"} to review, ${paid.length} paid booking${paid.length === 1 ? "" : "s"} to complete and ${newVenues} new venue${newVenues === 1 ? "" : "s"} to check.`
     : "No requests waiting. Nice work.";
-  $("sideQueueText").textContent = todo ? `${todo} item${todo === 1 ? "" : "s"} waiting` : "All requests handled";
   const bookingTodo = pending.length + paid.length;
   $("navRequests").textContent = bookingTodo; $("navRequests").hidden = bookingTodo === 0;
   $("navVenues").textContent = newVenues; $("navVenues").hidden = newVenues === 0;

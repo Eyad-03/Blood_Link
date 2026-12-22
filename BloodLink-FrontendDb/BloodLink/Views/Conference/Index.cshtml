@@ -27,12 +27,12 @@
 <!-- ============ SIDEBAR ============ -->
 <aside class="sidebar" id="sidebar">
   <a class="brand" href="/Conference">
-    <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span>
-    <span>Blood<span>Link</span><small>CONFERENCE DESK</small></span>
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Conference desk</small></span>
   </a>
-  <div class="hospital-switch"><div class="hospital-symbol"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5"/></svg></div><div><b>Conference Supervisor</b><small>Hall booking requests</small></div><span class="verified">✓</span></div>
+  <span class="side-pill" aria-hidden="true"></span>
 
-  <div class="nav-caption">WORKSPACE</div>
+  <div class="nav-caption">Workspace</div>
   <nav class="side-nav">
     <a class="nav-item active" href="#overview" data-section="overview"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
     <a class="nav-item" href="#requests" data-section="requests"><span><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg></span> Booking requests <b class="nav-count" id="navRequests">0</b></a>
@@ -40,17 +40,15 @@
     <a class="nav-item" href="#venues" data-section="venues"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M12 11v6M9 14h6"/></svg></span> New venue requests <b class="nav-count" id="navVenues">0</b></a>
     <a class="nav-item" href="#halls" data-section="halls"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5"/></svg></span> Halls</a>
   </nav>
-  <div class="nav-caption">SITE</div>
+  <div class="nav-caption">Site</div>
   <nav class="side-nav">
     <a class="nav-item" href="/Hall/List" data-external="true"><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg></span> List-a-venue page</a>
   </nav>
 
-  <div class="sidebar-bottom">
-    <div class="vitals-card">
-      <div class="vitals-top"><span class="live-dot"></span><b>Desk live</b><small id="sideQueueText">Requests synced</small></div>
-      <svg class="vitals-ecg ecg" data-cycles="3" viewBox="0 0 300 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
-    </div>
-    <button class="logout" id="logoutButton" data-logout><span><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></span> Sign out</button>
+  <div class="side-account">
+    <span class="side-avatar" id="sideInitials" aria-hidden="true">CS</span>
+    <div><b id="sideName">Conference Supervisor</b><small>Hall bookings</small></div>
+    <button class="logout" id="logoutButton" type="button" data-logout aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
   </div>
 </aside>
 <div class="sidebar-backdrop" aria-hidden="true"></div>
@@ -154,6 +152,7 @@
 </div>
 <script src="/js/api.js" asp-append-version="true"></script>
 <script src="/js/notifications.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
 <script src="/js/conference.js" asp-append-version="true"></script>
 </body>
 </html>

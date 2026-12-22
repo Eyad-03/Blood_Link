@@ -29,11 +29,11 @@
 <div class="app">
 <aside class="sidebar" id="sidebar">
   <a class="brand" href="/Hospital">
-    <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span>
-    <span>Blood<span>Link</span><small>HOSPITAL PORTAL</small></span>
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Hospital portal</small></span>
   </a>
-  <div class="hospital-switch"><div class="hospital-symbol"><svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg></div><div><b>Al Hayat Hospital</b><small>Verified medical center</small></div><span class="verified">✓</span></div>
-  <div class="nav-caption">WORKSPACE</div>
+  <span class="side-pill" aria-hidden="true"></span>
+  <div class="nav-caption">Workspace</div>
   <nav class="side-nav">
     <a class="nav-item active" href="#overview" data-section="overview"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
     <a class="nav-item" href="#donation-records" data-section="donation-records"><span><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span> Donation verification <b class="nav-count" id="navRequests">6</b></a>
@@ -41,18 +41,16 @@
     <a class="nav-item" href="#donors" data-section="donors"><span><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/></svg></span> Donor directory</a>
     <a class="nav-item" href="/Donor/Search" data-external="true"><span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span> Donor Search</a>
   </nav>
-  <div class="nav-caption management-caption">MANAGEMENT</div>
+  <div class="nav-caption management-caption">Management</div>
   <nav class="side-nav">
     <a class="nav-item" href="#hall-bookings" data-section="hall-bookings"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg></span> Hall bookings <b class="nav-count nav-count-soft" id="navHallBookings">0</b></a>
     <a class="nav-item" href="#ads" data-section="ads"><span><svg viewBox="0 0 24 24"><path d="M3 10v4a1 1 0 001 1h3l6 4V5L7 9H4a1 1 0 00-1 1z"/><path d="M17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"/></svg></span> Advertisements <b class="nav-count nav-count-soft" id="navAds">0</b></a>
     <a class="nav-item" href="#profile" data-section="profile"><span><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg></span> Hospital profile</a>
   </nav>
-  <div class="sidebar-bottom">
-    <div class="vitals-card">
-      <div class="vitals-top"><span class="live-dot"></span><b>System live</b><small>All units synced</small></div>
-      <svg class="vitals-ecg ecg" data-cycles="3" viewBox="0 0 300 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
-    </div>
-    <button class="logout" id="logoutButton" data-logout><span><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></span> Sign out</button>
+  <div class="side-account">
+    <span class="side-avatar" id="sideInitials" aria-hidden="true">AH</span>
+    <div><b id="sideName">Al Hayat Hospital</b><small>Medical center</small></div>
+    <button class="logout" id="logoutButton" type="button" data-logout aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
   </div>
 </aside>
 <div class="sidebar-backdrop" aria-hidden="true"></div>
@@ -484,6 +482,7 @@
 <script src="/js/ads-data.js" asp-append-version="true"></script>
 <script src="/js/hall-bookings.js" asp-append-version="true"></script>
 <script src="/js/notifications.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
 <script src="/js/hospital.js" asp-append-version="true"></script>
 <script src="/js/hospital-halls.js" asp-append-version="true"></script>
   <!-- BloodLink data assistant (hospital / admin only) — button at the bottom right -->

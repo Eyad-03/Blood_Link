@@ -1,7 +1,6 @@
 /* =====================================================================
    BloodLink Admin Console — extends hospital.css (load that first)
    ===================================================================== */
-.admin-symbol svg{fill:currentColor;stroke:none}
 .queue-list svg,.timeline svg,.drawer svg,.pipeline svg,.inbox svg,.tab svg,.doc-sheet svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .metric-card.clickable{cursor:pointer}
 .metric-card.clickable .metric-label::after{content:" →";opacity:0;transition:opacity .3s}

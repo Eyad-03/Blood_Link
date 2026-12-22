@@ -87,7 +87,6 @@ function renderOverview(){
  $("adminGreeting").childNodes[0].textContent=hour<12?"Good morning, ":hour<18?"Good afternoon, ":"Good evening, ";
  const total=c.pendingAcc.length+c.openReports.length;   // bookings are handled by the conference supervisor
  $("heroSummary").textContent=total?`${total} item${total===1?"":"s"} waiting for you across verification and reports.`:"All queues are clear. Nice work.";
- $("sideQueueText").textContent=total?`${total} items in queue`:"All queues clear";
  $("navAccounts").textContent=c.pendingAcc.length;$("navBookings").textContent=c.todoBookings.length;$("navReports").textContent=c.openReports.length;
  ["navAccounts","navBookings","navReports"].forEach(id=>$(id).hidden=$(id).textContent==="0");
  $("kpiAccounts").textContent=c.pendingAcc.length;

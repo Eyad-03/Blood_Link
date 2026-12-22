@@ -90,7 +90,7 @@
 
     // Fill what we already know about the hospital (it can be changed)
     const user = Api.getUser() || {};
-    const hospital = document.querySelector(".hospital-switch b")?.textContent.trim();
+    const hospital = byId("sideName")?.textContent.trim();
     if (!form.elements.organization.value) form.elements.organization.value = hospital || "";
     if (!form.elements.contactName.value) form.elements.contactName.value = user.name || "";
     if (!form.elements.email.value) form.elements.email.value = user.email || "";
