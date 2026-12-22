@@ -5,6 +5,9 @@ Api.requireLogin(["Recipient"]);
 let requests = [];
 let activeFilter = "All";
 let selectedRequestId = null;
+/* Pagination: show only 4 requests per page, the rest go to the next pages */
+const PAGE_SIZE = 4;
+let currentPage = 1;
 BloodChat.init({ me: "recipient" });
 
 function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -31,7 +34,12 @@ function renderRequests() {
     let rows = all.filter(r => (activeFilter === "All" || r.status === activeFilter) && (!query || [r.donorName, r.id, r.location, r.bloodType].some(v => String(v || "").toLowerCase().includes(query))));
     rows.sort((a, b) => $("sortSelect").value === "newest" ? new Date(b.dateValue) - new Date(a.dateValue) : new Date(a.dateValue) - new Date(b.dateValue));
     $("visibleCount").textContent = rows.length;
-    $("requestList").innerHTML = rows.map((r, index) =>`
+    /* How many pages do we need? Keep the current page inside 1..totalPages */
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const pageRows = rows.slice(start, start + PAGE_SIZE);   // only the 4 requests of this page
+    $("requestList").innerHTML = pageRows.map((r, index) =>`
     <article class="request-card" style="animation-delay:${Math.min(index * 70, 350)}ms">
       <div class="request-main">
         <div class="donor-avatar">${escapeHTML(r.donorInitials || r.donorName.split(" ").map(n => n[0]).join("").slice(0, 2))}</div>
@@ -49,8 +57,30 @@ function renderRequests() {
     $("emptyState").classList.toggle("hidden", rows.length > 0);
     $("requestList").classList.toggle("hidden", rows.length === 0);
     document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.filter === activeFilter));
+    renderPager(rows.length, totalPages, start, pageRows.length);
     BloodChat.refreshBadges();
 }
+/* Draws the page buttons under the list (hidden when everything fits in one page) */
+function renderPager(total, totalPages, start, shown) {
+    const pager = $("pager");
+    if (total <= PAGE_SIZE) { pager.classList.add("hidden"); pager.innerHTML = ""; return; }
+    // page numbers: always 1 and last, plus the pages around the current one, "…" for the gaps
+    const pages = [];
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || Math.abs(i - currentPage) <= 1) pages.push(i);
+        else if (pages[pages.length - 1] !== "…") pages.push("…");
+    }
+    pager.innerHTML = `
+      <span class="pager-info">Showing ${start + 1}–${start + shown} of ${total}</span>
+      <nav class="pager-nav" aria-label="Requests pages">
+        <button type="button" class="pager-btn pager-arrow" data-page="${currentPage - 1}" ${currentPage === 1 ? "disabled" : ""} aria-label="Previous page">‹</button>
+        ${pages.map(p => p === "…" ? `<span class="pager-gap">…</span>` : `<button type="button" class="pager-btn${p === currentPage ? " active" : ""}" data-page="${p}" ${p === currentPage ? 'aria-current="page"' : ""}>${p}</button>`).join("")}
+        <button type="button" class="pager-btn pager-arrow" data-page="${currentPage + 1}" ${currentPage === totalPages ? "disabled" : ""} aria-label="Next page">›</button>
+      </nav>`;
+    pager.classList.remove("hidden");
+}
+/* Any change in filter / search / sort starts again from page 1 */
+function resetAndRender() { currentPage = 1; renderRequests(); }
 function showToast(message) { $("toast").textContent = message; $("toast").classList.add("show"); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => $("toast").classList.remove("show"), 3000); }
 function openDetails(id) {
     const r = readRequests().find(x => x.id === id); if (!r) return; selectedRequestId = id;
@@ -94,10 +124,18 @@ function openChat(id) {
     BloodChat.open(r.id, { name: r.donorName, initials: (r.donorInitials || r.donorName.split(" ").map(n => n[0]).join("").slice(0, 2)), sub: `Blood donor · ${r.location}`, meta: [["Request", r.id], ["Blood", r.bloodType], ["Distance", r.distance]], readOnly: r.status === "Completed" });
 }
 function closeModal(id) { $(id).classList.add("hidden"); document.body.style.overflow = ""; }
-document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => { activeFilter = tab.dataset.filter; renderRequests(); }));
-$("searchInput").addEventListener("input", renderRequests);
-$("sortSelect").addEventListener("change", renderRequests);
-$("clearFilters").addEventListener("click", () => { $("searchInput").value = ""; activeFilter = "All"; renderRequests(); });
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => { activeFilter = tab.dataset.filter; resetAndRender(); }));
+$("searchInput").addEventListener("input", resetAndRender);
+$("sortSelect").addEventListener("change", resetAndRender);
+$("clearFilters").addEventListener("click", () => { $("searchInput").value = ""; activeFilter = "All"; resetAndRender(); });
+/* Click on a page button: go to that page and scroll back to the top of the list */
+$("pager").addEventListener("click", e => {
+    const btn = e.target.closest("[data-page]");
+    if (!btn || btn.disabled) return;
+    currentPage = Number(btn.dataset.page);
+    renderRequests();
+    $("requestList").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 $("requestList").addEventListener("click", e => {
     const details = e.target.closest("[data-details]"), contact = e.target.closest("[data-contact]"), chat = e.target.closest("[data-chat]");
     if (details) openDetails(details.dataset.details);
