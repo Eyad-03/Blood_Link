@@ -1,6 +1,7 @@
 /* ==========================================================
    NAVBAR (Views/Shared/_Navbar.cshtml): a glass bar that floats over the page.
    .nb-pill is the red box behind the open page. nav.js slides it to the link under the mouse.
+   Windows that open over the page (details, dialogs, messages) need a z-index above 1000, the one of .nb.
    ========================================================== */
 .nb, .nb * { box-sizing: border-box; }
 .nb {

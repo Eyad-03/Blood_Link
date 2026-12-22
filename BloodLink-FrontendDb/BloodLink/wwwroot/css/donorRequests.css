@@ -723,7 +723,7 @@ footer b {
 .modal-backdrop {
     position:fixed;
     inset:0;
-    z-index:50;
+    z-index:1050;
     background:#111a2c99;
     display:grid;
     place-items:center;
@@ -827,7 +827,7 @@ footer b {
     position:fixed;
     bottom:25px;
     left:25px;
-    z-index:80;
+    z-index:1080;
     background:#19243a;
     color:#fff;
     border:1px solid #ffffff18;
@@ -1364,10 +1364,10 @@ body:has(.rd-pop[open]){overflow:hidden}
 .rd-info>.rd-note{margin:12px 0 0;font-size:13.5px}
 
 /* details panel: slides in from the right over a dim background */
-.dr-scrim{display:none;position:fixed;inset:0;z-index:65;background:rgba(15,20,35,.45);backdrop-filter:blur(2px)}
+.dr-scrim{display:none;position:fixed;inset:0;z-index:1065;background:rgba(15,20,35,.45);backdrop-filter:blur(2px)}
 .dr-scrim.show{display:block}
 body.dr-lock{overflow:hidden}
-.dr-drawer{position:fixed;top:0;right:0;bottom:0;z-index:70;width:min(440px,calc(100% - 28px));overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:24px 26px;background:#fff;box-shadow:-24px 0 60px rgba(15,20,35,.22)}
+.dr-drawer{position:fixed;top:0;right:0;bottom:0;z-index:1070;width:min(440px,calc(100% - 28px));overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:24px 26px;background:#fff;box-shadow:-24px 0 60px rgba(15,20,35,.22)}
 .dr-drawer:empty{display:none}
 .dr-drawer:not(:empty){animation:drIn .35s cubic-bezier(.22,1,.36,1)}
 @keyframes drIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}

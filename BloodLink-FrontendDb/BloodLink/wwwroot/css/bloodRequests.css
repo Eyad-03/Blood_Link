@@ -684,7 +684,7 @@ footer {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: 1050;
     background: #172034a8;
     display: grid;
     place-items: center;
@@ -770,7 +770,7 @@ footer {
     position: fixed;
     bottom: 22px;
     left: 22px;
-    z-index: 80;
+    z-index: 1080;
     background: #202b3d;
     color: white;
     border-radius: 9px;
