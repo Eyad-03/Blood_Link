@@ -97,6 +97,20 @@
     </aside>
   </div>
 
+  <!-- "Requests near me" pop up: a radar and the waiting requests (filled by renderRadar() in donorRequests.js) -->
+  <dialog class="rd-pop" id="radarPop" aria-labelledby="radarTitle">
+    <div class="rd-box">
+      <div class="rd-side"><div class="rd-area" id="radarArea"></div></div>
+      <div class="rd-info">
+        <button type="button" class="rd-close" id="radarClose" aria-label="Close">×</button>
+        <h2 id="radarTitle" tabindex="-1"></h2>
+        <p id="radarText"></p>
+        <div class="rd-list" id="radarList"></div>
+        <p class="rd-note" id="radarNote"></p>
+      </div>
+    </div>
+  </dialog>
+
   <!-- the details panel slides in from the right when a request is opened -->
   <div class="dr-scrim" id="drScrim"></div>
   <aside class="dr-drawer" id="drDrawer" aria-label="Request details"></aside>

@@ -9,6 +9,7 @@ let sortMode = "nearest";       // nearest | urgent | newest
 let selectedRequestId = null;   // the request shown in the details panel
 let loadState = "loading";      // loading | ok | failed
 let saving = false;             // true while an answer is being saved, so a double click counts once
+let radarId = null;             // the request that is open in the "Requests near me" pop up
 let page = 1;
 const PAGE_SIZE = 5;            // requests per page
 BloodChat.init({ me: "donor" });
@@ -88,6 +89,7 @@ function renderRequests() {
         b.setAttribute("aria-pressed", String(b.dataset.status === activeFilter));
     });
     renderSpotlight();
+    if ($("radarPop").open) renderRadar();
     renderDrawer();
     BloodChat.refreshBadges();
 }
@@ -109,7 +111,7 @@ function renderSpotlight() {
           <p class="rq-kind"><span class="rq-tag">${esc(priorityOf(r))}</span>${kind} · ${esc(r.sentAt)}</p>
           <h2>${esc(r.recipientName)} needs ${esc(r.bloodType)}</h2>
           <dl>${facts.filter(f => f[0]).map(f => `<div><dd>${esc(f[0])}</dd><dt>${f[1]}</dt></div>`).join("")}</dl>
-          <div class="rq-acts"><button type="button" class="rq-btn" data-accept="${esc(r.id)}">Accept request</button><button type="button" class="rq-btn glass" data-decline="${esc(r.id)}">Decline</button><button type="button" class="rq-btn glass" data-details="${esc(r.id)}">Details</button></div>
+          <div class="rq-acts"><button type="button" class="rq-btn" data-accept="${esc(r.id)}">Accept request</button><button type="button" class="rq-btn glass" data-decline="${esc(r.id)}">Decline</button><button type="button" class="rq-btn glass" data-details="${esc(r.id)}">Details</button>${nearButton(waiting.length)}</div>
           ${drop(r.bloodType)}`;
         return;
     }
@@ -122,6 +124,7 @@ function renderSpotlight() {
         if (availableAgainOn) text = `You donated recently. You can donate again from ${niceDate(availableAgainOn)}.`;
         else if (profile.available === false) { text = "Your availability is off, so new requests won't reach you."; button = `<button type="button" class="rq-btn" data-turn-on>Turn on availability</button>`; }
         else { text = "You are available to donate, so new requests can reach you."; button = `<a class="rq-btn" href="/Donor/Appointments">Book a donation</a>`; }
+        button += nearButton(0);
     }
     box.innerHTML = `<h2>${title}</h2><p class="rq-text">${text}</p>${button ? `<div class="rq-acts">${button}</div>` : ""}${drop(profile.bloodType)}`;
 }
@@ -137,6 +140,71 @@ function renderPager(pages, total) {
       ${Array.from({ length: pages }, (_, i) => `<button class="rq-pager-btn${i + 1 === page ? " active" : ""}" type="button" data-page="${i + 1}">${i + 1}</button>`).join("")}
       <button class="rq-pager-btn" type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""} aria-label="Next page">›</button></div>`;
 }
+
+/* ---------- "Requests near me" pop up ----------
+   The server sends only the DISTANCE of a request (not a direction). So a drop is as far from the centre
+   as the person is from me, and its angle is only chosen to keep the drops away from each other. */
+function nearButton(count) {
+    return `<button type="button" class="rq-btn glass" data-near><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Requests near me${count ? `<span class="rq-count">${count}</span>` : ""}</button>`;
+}
+
+// km → distance from the centre, in % of the radar. The circles are 5 km (18%), 20 km (31.7%) and 60 km (46.7%).
+function radarRadius(km) {
+    if (km <= 5) return 14.5 + km / 5 * 3.5;
+    if (km <= 20) return 18 + (km - 5) / 15 * 13.7;
+    return 31.7 + Math.min((km - 20) / 40, 1) * 12.5;      // more than 60 km stays on the edge
+}
+
+// Give every request a place: try 24 angles and take the one that is farthest from the other drops.
+function radarPlaces(rows) {
+    const places = [];
+    rows.forEach(r => {
+        let best = null;
+        for (let i = 0; i < 24; i++) {
+            const deg = (165 + i * 15) % 360;
+            if (deg > 250 && deg < 290) continue;          // the "5 km" labels are at the top
+            const a = deg * Math.PI / 180, x = 50 + Math.cos(a) * radarRadius(kmOf(r)), y = 50 + Math.sin(a) * radarRadius(kmOf(r));
+            const space = Math.min(999, ...places.map(p => Math.hypot(p.x - x, p.y - y)));
+            if (!best || space > best.space + 0.01) best = { r, x, y, space };
+        }
+        places.push(best);
+    });
+    return places;
+}
+
+function renderRadar() {
+    const km = r => Number.isNaN(kmOf(r)) ? Infinity : kmOf(r);
+    const rows = readRequests().filter(r => r.status === "Pending").sort((a, b) => km(a) - km(b));   // nearest first
+    const near = rows.filter(r => km(r) !== Infinity);
+    if (!rows.some(r => r.id === radarId)) radarId = rows.length ? rows[0].id : null;
+
+    $("radarArea").innerHTML = `
+      <i class="rd-ring" style="width:93.4%"></i><i class="rd-ring" style="width:63.4%"></i><i class="rd-ring" style="width:36%"></i><i class="rd-sweep"></i>
+      <span class="rd-km" style="top:3.3%">60 km</span><span class="rd-km" style="top:18.3%">20 km</span><span class="rd-km" style="top:32%">5 km</span>
+      <b class="rd-you">You</b>
+      ${radarPlaces(near).map(({ r, x, y }) => `
+        <button type="button" class="rd-pin ${priorityOf(r).toLowerCase()}${r.id === radarId ? " on" : ""}${y > 78 ? " up" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" data-pick="${esc(r.id)}" aria-label="${esc(r.recipientName)}, ${esc(r.bloodType)}, ${kmOf(r)} km">
+          ${DROP}<b>${esc(r.bloodType)}</b><span>${esc(String(r.recipientName).split(" ")[0])}, ${kmOf(r)} km</span></button>`).join("")}`;
+    $("radarArea").classList.toggle("many", near.length > 6);   // many drops: only the chosen one shows its name
+
+    $("radarTitle").textContent = !rows.length ? "No one is waiting right now" : rows.length === 1 ? "1 person is waiting" : `${rows.length} people are waiting`;
+    $("radarText").textContent = near.length ? `The nearest one is ${kmOf(near[0])} km away.`
+        : rows.length ? "Their distance from you is not known."
+        : availableAgainOn ? `You donated recently. You can donate again from ${niceDate(availableAgainOn)}.`
+        : profile.available === false ? "Your availability is off, so new requests won't reach you."
+        : "When someone asks for your help, a drop appears here at their distance from you.";
+    $("radarList").innerHTML = rows.map(r => {
+        const on = r.id === radarId, id = esc(r.id);
+        return `<div class="rd-row${on ? " on" : ""}">
+          <button type="button" class="rd-name" data-pick="${id}" aria-expanded="${on}">
+            <span><strong>${esc(r.recipientName)}</strong><span class="rq-tag ${priorityOf(r).toLowerCase()}">${esc(priorityOf(r))}</span></span>
+            <em>${km(r) === Infinity ? "<small>Distance unknown</small>" : `${kmOf(r)} <small>km</small>`}</em>
+            <small>${esc([r.bloodType, r.hospital || r.location, plural(r.units, "unit")].filter(Boolean).join(", "))}</small></button>
+          ${on ? `<div class="rd-acts"><button type="button" class="rq-btn main" data-accept="${id}">Accept</button><button type="button" class="rq-btn" data-decline="${id}">Decline</button><button type="button" class="rq-btn" data-details="${id}">Details</button></div>` : ""}</div>`;
+    }).join("");
+    $("radarNote").textContent = near.length ? "Press a drop or a name to answer. The drops show the distance, not the direction." : "";
+}
+function openRadar() { radarId = null; renderRadar(); $("radarPop").showModal(); $("radarTitle").focus(); }
 
 /* ---------- Rest period (in the summary card) ---------- */
 const REST_DAYS = 90;                    // a donor rests about 3 months after a donation
@@ -190,7 +258,8 @@ function renderDrawer() {
     BloodChat.refreshBadges();
 }
 
-function toast(message) { $("toast").textContent = message; $("toast").classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").classList.remove("show"), 2800); }
+function toast(message) { ($("radarPop").open ? $("radarPop") : document.body).append($("toast"));   // an open pop up covers the page, so the message moves into it
+    $("toast").textContent = message; $("toast").classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").classList.remove("show"), 2800); }
 function openDrawer(id) { selectedRequestId = id; renderDrawer(); }
 function closeDrawer() { selectedRequestId = null; renderDrawer(); }
 function openChat(id) {
@@ -237,9 +306,27 @@ $("spotlight").addEventListener("click", e => {
     if (b.dataset.accept) updateStatus(b.dataset.accept, "Accepted");
     if (b.dataset.decline) updateStatus(b.dataset.decline, "Declined");
     if (b.dataset.details) openDrawer(b.dataset.details);
+    if ("near" in b.dataset) openRadar();
     if ("turnOn" in b.dataset) $("availabilityToggle").click();
     if ("retry" in b.dataset) { loadState = "loading"; renderSpotlight(); loadRequests(); }
 });
+
+// "Requests near me" pop up: choose a request, answer it, or close.
+$("radarPop").addEventListener("click", async e => {
+    if (e.target === $("radarPop") || e.target.closest("#radarClose")) return $("radarPop").close();   // dark background or ×
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.pick) {
+        radarId = b.dataset.pick; renderRadar();
+        const row = document.querySelector(".rd-row.on .rd-name");
+        row.focus({ preventScroll: true }); row.parentElement.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    if (b.dataset.details) { $("radarPop").close(); openDrawer(b.dataset.details); }
+    if (b.dataset.accept || b.dataset.decline) {
+        await updateStatus(b.dataset.accept || b.dataset.decline, b.dataset.accept ? "Accepted" : "Declined");
+        if (!$("radarPop").contains(document.activeElement) || document.activeElement === $("radarPop")) $("radarTitle").focus();
+    }
+});
+$("radarPop").addEventListener("close", () => document.body.append($("toast")));
 
 // Details panel buttons.
 $("drDrawer").addEventListener("click", e => {
