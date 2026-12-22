@@ -15,22 +15,51 @@
 @keyframes blIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes blEcg{from{stroke-dashoffset:520}to{stroke-dashoffset:0}}
 
-/* ---------- the button: a pill with the beating drop ---------- */
-.bl-bot-fab{position:relative;display:flex;align-items:center;gap:10px;height:56px;padding:0 20px 0 8px;border:0;border-radius:999px;cursor:pointer;color:#fff;
-  background:linear-gradient(150deg,var(--bl-red-2),#a80f2c);box-shadow:0 14px 30px rgba(212,29,61,.38),inset 0 1px 0 rgba(255,255,255,.25);
-  transition:transform .25s cubic-bezier(.22,.8,.2,1),box-shadow .25s,padding .25s}
-.bl-bot-fab::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(239,69,98,.55);animation:blRing 2.4s ease-out infinite;pointer-events:none}
-.bl-bot-fab:hover{transform:translateY(-2px);box-shadow:0 18px 36px rgba(212,29,61,.46),inset 0 1px 0 rgba(255,255,255,.25)}
-.bl-bot-fab:focus-visible{outline:3px solid rgba(212,29,61,.35);outline-offset:3px}
-.bl-bot-fab-mark{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);animation:blBeat 1.4s ease-in-out infinite}
-.bl-bot-fab-mark svg{width:20px;height:20px;fill:#fff}
-.bl-bot-fab-text{font:700 14px Manrope,"DM Sans",sans-serif;letter-spacing:-.1px;white-space:nowrap}
-.bl-bot.open .bl-bot-fab{padding:0 8px}
-.bl-bot.open .bl-bot-fab-text{display:none}
-.bl-bot.open .bl-bot-fab::after{display:none}
+/* ---------- the button: the assistant drop (eyes + headset), about 52px ---------- */
+.bl-bot-fab{position:relative;display:block;width:56px;height:60px;padding:0;border:0;background:none;cursor:pointer;
+  filter:drop-shadow(0 8px 10px rgba(212,29,61,.4));transition:transform .25s cubic-bezier(.22,.8,.2,1),filter .25s}
+.bl-bot-fab:hover{transform:translateY(-2px) scale(1.06);filter:drop-shadow(0 12px 14px rgba(212,29,61,.5))}
+.bl-bot-fab:active{transform:scale(.96)}
+.bl-bot-fab:focus-visible{outline:3px solid rgba(212,29,61,.35);outline-offset:4px;border-radius:18px}
+.bl-bot-fab .bm{width:56px;height:60px}
+/* small label: shows for a few seconds when the page opens, and on hover */
+.bl-bot-hint{position:absolute;right:62px;bottom:16px;padding:6px 11px;border-radius:12px 12px 4px 12px;background:var(--bl-navy);color:#fff;font:600 12px "DM Sans",sans-serif;white-space:nowrap;
+  opacity:0;transform:translateX(6px);pointer-events:none;transition:opacity .2s,transform .2s;animation:blHint 6s .8s both}
+.bl-bot-fab:hover .bl-bot-hint,.bl-bot-fab:focus-visible .bl-bot-hint{opacity:1;transform:none;animation:none}
+.bl-bot.open .bl-bot-hint{display:none}
+@keyframes blHint{0%{opacity:0;transform:translateX(6px)}8%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(6px)}}
+
+/* ---------- the character (used in the button, the header and the welcome screen) ---------- */
+.bm{display:block;overflow:visible}
+.bm-body{fill:url(#blMascotGr)}
+.bm-shine{fill:#fff;opacity:.28}
+.bm-band{fill:none;stroke:#1c1d2a;stroke-width:3.2;stroke-linecap:round}
+.bm-cup{fill:#1c1d2a}
+.bm-dot{fill:#ff5d78}
+.bm-eye{fill:#fff}
+.bm-pupils{fill:#1b1c28}
+.bm-mouth{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.bm-arm{fill:none;stroke:#1c1d2a;stroke-width:2.2;stroke-linecap:round}
+.bm-ring{fill:none;stroke:#ff5d78;stroke-width:1}
+/* the movement: float, blink, look around, the mic pulses, tilt on hover, look up while thinking */
+.bm-all{transform-origin:24px 30px;animation:bmFloat 3s ease-in-out infinite;transition:transform .25s}
+.bm-eyes{transform-origin:24px 29px;animation:bmBlink 4.2s infinite}
+.bm-pupils{transition:transform .25s;animation:bmLook 7s ease-in-out infinite}
+.bm-mic{transform-origin:41px 33px;animation:bmBob 3s ease-in-out infinite}
+.bm-ring{animation:bmPulse 1.8s ease-out infinite}
+.bm-mouth{transition:d .2s}
+.bl-bot-fab:hover .bm-all{animation:none;transform:translateY(-3px) rotate(-6deg)}
+.bl-bot-fab:hover .bm-mouth{d:path("M19 36q5 5.5 10 0")}
+.bl-bot.thinking .bm-pupils{animation:none;transform:translateY(-1.4px)}
+.bl-bot.thinking .bm-ring{animation-duration:.9s}
+@keyframes bmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes bmBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes bmLook{0%,28%,100%{transform:translateX(0)}34%,58%{transform:translateX(1.4px)}64%,88%{transform:translateX(-1.4px)}}
+@keyframes bmBob{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg)}}
+@keyframes bmPulse{0%{r:1.6;opacity:.9}100%{r:5.2;opacity:0}}
 
 /* ---------- the window ---------- */
-.bl-bot-panel{position:absolute;right:0;bottom:70px;width:min(460px,calc(100vw - 32px));height:min(660px,calc(100vh - 110px));
+.bl-bot-panel{position:absolute;right:0;bottom:72px;width:min(460px,calc(100vw - 32px));height:min(660px,calc(100vh - 110px));
   display:flex;flex-direction:column;background:#fff;border-radius:26px;overflow:hidden;
   box-shadow:0 2px 6px rgba(20,18,40,.06),0 30px 70px rgba(20,18,40,.28);border:1px solid rgba(255,255,255,.6);outline:1px solid rgba(20,18,40,.06);
   transform-origin:100% 100%;animation:blIn .28s cubic-bezier(.22,.8,.2,1)}
@@ -43,9 +72,9 @@
 .bl-bot-ecg path,.as-think path{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .bl-bot-ecg .base,.as-think .base{stroke-opacity:.16;stroke-width:1.4}
 .bl-bot-ecg .run,.as-think .run{stroke-width:2;stroke-dasharray:130 390;animation:blEcg 2.8s linear infinite;filter:drop-shadow(0 0 3px currentColor)}
-.bl-bot-avatar{position:relative;flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
-  background:linear-gradient(150deg,var(--bl-red-2),#a80f2c);box-shadow:0 8px 22px rgba(212,29,61,.45),inset 0 1px 0 rgba(255,255,255,.25);animation:blBeat 1.4s ease-in-out infinite}
-.bl-bot-avatar svg{width:20px;height:20px;fill:#fff}
+.bl-bot-avatar{position:relative;flex:none;width:44px;height:46px;display:grid;place-items:center;filter:drop-shadow(0 6px 10px rgba(212,29,61,.5))}
+.bl-bot-avatar .bm{width:44px;height:46px}
+.bl-bot-avatar .bm-band,.bl-bot-avatar .bm-cup,.bl-bot-avatar .bm-arm{stroke:#0d0e16}.bl-bot-avatar .bm-cup{fill:#0d0e16}
 .bl-bot-title{flex:1;min-width:0;position:relative}
 .bl-bot-title b{display:block;font:800 16px/1.2 Manrope,"DM Sans",sans-serif;letter-spacing:-.3px}
 .bl-bot-title b span{color:#ff7d93}
@@ -74,7 +103,6 @@
 /* ---------- small screens: nearly full screen ---------- */
 @media (max-width:520px){
   .bl-bot{right:14px;bottom:14px}
-  .bl-bot-fab-text{display:none}.bl-bot-fab{padding:0 8px}
   .bl-bot-panel{position:fixed;left:10px;right:10px;bottom:10px;top:10px;width:auto;height:auto;border-radius:22px}
   .bl-bot.open .bl-bot-fab{display:none}
 }

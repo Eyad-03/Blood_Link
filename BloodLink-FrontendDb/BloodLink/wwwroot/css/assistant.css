@@ -26,9 +26,8 @@
 
 /* ---------- welcome screen ---------- */
 .as-welcome{text-align:center;padding:10px 2px 4px;animation:blIn .3s cubic-bezier(.22,.8,.2,1)}
-.as-welcome-mark{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:20px;margin-bottom:10px;
-  background:linear-gradient(150deg,var(--bl-red-2),#a80f2c);box-shadow:0 12px 28px rgba(212,29,61,.4),inset 0 1px 0 rgba(255,255,255,.3);animation:blBeat 1.4s ease-in-out infinite}
-.as-welcome-mark svg{width:27px;height:27px;fill:#fff}
+.as-welcome-mark{display:inline-block;width:88px;height:94px;margin-bottom:6px;filter:drop-shadow(0 12px 16px rgba(212,29,61,.4))}
+.as-welcome-mark .bm{width:88px;height:94px}
 .as-welcome h3{margin:0;font:800 21px/1.2 Manrope,"DM Sans",sans-serif;letter-spacing:-.5px}
 .as-welcome .ar{margin:3px 0 6px;font-size:14px;color:var(--bl-red);font-weight:600}
 .as-welcome p{margin:0 auto;max-width:340px;color:var(--bl-muted);font-size:12.8px;line-height:1.55}

@@ -47,6 +47,20 @@
     lock: I('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>')
   };
 
+  // The assistant character: a blood drop with eyes, a headset and a microphone (animated with CSS, see chatbot.css).
+  // The gradient is defined once in the page (#blMascotGr) so every copy can use it.
+  const MASCOT = `<svg class="bm" viewBox="0 0 48 52" aria-hidden="true"><g class="bm-all">
+    <path class="bm-body" d="M24 3C24 3 8.5 19.5 8.5 30.5a15.5 15.5 0 0031 0C39.5 19.5 24 3 24 3z"/>
+    <path class="bm-shine" d="M17 24c-2 3-2.8 6-2.2 9 .2-3.4 1.6-6.4 4-9z"/>
+    <path class="bm-band" d="M8 29C8 12.5 40 12.5 40 29"/>
+    <rect class="bm-cup" x="4.4" y="25" width="6.4" height="10.5" rx="3.2"/><rect class="bm-cup" x="37.2" y="25" width="6.4" height="10.5" rx="3.2"/>
+    <circle class="bm-dot" cx="7.6" cy="30.2" r="1.3"/><circle class="bm-dot" cx="40.4" cy="30.2" r="1.3"/>
+    <g class="bm-eyes"><ellipse class="bm-eye" cx="18.3" cy="29" rx="3.7" ry="4.4"/><ellipse class="bm-eye" cx="29.7" cy="29" rx="3.7" ry="4.4"/>
+      <g class="bm-pupils"><circle cx="18.6" cy="29.6" r="1.9"/><circle cx="30" cy="29.6" r="1.9"/></g></g>
+    <path class="bm-mouth" d="M21 36.3q3 2.6 6 0"/>
+    <g class="bm-mic"><path class="bm-arm" d="M41 35.5c0 5-4 7.6-8.6 7.6"/><circle class="bm-dot" cx="31.6" cy="43.1" r="2.1"/><circle class="bm-ring" cx="31.6" cy="43.1" r="1.6"/></g>
+  </g></svg>`;
+
   const QUICK = isAdmin
     ? [["shield", "What is waiting for me today?", "Pending items"], ["chart", "Monthly report", "This month vs last"], ["cash", "Payments summary", "30% / 70% split"],
        ["drop", "Which blood types have a shortage?", "Supply vs demand"], ["alert", "Any suspicious activity?", "Signals to check"]]
@@ -65,7 +79,7 @@
     <section class="bl-bot-panel" role="dialog" aria-label="BloodLink data assistant" hidden>
       <header class="bl-bot-head">
         <svg class="bl-bot-ecg" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="${ECG}"/><path class="run" d="${ECG}"/></svg>
-        <span class="bl-bot-avatar" aria-hidden="true">${DROP}</span>
+        <span class="bl-bot-avatar" aria-hidden="true">${MASCOT}</span>
         <div class="bl-bot-title"><b>Blood<span>Link</span> Assistant</b><small><i class="live"></i>${isAdmin ? "Admin console · live data" : "Hospital portal · live data"}</small></div>
         <button class="bl-bot-icon-btn" type="button" data-bot-clear title="New chat" aria-label="New chat">${ICON.reset}</button>
         <button class="bl-bot-icon-btn" type="button" data-bot-close aria-label="Close">${ICON.close}</button>
@@ -78,8 +92,9 @@
       <p class="bl-bot-note">${ICON.lock}${isAdmin ? "Read-only · numbers come from the database" : "Numbers come from the database · changes need your Confirm"}</p>
     </section>
     <button class="bl-bot-fab" type="button" aria-label="Open BloodLink data assistant">
-      <span class="bl-bot-fab-mark">${DROP}</span><span class="bl-bot-fab-text">Ask BloodLink</span>
-    </button>`;
+      ${MASCOT}<span class="bl-bot-hint">Ask BloodLink</span>
+    </button>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="blMascotGr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5d78"/><stop offset="1" stop-color="#b5122f"/></linearGradient></defs></svg>`;
   document.body.appendChild(root);
 
   const panel = root.querySelector(".bl-bot-panel");
@@ -282,7 +297,7 @@
   function welcomeHtml() {
     const cards = QUICK.map(([ic, q, hint]) => `<button type="button" class="as-q" data-q="${esc(q)}" dir="auto"><span class="as-q-ico">${ICON[ic]}</span><span><b>${esc(q)}</b><small>${esc(hint)}</small></span></button>`).join("");
     return `<div class="as-welcome">
-      <span class="as-welcome-mark">${DROP}</span>
+      <span class="as-welcome-mark">${MASCOT}</span>
       <h3>How can I help${isAdmin ? "" : ", " + esc((user.name || "").split(" ")[0] || "")}?</h3>
       <p class="ar" dir="rtl">كيف أقدر أساعدك؟</p>
       <p>${isAdmin ? "I read the whole BloodLink data: users, institutions, payments, requests and reports." : "I read your hospital's data: stock, appointments, requests, donations, halls and ads. I can also approve or decline appointments, after your Confirm."}</p>
@@ -298,7 +313,7 @@
   /* ---------- ask the server ---------- */
   async function ask(question) {
     if (busy || !question.trim()) return;
-    busy = true; sendBtn.disabled = true;
+    busy = true; sendBtn.disabled = true; root.classList.add("thinking");
     if (!messages.length) body.innerHTML = "";   // remove the welcome screen
     messages.push({ role: "user", content: question.trim() });
     addBubble("user", question.trim());
@@ -319,7 +334,7 @@
       bubble.textContent = err.message;
       messages.pop();   // forget the question that failed
     } finally {
-      busy = false; sendBtn.disabled = false; input.focus();
+      busy = false; sendBtn.disabled = false; root.classList.remove("thinking"); input.focus();
     }
   }
 
