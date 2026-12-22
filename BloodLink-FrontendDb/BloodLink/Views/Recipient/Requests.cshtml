@@ -44,72 +44,43 @@
 </header>
 <script src="/js/nav.js" asp-append-version="true"></script>
 
-  <main class="page">
-    <section class="welcome reveal">
+  <main class="page rq-page">
+    <!-- Page title + main button -->
+    <section class="rq-head">
       <div>
         <span class="eyebrow"><i></i> REQUEST TRACKER</span>
-        <h1>Every request. <span class="hero-highlight">Every chance to save a life.</span></h1>
-        <p>Stay in control of your donor conversations with a clear, real-time view of every request and its next step.</p>
+        <h1>My requests</h1>
+        <p>Pick a request to see its progress and contact the donor.</p>
       </div>
+      <a class="rq-cta" href="/Donor/Search">＋ Find a donor</a>
     </section>
 
-    <section class="summary-grid reveal" aria-label="Request overview">
-      <article class="summary-card"><span class="summary-icon red">⌁</span><div><small>Total requests</small><strong id="totalCount">3</strong><em>All requests you have sent</em></div></article>
-      <article class="summary-card"><span class="summary-icon amber">◷</span><div><small>Waiting for response</small><strong id="pendingCount">1</strong><em>Donors have not responded yet</em></div></article>
-      <article class="summary-card"><span class="summary-icon green">✓</span><div><small>Accepted</small><strong id="acceptedCount">1</strong><em>Donors agreed to help</em></div></article>
-      <article class="summary-card"><span class="summary-icon blue">↗</span><div><small>Completed</small><strong id="completedCount">1</strong><em>Requests marked as completed</em></div></article>
-    </section>
+    <!-- Short safety note (replaces the old big "Need blood urgently?" card) -->
+    <p class="rq-urgent"><b>♥ Need blood urgently?</b> Contact your hospital or local emergency services first. Do not rely only on an online request. <a href="#" id="emergencyInfo">Emergency guidance ↗</a></p>
 
-    <section class="content-grid reveal">
-      <div class="requests-panel glass-panel">
-        <div class="panel-heading">
-          <div><span class="eyebrow">YOUR ACTIVITY</span><h2>Request activity <span class="count-badge" id="visibleCount">3</span></h2><p>View status updates and contact donors when a request is accepted.</p></div>
-          <label class="search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search donor or request ID"></label>
-        </div>
-        <div class="filters">
-          <div class="tabs" role="group" aria-label="Filter requests">
-            <button class="tab active" data-filter="All">All requests <span id="allTabCount">3</span></button>
-            <button class="tab" data-filter="Pending">Pending</button>
-            <button class="tab" data-filter="Accepted">Accepted</button>
-            <button class="tab" data-filter="Declined">Declined</button>
-            <button class="tab" data-filter="Completed">Completed</button>
+    <!-- Left: list of requests / Right: details of the selected request -->
+    <section class="rq-grid" id="rqGrid">
+      <div class="rq-list-card">
+        <div class="rq-tools">
+          <label class="rq-search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search donor or request ID"></label>
+          <div class="rq-tabs" role="group" aria-label="Filter requests">
+            <button class="rq-tab active" data-filter="All">All <em data-rq-count="All">0</em></button>
+            <button class="rq-tab" data-filter="Pending">Pending <em data-rq-count="Pending">0</em></button>
+            <button class="rq-tab" data-filter="Accepted">Accepted <em data-rq-count="Accepted">0</em></button>
+            <button class="rq-tab" data-filter="Declined">Declined <em data-rq-count="Declined">0</em></button>
+            <button class="rq-tab" data-filter="Completed">Completed <em data-rq-count="Completed">0</em></button>
           </div>
-          <label class="sort-label">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          <label class="rq-sort">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
         </div>
-        <div class="request-list" id="requestList"></div>
-        <div class="pager hidden" id="pager"></div>
+        <div class="rq-list" id="requestList"></div>
         <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
+        <div class="pager hidden" id="pager"></div>
       </div>
 
-      <aside class="side-column">
-        <section class="help-card">
-          <div class="help-icon">♥</div><h3>Need blood urgently?</h3>
-          <p>If this is a medical emergency, contact your hospital or local emergency services immediately. Do not rely only on an online request.</p>
-          <a href="#" id="emergencyInfo">Emergency guidance <span>↗</span></a>
-        </section>
-        <section class="timeline-card">
-          <span class="eyebrow">THE PROCESS</span><h3>Your request journey</h3>
-          <div class="journey">
-            <div class="journey-step done"><span>✓</span><div><b>Send request</b><small>Your request is delivered to the donor.</small></div></div>
-            <div class="journey-step current"><span>2</span><div><b>Wait for a response</b><small>The donor can accept or decline.</small></div></div>
-            <div class="journey-step"><span>3</span><div><b>Coordinate safely</b><small>If accepted, contact the donor to coordinate through the hospital.</small></div></div>
-            <div class="journey-step"><span>4</span><div><b>Mark as completed</b><small>Update the request after the donation is completed.</small></div></div>
-          </div>
-        </section>
-        <section class="privacy-card"><span class="privacy-icon">✦</span><div><b>Your privacy matters</b><p>Only share personal details with trusted people and coordinate donation through a licensed medical facility.</p></div></section>
-      </aside>
+      <article class="rq-panel" id="detailPanel" aria-live="polite"></article>
     </section>
     <footer class="page-footer"><span>© 2026 BloodLink</span><span class="footer-promise"><b>♥</b> Every second can save a life</span><span class="demo-label"><i></i> Demo environment</span></footer>
   </main>
-
-  <div class="modal-backdrop hidden" id="detailsModal">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
-      <button class="close-modal" data-close="detailsModal" aria-label="Close">×</button>
-      <span class="eyebrow">REQUEST DETAILS</span><h2 id="detailsTitle">Request details</h2>
-      <div id="detailsContent"></div>
-      <div class="modal-actions"><button class="outline-btn" data-close="detailsModal">Close</button><button class="primary-btn hidden" id="completeBtn">Mark as completed</button></div>
-    </section>
-  </div>
 
   <div class="modal-backdrop hidden" id="contactModal">
     <section class="modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
