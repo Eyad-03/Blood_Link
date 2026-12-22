@@ -45,7 +45,7 @@ function stepperHTML(status) {
     }).join("") + `</div>`;
 }
 
-function renderRequests() {
+function renderRequests(animate = true) {
     const all = readRequests();
     /* the number next to each tab (All, Pending, ...) */
     document.querySelectorAll("[data-rq-count]").forEach(el => {
@@ -62,6 +62,7 @@ function renderRequests() {
     /* If nothing is selected (or the selected one is filtered out), select the first request of this page */
     if (!rows.some(r => r.id === selectedRequestId)) selectedRequestId = pageRows[0]?.id ?? null;
 
+    $("requestList").classList.toggle("no-anim", !animate);   // no entry animation when you only click another request
     $("requestList").innerHTML = pageRows.map((r, index) => `
     <button type="button" class="rq-item ${r.id === selectedRequestId ? "on" : ""}" data-select="${escapeHTML(r.id)}" style="animation-delay:${Math.min(index * 60, 240)}ms">
       <span class="rq-av">${initialsOf(r)}</span>
@@ -186,7 +187,7 @@ $("requestList").addEventListener("click", e => {
     const item = e.target.closest("[data-select]");
     if (!item) return;
     selectedRequestId = item.dataset.select;
-    renderRequests();
+    renderRequests(false);
     $("rqGrid").classList.add("show-panel");
     if (window.matchMedia("(max-width: 980px)").matches) $("rqGrid").scrollIntoView({ behavior: "smooth", block: "start" });
 });
@@ -206,7 +207,6 @@ $("detailPanel").addEventListener("click", async e => {
 document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
 $("contactModal").addEventListener("click", e => { if (e.target === $("contactModal")) closeModal("contactModal"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach(m => closeModal(m.id)); });
-$("emergencyInfo").addEventListener("click", e => { e.preventDefault(); showToast("For emergencies, contact your hospital or local emergency services immediately."); });
 loadRequests();
 
 

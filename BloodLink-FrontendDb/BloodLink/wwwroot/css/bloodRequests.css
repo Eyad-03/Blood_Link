@@ -3559,37 +3559,18 @@ body {
         box-shadow: 0 14px 26px rgba(217,30,59,.34)
     }
 
-.rq-urgent {
-    margin: 0 0 20px;
-    padding: 11px 16px;
-    border-radius: 14px;
-    background: linear-gradient(100deg,#fff4f6,#fff);
-    border: 1px solid #ffd9e0;
-    color: #6b5560;
-    font-size: 12.5px;
-    line-height: 1.5
-}
-
-    .rq-urgent b {
-        color: var(--red)
-    }
-
-    .rq-urgent a {
-        color: var(--red);
-        font-weight: 800;
-        white-space: nowrap
-    }
-
 .rq-grid {
     scroll-margin-top: 90px;
     display: grid;
-    grid-template-columns: 430px minmax(0,1fr);
+    grid-template-columns: 450px minmax(0,1fr);
     gap: 20px;
-    align-items: start
+    align-items: stretch   /* both boxes always have the same height */
 }
 
 /* ----- left card: tools + list ----- */
 .rq-list-card {
+    display: flex;
+    flex-direction: column;
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 20px;
@@ -3694,6 +3675,10 @@ body {
     display: grid;
     gap: 4px;
     padding: 4px 0
+}
+
+.rq-list.no-anim .rq-item {
+    animation: none
 }
 
 .rq-item {
@@ -3820,6 +3805,7 @@ body {
 }
 
 .rq-list-card .pager {
+    margin-top: auto;   /* page buttons stay at the bottom of the box */
     padding: 12px 10px 12px;
     justify-content: center
 }
@@ -3835,8 +3821,7 @@ body {
 
 /* ----- right card: details panel ----- */
 .rq-panel {
-    position: sticky;
-    top: 96px;
+    position: relative;
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 22px;
