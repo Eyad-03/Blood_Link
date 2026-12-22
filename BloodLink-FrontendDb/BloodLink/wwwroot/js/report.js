@@ -42,7 +42,7 @@ function readForm(){
     category:get("category"),related:get("related"),
     title:get("title"),body:get("body"),
     priority:get("priority")||"medium",
-    attachments:files.map(f=>f.name)
+    attachments:files.map(f=>f.name)   // only for the ticket preview; the files themselves are sent by saveReport
   };
 }
 function updateTicket(){
@@ -113,8 +113,12 @@ drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 
 /* ---------- Saving ---------- */
 // POST /api/reports — returns the saved report (with its id).
+// It is sent as a form (FormData) because it carries the files.
 async function saveReport(d){
-  return await Api.post("/api/reports",{...d,attachments:d.attachments.slice(0,MAX_FILES)});
+  const fd=new FormData();
+  ["from","role","email","category","related","title","body","priority"].forEach(k=>fd.append(k,d[k]));
+  files.slice(0,MAX_FILES).forEach(f=>fd.append("files",f));
+  return await Api.post("/api/reports",fd);
 }
 
 /* ---------- Events ---------- */

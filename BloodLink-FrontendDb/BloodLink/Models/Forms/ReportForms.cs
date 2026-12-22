@@ -11,6 +11,6 @@ namespace BloodLink.Models.Forms
         public string Title { get; set; } = "";
         public string Body { get; set; } = "";
         public string Priority { get; set; } = "medium";   // low | medium | high
-        public List<string> Attachments { get; set; } = new();
+        public List<IFormFile> Files { get; set; } = new();   // the screenshots / documents (optional, up to 5)
     }
 }

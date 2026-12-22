@@ -24,6 +24,14 @@ namespace BloodLink.Helpers
             [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         };
 
+        // "Report an issue" attachments: screenshots, PDF, Word and short videos.
+        public static readonly Dictionary<string, string> ReportTypes = new(HallBookingTypes)
+        {
+            [".gif"] = "image/gif",
+            [".webp"] = "image/webp",
+            [".mp4"] = "video/mp4"
+        };
+
         public static string Root(IWebHostEnvironment env)
         {
             return Path.Combine(env.ContentRootPath, "App_Data", "uploads");

@@ -208,10 +208,26 @@ namespace BloodLink.Controllers
         {
             var list = db.Reports.Include(r => r.Attachments)
                 .OrderByDescending(r => r.CreatedAt).ToList();
-            return Json(list.Select(ReportsController.ToJson));
+            return Json(list.Select(r => ReportsController.ToJson(r, env)));
         }
 
-        // action: read | review | resolve | reopen
+        // Opens a file that was sent with a report (screenshot, PDF...). Only admins can do this.
+        [HttpGet("/api/admin/reports/attachments/{id}")]
+        public IActionResult ReportFile(int id)
+        {
+            var file = db.ReportAttachments.Find(id);
+            if (file == null) return Error("The file was not found.", 404);
+
+            string fullPath = UploadStorage.FullPath(env, file.FilePath);
+            if (!System.IO.File.Exists(fullPath)) return Error("The file is missing on the server.", 404);
+
+            string ext = Path.GetExtension(fullPath).ToLower();
+            return PhysicalFile(fullPath, UploadStorage.ReportTypes.GetValueOrDefault(ext, "application/octet-stream"));
+        }
+
+        // The admin only reads reports: "read" marks one as read, "unread" puts it back.
+        //   read   → IsRead = true and Status = Resolved (so it leaves the "Unread" list)
+        //   unread → IsRead = false and Status = New
         [HttpPut("/api/admin/reports/{id}")]
         public IActionResult DecideReport(int id, [FromBody] AdminDecisionForm form)
         {
@@ -221,24 +237,16 @@ namespace BloodLink.Controllers
             if (form.Action == "read")
             {
                 report.IsRead = true;
-            }
-            else if (form.Action == "review")
-            {
-                report.Status = ReportStatus.InReview;
-                LogAdminAction($"Started reviewing report {id}", "clock", "#bd7c12");
-            }
-            else if (form.Action == "resolve")
-            {
-                if (string.IsNullOrWhiteSpace(form.Note)) return Error("Add a short resolution note before resolving.");
                 report.Status = ReportStatus.Resolved;
-                report.Response = form.Note;
                 report.ResolvedAt = DateTime.UtcNow;
-                LogAdminAction($"Resolved report {id}", "check", "#13895f");
+                LogAdminAction($"Marked report {id} as read", "check", "#13895f");
             }
-            else if (form.Action == "reopen")
+            else if (form.Action == "unread")
             {
-                report.Status = ReportStatus.InReview;
-                LogAdminAction($"Reopened report {id}", "clock", "#bd7c12");
+                report.IsRead = false;
+                report.Status = ReportStatus.New;
+                report.ResolvedAt = null;
+                LogAdminAction($"Marked report {id} as unread", "clock", "#bd7c12");
             }
             else return Error("Unknown action.");
 

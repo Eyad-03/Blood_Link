@@ -64,7 +64,8 @@ const userPill=u=>u._src==="org"?accountPill(u.status):`<span class="status-pill
 const accountPill=s=>`<span class="status-pill ${s==="Pending"?"pending":s==="Active"?"active":"rejected"}">${s==="Pending"?"Pending review":esc(s)}</span>`;
 const BOOKING_CLASS={"Pending approval":"pending","Approved":"approved","Paid":"paid","Completed":"completed","Rejected":"rejected"};
 const bookingPill=s=>`<span class="status-pill ${BOOKING_CLASS[s]||"pending"}">${esc(s)}</span>`;
-const reportPill=s=>`<span class="status-pill ${s==="New"?"new":s==="In review"?"review":"resolved"}">${esc(s)}</span>`;
+// The admin only reads reports: "Resolved" in the database = Read, everything else = Unread.
+const reportPill=s=>s==="Resolved"?`<span class="status-pill resolved">Read</span>`:`<span class="status-pill new">Unread</span>`;
 const prioTag=p=>`<span class="prio ${p}">${p[0].toUpperCase()+p.slice(1)} priority</span>`;
 // Bookings still in progress (the conference supervisor handles them — the admin only watches).
 const bookingNeedsAction=b=>b.status==="Pending approval"||b.status==="Approved"||b.status==="Paid";
@@ -119,7 +120,7 @@ function pendingItems(){
  return [
   ...c.pendingAcc.map(a=>({kind:"account",id:a.id,title:a.name,sub:`${a.type} · ${a.city} · ${a.docs.length}/3 documents`,at:a.registeredAt})),
   // (Hall bookings are not here: the conference supervisor handles them.)
-  ...c.openReports.filter(r=>r.status==="New").map(r=>({kind:"report",id:r.id,title:r.title,sub:`${r.category} · from ${r.from}`,at:r.createdAt}))
+  ...c.openReports.map(r=>({kind:"report",id:r.id,title:r.title,sub:`${r.category} · from ${r.from}`,at:r.createdAt}))
  ].sort((a,b)=>new Date(a.at)-new Date(b.at));
 }
 
@@ -197,7 +198,7 @@ function userDrawer(u){
   <section class="drawer-section"><h3>Activity</h3><div class="info-grid">
    <div><span>Donations</span><b>${Number(u.donations)||0}</b></div><div><span>Last active</span><b>${u.lastActive?timeAgo(u.lastActive):"—"}</b></div>
    <div><span>Joined</span><b>${fmtDate(u.joinedAt)}</b></div><div><span>Reports filed</span><b>${rel.length}</b></div></div></section>
-  ${rel.length?`<section class="drawer-section"><h3>Reports from this user <small>click to open</small></h3><div class="doc-list">${rel.map(r=>`<div class="doc-row link" data-open="report" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="doc-ic">${ICON.report}</span><div><b>${esc(r.title)}</b><small>${esc(r.id)} · ${esc(r.status)}</small></div></div>`).join("")}</div></section>`:""}
+  ${rel.length?`<section class="drawer-section"><h3>Reports from this user <small>click to open</small></h3><div class="doc-list">${rel.map(r=>`<div class="doc-row link" data-open="report" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="doc-ic">${ICON.report}</span><div><b>${esc(r.title)}</b><small>${esc(r.id)} · ${r.status==="Resolved"?"Read":"Unread"}</small></div></div>`).join("")}</div></section>`:""}
   ${suspended?`<section class="drawer-section"><div class="final-banner no"><span>${ICON.x}</span><div><b>Account suspended</b><br>${esc(u.suspendReason||"No reason recorded.")}${u.suspendedAt?` · ${timeAgo(u.suspendedAt)}`:""}</div></div></section>`
    :`<section class="drawer-section"><h3>Suspension reason <small>required to suspend</small></h3><textarea class="note-field" id="decisionNote" placeholder="e.g. Fake appointment requests, abusive messages…"></textarea></section>`}
   <div style="height:20px"></div>`;
@@ -261,35 +262,34 @@ function renderReports(){
  document.querySelectorAll("#reportTabs [data-count]").forEach(b=>{const f=b.dataset.count;b.textContent=f==="open"?reports.filter(r=>r.status!=="Resolved").length:reports.filter(r=>r.status===f).length});
  const list=reports.filter(r=>(reportFilter==="open"?r.status!=="Resolved":r.status===reportFilter)&&(!q||[r.title,r.from,r.category,r.id,r.related,r.body].some(v=>String(v).toLowerCase().includes(q))))
   .sort((a,b)=>({high:0,medium:1,low:2}[a.priority]-{high:0,medium:1,low:2}[b.priority])||new Date(b.createdAt)-new Date(a.createdAt));
- $("reportList").innerHTML=list.map(r=>`<button class="report-item ${r.id===activeReport?"active":""}" data-report="${esc(r.id)}"><span class="r-ic ${r.priority}">${CAT_ICON[r.category]||ICON.flag}</span><div><div class="r-top"><b>${esc(r.title)}</b><time>${timeAgo(r.createdAt)}</time></div><p>${esc(r.from)} · ${esc(r.body)}</p><div class="r-tags">${reportPill(r.status)}${prioTag(r.priority)}</div></div>${r.read?"":'<span class="unread-dot"></span>'}</button>`).join("")
+ $("reportList").innerHTML=list.map(r=>`<button class="report-item ${r.id===activeReport?"active":""}" data-report="${esc(r.id)}"><span class="r-ic ${r.priority}">${CAT_ICON[r.category]||ICON.flag}</span><div><div class="r-top"><b>${esc(r.title)}</b><time>${timeAgo(r.createdAt)}</time></div><p>${esc(r.from)} · ${esc(r.body)}</p><div class="r-tags">${reportPill(r.status)}${prioTag(r.priority)}</div></div>${r.status==="Resolved"?"":'<span class="unread-dot"></span>'}</button>`).join("")
   ||'<div class="list-empty">No reports in this view.</div>';
  const r=reports.find(x=>x.id===activeReport);
  $("reportDetail").innerHTML=r?`<div class="rd-head"><span class="r-ic ${r.priority}">${CAT_ICON[r.category]||ICON.flag}</span><div><h2>${esc(r.title)}</h2><p>${esc(r.id)} · ${fmtDate(r.createdAt)} · ${timeAgo(r.createdAt)}</p><div class="rd-tags">${reportPill(r.status)}${prioTag(r.priority)}<span class="prio low">${esc(r.category)}</span></div></div></div>
   <div class="rd-body">${esc(r.body)}</div>
   <div class="rd-meta"><div><span>FROM</span><b>${esc(r.from)}</b></div><div><span>ROLE</span><b>${esc(r.role)}</b></div><div><span>RELATED TO</span><b>${esc(r.related)}</b></div></div>
-  ${r.attachments?.length?`<div class="rd-attach">${r.attachments.map(a=>`<span>📎 ${esc(a)}</span>`).join("")}</div>`:""}
-  ${r.status==="Resolved"?`<div class="rd-response"><b>Resolution sent</b>${esc(r.response||"Marked resolved.")}</div><div class="rd-actions"><button class="ghost-button" data-ract="reopen">Reopen</button></div>`
-   :`<textarea class="note-field" id="reportResponse" placeholder="Write a short resolution note for the reporter…"></textarea>
-    <div class="rd-actions">${r.status==="New"?`<button class="ghost-button" data-ract="review">Start review</button>`:""}<button class="primary-button success" data-ract="resolve">Resolve report <span>→</span></button>
-    </div>`}`
+  ${r.attachments?.length?`<div class="rd-attach">${r.attachments.map((a,i)=>`<button type="button" data-file="${i}" title="Open ${esc(a.name)}">📎 ${esc(a.name)}${a.uploaded?"":" <small>(name only)</small>"}</button>`).join("")}</div>`:""}
+  <div class="rd-actions">${r.status==="Resolved"?`<button class="ghost-button" data-ract="unread">Mark as unread</button>`:`<button class="primary-button success" data-ract="read">Mark as read <span>✓</span></button>`}</div>`
   :`<div class="empty-detail"><span>${ICON.inbox}</span><b>Select a report</b><small>Pick a report from the list to read and act on it.</small></div>`;
 }
 function openReport(id){
  const r=reports.find(x=>x.id===id);if(!r)return;
- activeReport=id;if(!r.read){r.read=true;Api.put(`/api/admin/reports/${encodeURIComponent(id)}`,{action:"read"}).catch(()=>{})}
+ activeReport=id;   // it is marked as read only when the admin presses "Mark as read"
  renderReports();const d=$("reportDetail");d.classList.remove("swap");void d.offsetWidth;d.classList.add("swap");
  if(window.innerWidth<980)d.scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:"start"});
 }
 $("reportList").addEventListener("click",e=>{const b=e.target.closest("[data-report]");if(b)openReport(b.dataset.report)});
 $("reportDetail").addEventListener("click",async e=>{
- const b=e.target.closest("[data-ract]");if(!b)return;const r=reports.find(x=>x.id===activeReport);if(!r)return;
- const act=b.dataset.ract,note=$("reportResponse")?.value.trim();
- if(act==="resolve"&&!note){shakeField($("reportResponse"),"Add a short resolution note before resolving.");return}
- // PUT /api/admin/reports/{id}  { action: review | resolve | reopen, note }
- try{await Api.put(`/api/admin/reports/${encodeURIComponent(r.id)}`,{action:act,note})}catch(err){toast(err.message);return}
- if(act==="review")toast(`${r.id} moved to In review.`);
- if(act==="resolve"){bloodBurst("#13895f");toast(`${r.id} resolved.`)}
- if(act==="reopen")toast(`${r.id} reopened.`);
+ const r=reports.find(x=>x.id===activeReport);if(!r)return;
+ // a file sent with the report → open it
+ const f=e.target.closest("[data-file]");
+ if(f){openReportFile(r.attachments[+f.dataset.file],r.from);return}
+ const b=e.target.closest("[data-ract]");if(!b)return;
+ const act=b.dataset.ract;
+ // PUT /api/admin/reports/{id}  { action: read | unread }
+ try{await Api.put(`/api/admin/reports/${encodeURIComponent(r.id)}`,{action:act})}catch(err){toast(err.message);return}
+ if(act==="read"){bloodBurst("#13895f");toast(`${r.id} marked as read.`)}
+ if(act==="unread")toast(`${r.id} marked as unread.`);
  await loadAll();
 });
 
@@ -381,6 +381,20 @@ async function openBookingDoc(d,owner){
   :blob.type==="application/pdf"?`<iframe src="${docUrl}" title="${esc(d.label)}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:12px"></iframe>`
   :`<p class="hint">This file type cannot be shown in the browser. Download it to open it.</p>`;
  $("docSheet").innerHTML=`<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(d.fileName)}</small></div><h4>${esc(d.label)}</h4><p>Sent by <b>${esc(owner)}</b></p>${view}<div style="display:flex;gap:10px;margin-top:16px"><a class="ghost-button" href="${docUrl}" download="${esc(d.fileName)}">Download</a><button class="ghost-button" id="closeDoc">Close preview</button></div>`;
+ $("docModal").classList.add("open");$("docModal").setAttribute("aria-hidden","false");
+}
+/* A file sent with a report — GET /api/admin/reports/attachments/{id}. Old reports only kept the file name → demo preview. */
+async function openReportFile(a,owner){
+ if(!a.uploaded){openDoc(a.name,a.name,owner);return}
+ let blob;
+ try{blob=await Api.file(`/api/admin/reports/attachments/${a.id}`)}catch(err){toast(err.message);return}
+ if(docUrl)URL.revokeObjectURL(docUrl);
+ docUrl=URL.createObjectURL(blob);
+ const view=blob.type.startsWith("image/")?`<img src="${docUrl}" alt="${esc(a.name)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#f7f6fa">`
+  :blob.type.startsWith("video/")?`<video src="${docUrl}" controls style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video>`
+  :blob.type==="application/pdf"?`<iframe src="${docUrl}" title="${esc(a.name)}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:12px"></iframe>`
+  :`<p class="hint">This file type cannot be shown in the browser. Download it to open it.</p>`;
+ $("docSheet").innerHTML=`<div class="doc-brand"><span>♥ BloodLink</span><small style="color:var(--muted);font:600 11px 'DM Sans'">${esc(a.name)}</small></div><h4>${esc(a.name)}</h4><p>Sent with a report by <b>${esc(owner)}</b></p>${view}<div style="display:flex;gap:10px;margin-top:16px"><a class="ghost-button" href="${docUrl}" download="${esc(a.name)}">Download</a><button class="ghost-button" id="closeDoc">Close preview</button></div>`;
  $("docModal").classList.add("open");$("docModal").setAttribute("aria-hidden","false");
 }
 function closeDoc(){$("docModal").classList.remove("open");$("docModal").setAttribute("aria-hidden","true")}
