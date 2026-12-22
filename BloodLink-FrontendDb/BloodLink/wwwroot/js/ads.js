@@ -85,10 +85,6 @@
      <li>${A.ICONS.phone}<div><small>Contact</small><b>${esc(a.phone)}</b></div></li>
      ${a.booking?`<li class="note">${A.ICONS.clock}<div><small>Booking</small><b>Booking by phone is required — slots may be limited.</b></div></li>`:""}
     </ul>
-    <div class="dlg-actions">
-     <a class="btn primary" href="tel:${esc(a.phone.replace(/[^\d+]/g,""))}">${A.ICONS.phone} Call to ${a.booking?"book":"ask"}</a>
-
-    </div>
     <p class="dlg-legal">Sponsored listing by ${esc(a.hospital)}. Please confirm details with the hospital before visiting.</p>
    </div>`;
   bumpViews(id);
