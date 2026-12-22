@@ -1,5 +1,6 @@
 /* BloodLink — My appointments (donor side).
    Builds on donorRequests.css (topbar, page width, toast). */
+main.page{padding-bottom:64px}   /* space under the box, so it does not touch the end of the page */
 .my-head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px}
 .my-head h1{margin:0;font:800 clamp(26px,2.6vw,32px)/1.2 Manrope,sans-serif;letter-spacing:-.025em}
 .my-head p{margin:4px 0 0;color:#667085;font-size:15px}
