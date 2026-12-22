@@ -1,4 +1,12 @@
 const $ = id => document.getElementById(id);
+/* The page buttons live in <div id="pager"> (Views/Recipient/Requests.cshtml).
+   If the page does not have it yet (for example the view was not rebuilt), create it so the list still works. */
+if (!$("pager")) {
+    const pagerBox = document.createElement("div");
+    pagerBox.id = "pager";
+    pagerBox.className = "pager hidden";
+    $("requestList").after(pagerBox);
+}
 Api.requireLogin(["Recipient"]);
 
 /* Requests come from the server: GET /api/requests/sent (Controllers/Api/RequestsController.cs) */
