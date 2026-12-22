@@ -45,7 +45,9 @@ const STATUS = { Pending: ["pending", "Awaiting approval"], Approved: ["accepted
 const form = $("bookingForm");
 let facilityId = "";
 let restUntil = "";   // yyyy-MM-dd when the donor may donate again ("" = not resting) — from /api/profile
-let calYear = new Date().getFullYear(), calMonth = new Date().getMonth();   // month shown in the calendar
+let weekStart = "";   // first day shown in the week strip (yyyy-MM-dd)
+let step = 0;         // 0 place, 1 day and time, 2 details, 3 health, 4 review, 5 sent
+let sending = false;  // true while the request is on its way, so it is not sent twice
 const val = n => (form.elements[n]?.value ?? "").trim();
 const radio = n => form.querySelector(`input[name="${n}"]:checked`)?.value || "";
 
@@ -57,57 +59,95 @@ function renderFacilities() {
 }
 function renderTimes() {
   const box = $("apSlots"), keep = $("apTime").value, f = facilityById(facilityId);
-  if (!f) { box.innerHTML = '<p class="bk-empty">Choose a place first to see its times.</p>'; $("apTime").value = ""; return; }
+  if (!f) { box.innerHTML = ""; $("apTime").value = ""; return; }
   const [oh, om] = f.open.split(":").map(Number), [ch, cm] = f.close.split(":").map(Number);
-  let mins = oh * 60 + om; const end = ch * 60 + cm - 30, out = [];
-  for (; mins <= end; mins += 30) { const t = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`; out.push(`<button type="button" class="bk-slot${t === keep ? " sel" : ""}" aria-pressed="${t === keep}" data-time="${t}">${fmtTime(t)}</button>`) }
-  box.innerHTML = out.join("");
-  if (!out.some(x => x.includes(`data-time="${keep}"`))) $("apTime").value = "";
+  const times = []; for (let m = oh * 60 + om; m <= ch * 60 + cm - 30; m += 30) times.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  if (!times.includes(keep)) $("apTime").value = "";   // the new center is closed at the old time
+  const group = (title, list) => list.length ? `<h2>${title}</h2><div class="bk-slots">${list.map(t => `<button type="button" class="bk-slot${t === keep ? " sel" : ""}" aria-pressed="${t === keep}" data-time="${t}">${fmtTime(t)}</button>`).join("")}</div>` : "";
+  box.innerHTML = group("Morning", times.filter(t => t < "12:00")) + group("Afternoon", times.filter(t => t >= "12:00"));
 }
 
-/* ---------- calendar (Sunday first; Fridays and out-of-range days are greyed out) ---------- */
+/* ---------- week strip: 7 days at a time; closed days can't be clicked ---------- */
+function resetWeek() {
+  const { min, max } = dateRange();
+  weekStart = restUntil > min && restUntil <= max ? restUntil : min;   // resting donor: start at the first day he can book
+}
 function renderCalendar() {
-  const sel = $("apDate").value, { min, max } = dateRange(), first = new Date(calYear, calMonth, 1);
-  const days = new Date(calYear, calMonth + 1, 0).getDate();
-  const monthName = first.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const prevOk = ymd(new Date(calYear, calMonth, 0)) >= min, nextOk = ymd(new Date(calYear, calMonth + 1, 1)) <= max;
-  let cells = ["S", "M", "T", "W", "T", "F", "S"].map(d => `<span class="cal-h">${d}</span>`).join("");
-  for (let i = 0; i < first.getDay(); i++) cells += '<span class="cal-x"></span>';
-  for (let n = 1; n <= days; n++) {
-    const d = ymd(new Date(calYear, calMonth, n)), bad = !!dateProblem(d);
-    cells += bad ? `<span class="cal-d off">${n}</span>` : `<button type="button" class="cal-d ok${d === sel ? " sel" : ""}" aria-pressed="${d === sel}" data-day="${d}">${n}</button>`;
+  const sel = $("apDate").value, { min, max } = dateRange(), last = addDays(weekStart, 6);
+  const month = d => parseDay(d).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  let days = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i), x = parseDay(d), bad = !!dateProblem(d);
+    days += `<button type="button" class="bk-day${d === sel ? " sel" : ""}" data-day="${d}" aria-pressed="${d === sel}"${bad ? " disabled" : ""}>${x.toLocaleDateString("en-GB", { weekday: "short" })}<b>${x.getDate()}</b></button>`;
   }
-  $("apCal").innerHTML = `<div class="cal-head"><b>${monthName}</b><span><button type="button" class="cal-nav" data-cal-nav="-1"${prevOk ? "" : " disabled"} aria-label="Previous month">‹</button><button type="button" class="cal-nav" data-cal-nav="1"${nextOk ? "" : " disabled"} aria-label="Next month">›</button></span></div><div class="cal-grid">${cells}</div>`;
+  $("apCal").innerHTML = `<div class="bk-week-head"><h2>${month(weekStart) === month(last) ? month(last) : parseDay(weekStart).toLocaleDateString("en-GB", { month: "long" }) + " – " + month(last)}</h2>
+    <span><button type="button" data-week="-7" aria-label="Previous week"${weekStart <= min ? " disabled" : ""}>‹</button><button type="button" data-week="7" aria-label="Next week"${last >= max ? " disabled" : ""}>›</button></span></div>
+    <div class="bk-week">${days}</div>`;
 }
-/* ---------- progress: which tiles are done? ---------- */
-function setChip(id, done, text) { const c = $(id); c.textContent = done ? "✓ " + text : text; c.className = "bk-chip" + (done ? " done" : ""); }
-function detailsDone() { return !!val("name") && /^[+\d][\d\s-]{6,}$/.test(val("phone")) && !!val("type") && val("age") !== "" && val("weight") !== ""; }
-function healthLeft() { return ["well", "meds", "travel", "procedure"].filter(n => !radio(n)).length; }
-function renderProgress(e) {
-  const f = facilityById(facilityId), d = val("date"), t = val("time"), left = healthLeft();
-  setChip("chipWhere", !!f, f ? "Done" : "Choose one");
-  setChip("chipDay", !!d, d ? shortDay(d) : "Choose a day");
-  setChip("chipTime", !!t, t ? fmtTime(t) : "Choose a time");
-  setChip("chipDetails", detailsDone(), detailsDone() ? "Done" : "Not finished");
-  setChip("eligChip", !left, left ? `${left} left` : "Done");
-  if (e.state === "blocked" || (!left && e.state === "review")) { $("eligChip").textContent = ELIG_LABEL[e.state]; $("eligChip").className = "bk-chip " + e.state; }
 
-  const done = [!!f, !!d, !!t, detailsDone(), !left].filter(Boolean).length;
-  $("heroCount").textContent = `${done}/5`;
-  $("heroRing").style.setProperty("--p", done * 20 + "%");
-  const first = (val("name") || Api.getUser()?.name || "").split(" ")[0], who = first ? `, ${first}` : "";
-  let title = `Ready to donate${who}?`, text = "Fill the tiles, then send when all five are ticked.";
-  if (restUntil && restUntil > todayStr()) { title = `Time to rest${who}`; text = `You donated recently. You can book a day from ${fmtDate(restUntil)}.`; }
-  if (e.state === "blocked") { title = "You can't book right now"; text = e.blockers[0]; }
-  else if (done === 5) { title = `You're all set${who}`; text = e.state === "review" ? "The center will review your health answers before approving." : "Check your booking, then send it."; }
-  $("heroTitle").textContent = title; $("heroText").textContent = text;
-
-  // dark tile: what the donor has picked so far
-  const when = [d && parseDay(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" }), t && fmtTime(t)].filter(Boolean).join(", ");
-  const rest = [f && `${f.name}, ${f.city}`, val("name"), val("type")].filter(Boolean).join(" · ");
-  $("bookSummary").innerHTML = `<h2>${when || "Your booking"}</h2><p>${esc(rest) || "Your choices show up here."}</p>`;
-}
+/* ---------- steps ---------- */
+const STEP_NAMES = ["Place", "Day and time", "Your details", "Health check", "Review and send"];
+const NEXT_LABELS = ["Continue to day and time", "Continue to your details", "Continue to health check", "Review booking", "Send booking request"];
+const DROP_LEVELS = [206, 168, 132, 96, 58, -30];   // how high the drop is filled in each step (smaller = fuller)
 const shortDay = s => parseDay(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const firstName = () => { const n = (val("name") || Api.getUser()?.name || "").split(" ")[0]; return n && n[0].toUpperCase() + n.slice(1); };
+
+/* What is missing in step n? Returns [message, field to focus], or null when the step is complete. */
+function stepProblem(n) {
+  const el = form.elements;
+  if (n === 0) return facilityById(facilityId) ? null : ["Please choose a hospital or donation center."];
+  if (n === 1) {
+    if (!val("date")) return ["Please choose a day."];
+    if (dateProblem(val("date"))) return [dateProblem(val("date"))];
+    return val("time") ? null : ["Please choose a time."];
+  }
+  if (n === 2) {
+    if (!val("name")) return ["Please enter your full name.", el.name];
+    if (!/^[+\d][\d\s-]{6,}$/.test(val("phone"))) return ["Please enter a valid phone number.", el.phone];
+    if (!val("type")) return ["Please select your blood type.", el.type];
+    if (val("email") && !/^\S+@\S+\.\S+$/.test(val("email"))) return ["Please enter a valid email address.", el.email];
+    if (val("age") === "") return ["Please enter your age.", el.age];
+    if (val("weight") === "") return ["Please enter your weight.", el.weight];
+    const e = evaluate(); return e.blockers.length ? [e.blockers[0]] : null;   // too young, too light, donated recently…
+  }
+  if (n === 3) return evaluate().answered ? null : ["Please answer all four questions."];
+  if (n === 4) return el.consent.checked ? null : ["Please confirm that your answers are true.", el.consent];
+  return null;
+}
+/* Show step n (and move the keyboard focus to its title) */
+function goTo(n, focus = true) {
+  step = n;
+  document.querySelectorAll("[data-step]").forEach(x => { x.hidden = Number(x.dataset.step) !== n; });
+  $("formError").hidden = true;
+  $("stepButtons").hidden = n === 5;
+  $("backBtn").hidden = n === 0;
+  $("submitBtn").textContent = NEXT_LABELS[n] || "";
+  renderSteps();
+  if (!focus) return;
+  document.querySelector(`[data-step="${n}"] h1`).focus({ preventScroll: true });
+  if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+/* Left side (drop + list of steps) and the review table */
+function renderSteps() {
+  const f = facilityById(facilityId), d = val("date"), t = val("time"), e = evaluate();
+  const health = { ok: "Looks eligible", review: "The center will review your answers" }[e.state] || "";
+  const picked = [f?.name, d && t && `${shortDay(d)}, ${fmtTime(t)}`, [val("name"), val("type")].filter(Boolean).join(", "), health];
+  if (step < 5) {   // after sending, keep showing what was sent
+    [...$("stepList").children].forEach((li, i) => { li.querySelector("small").textContent = i < step ? picked[i] || "" : ""; });
+    const rows = [f && `${f.name}, ${f.city}`, d && t && `${parseDay(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${fmtTime(t)}`, [val("name"), val("type"), val("phone")].filter(Boolean).join(", "), health];
+    $("bookSummary").innerHTML = rows.map((r, i) => `<div><dt>${STEP_NAMES[i]}</dt><dd>${esc(r)}</dd><button type="button" data-go="${i}" aria-label="Change ${STEP_NAMES[i].toLowerCase()}">Change</button></div>`).join("");
+  }
+  [...$("stepList").children].forEach((li, i) => {
+    li.className = i < step ? "done" : i === step ? "now" : "";
+    li.querySelector("i").textContent = i < step ? "✓" : i + 1;
+    const b = li.querySelector("button"); b.disabled = step === 5 || i >= step;   // you can only go back from here
+    if (i === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+  });
+  $("dropFill").style.transform = `translateY(${DROP_LEVELS[step]}px)`;
+  $("dropTitle").textContent = step === 5 ? "The drop is full" : "Every step fills the drop";
+  $("stepCount").textContent = step === 5 ? "All done" : `Step ${step + 1} of 5`;
+  $("stepName").textContent = STEP_NAMES[step] || "Request sent";
+}
 function refreshPicks() { renderCalendar(); renderTimes(); updateDateHint(); renderEligibility(); }
 
 function dateRange() { const min = addDays(todayStr(), 1); return { min, max: addDays(todayStr(), BOOK_AHEAD_DAYS) } }
@@ -122,7 +162,7 @@ function dateProblem(d) {
 }
 function updateDateHint() {
   const { max } = dateRange(), d = val("date"), p = dateProblem(d), el = $("dateHint");
-  el.textContent = p || `Closed on Fridays. You can book up to ${fmtDate(max)}.`;
+  el.textContent = p || (restUntil > todayStr() ? `You donated recently. You can book a day from ${fmtDate(restUntil)}.` : `Closed on Fridays. You can book up to ${fmtDate(max)}.`);
   el.classList.toggle("bad", !!p);
 }
 
@@ -153,7 +193,6 @@ function evaluate() {
   if (blockers.length) state = "blocked"; else if (answered) state = flags.length ? "review" : "ok";
   return { state, blockers, flags, answered };
 }
-const ELIG_LABEL = { idle: "Not checked yet", ok: "Looks eligible", review: "Needs hospital review", blocked: "Not eligible right now" };
 function renderEligibility() {
   const e = evaluate();
   const out = [];
@@ -165,34 +204,28 @@ function renderEligibility() {
   else if (e.state === "blocked") head = "<b>You can't book right now.</b><p>Please check the following:</p>";
   const box = $("eligResult"); box.dataset.state = e.state; box.hidden = e.state === "idle" && !out.length;
   box.innerHTML = head + (out.length ? `<ul>${out.join("")}</ul>` : "");
-  $("submitBtn").disabled = e.state === "blocked";
-  $("submitBtn").title = e.state === "blocked" ? "Fix the eligibility issues first" : "";
-  renderProgress(e);
+  renderSteps();
   return e;
 }
 
 /* ---------- submit ---------- */
 function fail(msg, el) {
   const box = $("formError"); box.textContent = msg; box.hidden = false;
-  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   el?.focus?.({ preventScroll: true });
 }
+/* The red button: "Continue" in steps 1 to 4, "Send" in the last one */
 async function submitBooking(ev) {
   ev.preventDefault();
+  if (sending || step === 5) return;
   $("formError").hidden = true;
-  const f = facilityById(facilityId);
-  if (!f) return fail("Please choose a hospital or donation center.");
-  if (!val("name")) return fail("Please enter your full name.", form.elements.name);
-  if (!/^[+\d][\d\s-]{6,}$/.test(val("phone"))) return fail("Please enter a valid phone number.", form.elements.phone);
-  if (val("email") && !/^\S+@\S+\.\S+$/.test(val("email"))) return fail("Please enter a valid email address.", form.elements.email);
-  if (!val("type")) return fail("Please select your blood type.", form.elements.type);
-  if (!val("date")) return fail("Please choose your preferred date.", form.elements.date);
-  const dp = dateProblem(val("date")); if (dp) return fail(dp, form.elements.date);
-  if (!val("time")) return fail("Please choose your preferred time.", form.elements.time);
-  const e = evaluate();
-  if (e.blockers.length) return fail(e.blockers[0]);
-  if (!e.answered) return fail("Please answer every eligibility question.");
-  if (!form.elements.consent.checked) return fail("Please confirm that your answers are true.", form.elements.consent);
+  const last = step;
+  for (let n = 0; n <= last; n++) {   // earlier steps are checked again, in case something changed
+    const problem = stepProblem(n);
+    if (problem) { if (n !== step) goTo(n); return fail(...problem); }
+  }
+  if (step < 4) return goTo(step + 1);
+  const f = facilityById(facilityId), e = evaluate();
   const data = {
     facilityId: f.id,
     donor: { name: val("name"), phone: val("phone"), email: val("email"), type: val("type") },
@@ -205,22 +238,31 @@ async function submitBooking(ev) {
   };
   // POST /api/appointments — the server returns the saved appointment.
   let rec;
+  sending = true; $("submitBtn").disabled = true; $("submitBtn").textContent = "Sending…";
   try { rec = await Api.post("/api/appointments", data); }
-  catch (err) { return fail(err.message); }
+  catch (err) { $("submitBtn").textContent = NEXT_LABELS[4]; return fail(err.message); }
+  finally { sending = false; $("submitBtn").disabled = false; }
   all.unshift(rec);
   write(DRAFT_KEY, { name: rec.donor.name, phone: rec.donor.phone, email: rec.donor.email, type: rec.donor.type, age: rec.eligibility.age, weight: rec.eligibility.weight, lastDonation: rec.eligibility.lastDonation });
-  resetFormAfterSubmit();
+  const who = firstName();
+  $("sentTitle").textContent = who ? `Request sent, ${who}` : "Request sent";
+  $("sentText").textContent = `${f.name} will review it. The confirmed time shows up in your appointments below.`;
+  goTo(5);
   render();
-  toast(`Request ${rec.id} sent to ${f.name}. You'll see the confirmed time here.`);
-  setTimeout(() => $("myAppointments").scrollIntoView({ behavior: "smooth", block: "start" }), 120);
-  setTimeout(() => document.querySelector(`[data-ap="${CSS.escape(rec.id)}"]`)?.classList.add("flash"), 400);
 }
-function resetFormAfterSubmit() {
+/* Start a new booking from the first step (or from step n when the center is already known) */
+function startAgain(id = "", n = 0) {
   form.reset(); $("apDate").value = ""; $("apTime").value = "";   // hidden fields are not cleared by reset()
-  facilityId = "";
-  calYear = new Date().getFullYear(); calMonth = new Date().getMonth();
+  facilityId = id; resetWeek();
   document.querySelectorAll(".bk-follow").forEach(i => i.hidden = true);
-  renderFacilities(); applyDraft(); refreshPicks();
+  applyDraft(); applyProfile(); renderFacilities(); refreshPicks(); goTo(n);
+}
+/* Fill in what the profile knows, only where the donor has not typed anything */
+let profile = null;
+function applyProfile() {
+  if (!profile) return;
+  ["name", "phone"].forEach(k => { if (!val(k) && profile[k]) form.elements[k].value = profile[k]; });
+  if (!val("type") && profile.bloodType) form.elements.type.value = profile.bloodType;
 }
 function applyDraft() {
   const d = read(DRAFT_KEY, null); if (!d) return;
@@ -263,23 +305,11 @@ function card(a) {
     <div class="ap-card-top"><span class="ap-fac-icon">${a.facilityType === "Hospital" ? "✚" : "♥"}</span><div><b>${esc(a.facilityName)}</b><small>${esc(a.facilityType)} · ${esc(a.facilityCity || "")} · <span class="ap-id">${esc(a.id)}</span></small></div><span class="status ${cls}">${label}</span></div>
     ${body}${meta}${actions ? `<div class="ap-card-actions">${actions}</div>` : ""}</article>`;
 }
-/* Small tile: the next confirmed visit, or else the newest request still waiting */
-function renderNext() {
-  const t = todayStr(), list = mine();
-  const a = list.filter(x => x.status === "Approved" && x.confirmedDate >= t).sort((x, y) => (x.confirmedDate + x.confirmedTime).localeCompare(y.confirmedDate + y.confirmedTime))[0]
-    || list.find(x => x.status === "Pending");
-  $("seeAll").hidden = !list.length;
-  if (!a) { $("nextAppointment").innerHTML = '<p class="bk-empty">Nothing coming up. Your next visit will show here.</p>'; return; }
-  const ok = a.status === "Approved", [cls, label] = STATUS[a.status];
-  $("nextAppointment").innerHTML = `<div class="bk-next"><span class="ap-fac-icon">${a.facilityType === "Hospital" ? "✚" : "♥"}</span><div><b>${esc(a.facilityName)}</b><small>${shortDay(ok ? a.confirmedDate : a.requestedDate)}, ${fmtTime(ok ? a.confirmedTime : a.requestedTime)}</small></div></div>
-    <div class="bk-next-foot"><span class="status ${cls}">${label}</span>${ok ? `<button type="button" class="small-btn" data-cal="${esc(a.id)}">Add to calendar</button>` : ""}</div>`;
-}
 function render() {
   const list = mine();
   $("listCount").textContent = list.length;
   $("apList").innerHTML = list.map(card).join("");
   $("apEmpty").classList.toggle("hidden", list.length > 0);
-  renderNext();
   notifyChanges(list);
 }
 function notifyChanges(list) {
@@ -297,13 +327,18 @@ function notifyChanges(list) {
 /* ---------- events ---------- */
 $("facilityList").addEventListener("change", e => {
   if (e.target.name !== "facility") return;
-  facilityId = e.target.value; renderFacilities(); renderTimes(); renderEligibility();
+  facilityId = e.target.value; $("formError").hidden = true; renderFacilities(); renderTimes(); renderEligibility();
   $("facilityList").querySelector("input:checked")?.focus();
 });
-/* calendar: pick a day / change month; time buttons: pick a time */
+/* week strip: pick a day / change week; time buttons: pick a time */
 $("apCal").addEventListener("click", e => {
-  const nav = e.target.closest("[data-cal-nav]");
-  if (nav) { const d = new Date(calYear, calMonth + Number(nav.dataset.calNav), 1); calYear = d.getFullYear(); calMonth = d.getMonth(); renderCalendar(); return; }
+  const week = e.target.closest("[data-week]");
+  if (week) {
+    const { min } = dateRange(), next = addDays(weekStart, Number(week.dataset.week));
+    weekStart = next < min ? min : next; renderCalendar();
+    ($("apCal").querySelector(`[data-week="${week.dataset.week}"]:not(:disabled)`) || $("apCal").querySelector("[data-week]:not(:disabled)"))?.focus();
+    return;
+  }
   const day = e.target.closest("[data-day]");
   if (day) { $("apDate").value = day.dataset.day; $("formError").hidden = true; renderCalendar(); updateDateHint(); renderEligibility(); $("apCal").querySelector(".sel")?.focus(); }
 });
@@ -311,6 +346,10 @@ $("apSlots").addEventListener("click", e => {
   const b = e.target.closest("[data-time]"); if (!b) return;
   $("apTime").value = b.dataset.time; $("formError").hidden = true; renderTimes(); renderEligibility(); $("apSlots").querySelector(".sel")?.focus();
 });
+/* "Change" buttons, the list of steps, Back, and "Book another donation" */
+form.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) goTo(Number(b.dataset.go)); });
+$("backBtn").addEventListener("click", () => goTo(step - 1));
+$("bookAgain").addEventListener("click", () => startAgain());
 form.addEventListener("input", e => {
   $("formError").hidden = true; renderEligibility();
 });
@@ -334,24 +373,19 @@ document.addEventListener("click", e => {
     return;
   }
   const re = e.target.closest("[data-rebook]");
-  if (re) { facilityId = re.dataset.rebook; renderFacilities(); renderTimes(); renderEligibility(); $("bookingForm").scrollIntoView({ behavior: "smooth", block: "start" }) }
+  if (re) startAgain(re.dataset.rebook, facilityById(re.dataset.rebook) ? 1 : 0);
 });
 
 /* ---------- init ---------- */
 (function init() {
   $("apLast").max = todayStr();
-  renderFacilities(); applyDraft(); refreshPicks(); render();
+  resetWeek(); renderFacilities(); applyDraft(); refreshPicks(); goTo(0, false); render();
   // Load the hospitals list and my appointments from the server.
   Api.get("/api/facilities").then(list => { FACILITIES = list; renderFacilities(); renderTimes(); renderEligibility(); }).catch(err => toast(err.message));
-  // Fill in what we already know about the donor, and block the rest period in the calendar.
+  // Fill in what we already know about the donor, and close the days when he still has to rest.
   Api.get("/api/profile").then(p => {
-    if (!val("name") && p.name) form.elements.name.value = p.name;
-    if (!val("phone") && p.phone) form.elements.phone.value = p.phone;
-    if (!val("type") && p.bloodType) form.elements.type.value = p.bloodType;
-    restUntil = p.availableAgainOn || "";
-    // resting donor: open the calendar on the first month he can book
-    if (restUntil > todayStr() && restUntil <= dateRange().max) { const d = parseDay(restUntil); calYear = d.getFullYear(); calMonth = d.getMonth(); }
-    refreshPicks();
+    profile = p; restUntil = p.availableAgainOn || "";
+    applyProfile(); resetWeek(); refreshPicks();
   }).catch(() => { });
   loadAppointments();
   if (location.hash === "#my") setTimeout(() => $("myAppointments").scrollIntoView(), 50);

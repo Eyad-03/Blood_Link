@@ -44,79 +44,105 @@
 <script src="/js/nav.js" asp-append-version="true"></script>
 
 <main class="page">
-  <!-- The page is a grid of tiles. Each tile has a small chip (id="chip...") that shows if it is done. -->
+  <!-- Booking in 5 steps. Only one <section data-step> is visible at a time (see goTo() in donorAppointments.js). -->
   <form id="bookingForm" class="bk" novalidate>
-    <!-- the calendar and the time buttons fill these two hidden fields -->
+    <!-- the day and time buttons fill these two hidden fields -->
     <input type="hidden" name="date" id="apDate">
     <input type="hidden" name="time" id="apTime">
 
-    <section class="bk-hero" id="bkHero">
-      <div><h1 id="heroTitle">Book your donation</h1><p id="heroText">Fill the tiles, then send your request.</p></div>
-      <div class="bk-ring" id="heroRing"><b id="heroCount">0/5</b></div>
-    </section>
+    <!-- LEFT: the drop fills up a little with every step -->
+    <aside class="bk-side">
+      <h2 id="dropTitle">Every step fills the drop</h2>
+      <svg class="bk-drop" viewBox="0 0 200 256" aria-hidden="true">
+        <defs><clipPath id="dropShape"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></clipPath></defs>
+        <g clip-path="url(#dropShape)">
+          <rect width="200" height="256" fill="#8a1028"/>
+          <g id="dropFill">
+            <path class="bk-wave back" d="M-200 0q50 16 100 0t100 0t100 0t100 0t100 0V300H-200Z" fill="#ffb9c4"/>
+            <path class="bk-wave" d="M-200 8q50 -14 100 0t100 0t100 0t100 0t100 0V300H-200Z" fill="#fff"/>
+          </g>
+        </g>
+        <path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z" fill="none" stroke="#fff" stroke-width="6"/>
+      </svg>
+      <p class="bk-count"><b id="stepCount">Step 1 of 5</b><span id="stepName">Place</span></p>
+      <ol class="bk-steps" id="stepList">
+        <li><button type="button" data-go="0"><i>1</i><span>Place<small></small></span></button></li>
+        <li><button type="button" data-go="1"><i>2</i><span>Day and time<small></small></span></button></li>
+        <li><button type="button" data-go="2"><i>3</i><span>Your details<small></small></span></button></li>
+        <li><button type="button" data-go="3"><i>4</i><span>Health check<small></small></span></button></li>
+        <li><button type="button" data-go="4"><i>5</i><span>Review and send<small></small></span></button></li>
+      </ol>
+    </aside>
 
-    <section class="bk-tile bk-mine">
-      <div class="bk-head"><h2>My appointments</h2><a href="#myAppointments" id="seeAll">See all</a></div>
-      <div id="nextAppointment"></div>
-    </section>
+    <!-- RIGHT: the current step -->
+    <div class="bk-main">
+      <section data-step="0">
+        <h1 tabindex="-1">Where do you want to donate?</h1>
+        <p>Pick the center that suits you.</p>
+        <div class="bk-places" id="facilityList" role="radiogroup" aria-label="Hospital or center"></div>
+      </section>
 
-    <section class="bk-tile bk-third">
-      <div class="bk-head"><h2>Where</h2><span class="bk-chip" id="chipWhere"></span></div>
-      <div class="bk-places" id="facilityList" role="radiogroup" aria-label="Hospital or center"></div>
-    </section>
+      <section data-step="1" hidden>
+        <h1 tabindex="-1">When can you come?</h1>
+        <p>The center confirms this time, or suggests another.</p>
+        <div id="apCal"></div>
+        <p class="bk-hint" id="dateHint"></p>
+        <div id="apSlots"></div>
+      </section>
 
-    <section class="bk-tile bk-third">
-      <div class="bk-head"><h2>Day</h2><span class="bk-chip" id="chipDay"></span></div>
-      <div id="apCal"></div>
-      <p class="bk-hint" id="dateHint"></p>
-    </section>
+      <section data-step="2" hidden>
+        <h1 tabindex="-1">Tell us about you</h1>
+        <p>We filled in what we already know about you.</p>
+        <div class="bk-fields">
+            <label><span>Full name</span><input name="name" required maxlength="60" autocomplete="name" placeholder="e.g. Lina Khalil"></label>
+            <label><span>Phone number</span><input name="phone" required maxlength="20" autocomplete="tel" inputmode="tel" placeholder="07X XXX XXXX"></label>
+            <label><span>Blood type</span><select name="type" required><option value="">Select blood type</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select></label>
+            <label><span>Email <small>optional</small></span><input name="email" type="email" maxlength="80" autocomplete="email" placeholder="you@@example.com"></label>
+            <label><span>Age <small>years</small></span><input name="age" type="number" min="1" max="120" inputmode="numeric" required placeholder="e.g. 28"></label>
+            <label><span>Weight <small>kg</small></span><input name="weight" type="number" min="20" max="250" inputmode="decimal" required placeholder="e.g. 70"></label>
+            <label><span>Last donation <small>empty if never</small></span><input name="lastDonation" id="apLast" type="date"></label>
+            <label><span>Notes <small>optional</small></span><input name="notes" maxlength="200" placeholder="e.g. I can only come after work"></label>
+          </div>
+      </section>
 
-    <section class="bk-tile bk-third">
-      <div class="bk-head"><h2>Time</h2><span class="bk-chip" id="chipTime"></span></div>
-      <div class="bk-slots" id="apSlots"></div>
-      <p class="bk-hint">The center confirms this time, or suggests another.</p>
-    </section>
+      <section data-step="3" hidden>
+        <h1 tabindex="-1">A quick health check</h1>
+        <p>Answer honestly. This protects you and the patient.</p>
+          <div class="bk-questions">
+              <fieldset class="bk-q" data-good="yes"><legend>Do you feel healthy today? <small>no fever, cold or infection</small></legend>
+                <div class="bk-yn"><label><input type="radio" name="well" value="yes" required><span>Yes</span></label><label><input type="radio" name="well" value="no"><span>No</span></label></div></fieldset>
+              <fieldset class="bk-q" data-good="no"><legend>Are you taking any medication? <small>antibiotics, blood thinners, acne medicine…</small></legend>
+                <div class="bk-yn"><label><input type="radio" name="meds" value="yes" required><span>Yes</span></label><label><input type="radio" name="meds" value="no"><span>No</span></label></div>
+                <input class="bk-follow" name="medsDetail" maxlength="80" placeholder="Which medication?" aria-label="Which medication?" hidden></fieldset>
+              <fieldset class="bk-q" data-good="no"><legend>Travelled outside Jordan? <small>in the last 3 months</small></legend>
+                <div class="bk-yn"><label><input type="radio" name="travel" value="yes" required><span>Yes</span></label><label><input type="radio" name="travel" value="no"><span>No</span></label></div>
+                <input class="bk-follow" name="travelDetail" maxlength="80" placeholder="Which countries, and when?" aria-label="Which countries, and when?" hidden></fieldset>
+              <fieldset class="bk-q" data-good="no"><legend>Tattoo, piercing, surgery or dental work? <small>in the last 6 months</small></legend>
+                <div class="bk-yn"><label><input type="radio" name="procedure" value="yes" required><span>Yes</span></label><label><input type="radio" name="procedure" value="no"><span>No</span></label></div></fieldset>
+          </div>
+          <div class="ap-result" id="eligResult" role="status" aria-live="polite" hidden></div>
+      </section>
 
-    <section class="bk-tile bk-full">
-      <div class="bk-head"><h2>Your details</h2><span class="bk-chip" id="chipDetails"></span></div>
-      <div class="bk-fields">
-        <label><span>Full name</span><input name="name" required maxlength="60" autocomplete="name" placeholder="e.g. Lina Khalil"></label>
-        <label><span>Phone number</span><input name="phone" required maxlength="20" autocomplete="tel" inputmode="tel" placeholder="07X XXX XXXX"></label>
-        <label><span>Blood type</span><select name="type" required><option value="">Select blood type</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>I don't know</option></select></label>
-        <label><span>Email <small>optional</small></span><input name="email" type="email" maxlength="80" autocomplete="email" placeholder="you@@example.com"></label>
-        <label><span>Age <small>years</small></span><input name="age" type="number" min="1" max="120" inputmode="numeric" required placeholder="e.g. 28"></label>
-        <label><span>Weight <small>kg</small></span><input name="weight" type="number" min="20" max="250" inputmode="decimal" required placeholder="e.g. 70"></label>
-        <label><span>Last donation <small>empty if never</small></span><input name="lastDonation" id="apLast" type="date"></label>
-        <label><span>Notes <small>optional</small></span><input name="notes" maxlength="200" placeholder="e.g. I can only come after work"></label>
-      </div>
-    </section>
-
-    <section class="bk-tile bk-health">
-      <div class="bk-head"><h2>Health check</h2><span class="bk-chip" id="eligChip"></span></div>
-      <div class="bk-questions">
-          <fieldset class="bk-q" data-good="yes"><legend>Do you feel healthy today? <small>no fever, cold or infection</small></legend>
-            <div class="bk-yn"><label><input type="radio" name="well" value="yes" required><span>Yes</span></label><label><input type="radio" name="well" value="no"><span>No</span></label></div></fieldset>
-          <fieldset class="bk-q" data-good="no"><legend>Are you taking any medication? <small>antibiotics, blood thinners, acne medicine…</small></legend>
-            <div class="bk-yn"><label><input type="radio" name="meds" value="yes" required><span>Yes</span></label><label><input type="radio" name="meds" value="no"><span>No</span></label></div>
-            <input class="bk-follow" name="medsDetail" maxlength="80" placeholder="Which medication?" aria-label="Which medication?" hidden></fieldset>
-          <fieldset class="bk-q" data-good="no"><legend>Travelled outside Jordan? <small>in the last 3 months</small></legend>
-            <div class="bk-yn"><label><input type="radio" name="travel" value="yes" required><span>Yes</span></label><label><input type="radio" name="travel" value="no"><span>No</span></label></div>
-            <input class="bk-follow" name="travelDetail" maxlength="80" placeholder="Which countries, and when?" aria-label="Which countries, and when?" hidden></fieldset>
-          <fieldset class="bk-q" data-good="no"><legend>Tattoo, piercing, surgery or dental work? <small>in the last 6 months</small></legend>
-            <div class="bk-yn"><label><input type="radio" name="procedure" value="yes" required><span>Yes</span></label><label><input type="radio" name="procedure" value="no"><span>No</span></label></div></fieldset>
-      </div>
-      <div class="ap-result" id="eligResult" role="status" aria-live="polite" hidden></div>
-    </section>
-
-    <section class="bk-tile bk-send">
-      <div id="bookSummary"></div>
-      <div>
+      <section data-step="4" hidden>
+        <h1 tabindex="-1">Check your booking</h1>
+        <p>You can still change anything before you send it.</p>
+        <dl class="bk-review" id="bookSummary"></dl>
         <label class="bk-consent"><input type="checkbox" name="consent" required><span>My answers are true. The center makes the final decision on my eligibility.</span></label>
-        <p class="ap-error" id="formError" role="alert" hidden></p>
-        <button class="primary-btn ap-submit" id="submitBtn" type="submit">Send booking request</button>
-        <small>Demo only: no real medical advice or screening.</small>
+        <p class="bk-hint">Demo only: no real medical advice or screening.</p>
+      </section>
+
+      <section data-step="5" class="bk-sent" hidden>
+        <h1 tabindex="-1" id="sentTitle">Request sent</h1>
+        <p id="sentText"></p>
+        <div class="bk-sent-actions"><button type="button" class="bk-btn" id="bookAgain">Book another donation</button><a class="bk-btn main" href="#myAppointments">See my appointments</a></div>
+      </section>
+
+      <p class="ap-error" id="formError" role="alert" hidden></p>
+      <div class="bk-foot" id="stepButtons">
+        <button type="button" class="bk-btn" id="backBtn">Back</button>
+        <button type="submit" class="bk-btn main" id="submitBtn">Continue</button>
       </div>
-    </section>
+    </div>
   </form>
 
   <section class="requests-panel ap-list-panel" id="myAppointments">
