@@ -57,62 +57,46 @@
     </div>
   </section>
 
-  <section class="summary-grid">
-    <article class="summary-card"><span class="summary-icon red">↙</span><div><small>Total requests</small><strong id="totalCount">4</strong><em>All requests received</em></div></article>
-    <article class="summary-card"><span class="summary-icon amber">◷</span><div><small>Awaiting your response</small><strong id="pendingCount">2</strong><em>Requests needing your attention</em></div></article>
-    <article class="summary-card"><span class="summary-icon green">✓</span><div><small>Accepted</small><strong id="acceptedCount">1</strong><em>You agreed to help</em></div></article>
-    <article class="summary-card"><span class="summary-icon blue">♥</span><div><small>Completed</small><strong id="completedCount">1</strong><em>Donations marked completed</em></div></article>
+  <section class="dr-stripe" aria-label="Requests summary">
+    <div><small>Total received</small><strong id="totalCount">0</strong></div>
+    <div><small>Awaiting your response</small><strong class="amber" id="pendingCount">0</strong></div>
+    <div><small>Accepted</small><strong class="green" id="acceptedCount">0</strong></div>
+    <div><small>Declined</small><strong class="red" id="declinedCount">0</strong></div>
+    <div><small>Completed</small><strong class="blue" id="completedCount">0</strong></div>
   </section>
 
-  <section class="content-grid">
-    <section class="requests-panel">
-      <div class="panel-heading">
-        <div><span class="eyebrow">YOUR INBOX</span><h2>Requests received <span class="count-badge" id="visibleCount">4</span></h2><p>Review the blood type, urgency, and message before responding.</p></div>
-        <label class="search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search name, blood type or ID"></label>
+  <section class="dr-card">
+    <div class="dr-tools">
+      <div class="tabs" role="group" aria-label="Filter requests">
+        <button class="tab active" data-filter="All">All <span id="allTabCount">0</span></button>
+        <button class="tab" data-filter="Pending">Pending</button>
+        <button class="tab" data-filter="Accepted">Accepted</button>
+        <button class="tab" data-filter="Declined">Declined</button>
+        <button class="tab" data-filter="Completed">Completed</button>
       </div>
-      <div class="filters">
-        <div class="tabs" role="group" aria-label="Filter requests">
-          <button class="tab active" data-filter="All">All <span id="allTabCount">4</span></button>
-          <button class="tab" data-filter="Pending">Pending</button>
-          <button class="tab" data-filter="Accepted">Accepted</button>
-          <button class="tab" data-filter="Declined">Declined</button>
-          <button class="tab" data-filter="Completed">Completed</button>
-        </div>
-        <label class="sort-label">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="urgent">Urgent first</option><option value="oldest">Oldest first</option></select></label>
-      </div>
-      <div class="request-list" id="requestList"></div>
-      <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
-    </section>
+      <label class="search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search name, blood type or ID"></label>
+      <label class="sort-label">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="urgent">Urgent first</option><option value="oldest">Oldest first</option></select></label>
+    </div>
 
-    <aside class="side-column">
-      <section class="help-card">
-        <div class="help-icon">♥</div><h3>Your help matters</h3>
-        <p>A timely response can help someone find the support they need. Only accept if you feel well and are able to donate.</p>
-        <a href="#safety">Donor safety tips <span>↗</span></a>
-      </section>
-      <section class="timeline-card">
-        <span class="eyebrow">WHAT HAPPENS NEXT</span><h3>Request journey</h3>
-        <div class="journey">
-          <div class="journey-step done"><span>✓</span><div><b>Receive request</b><small>A recipient sends you a request from the donor map.</small></div></div>
-          <div class="journey-step current"><span>2</span><div><b>Respond to request</b><small>Accept or decline based on your availability.</small></div></div>
-          <div class="journey-step"><span>3</span><div><b>Coordinate safely</b><small>If accepted, coordinate through a licensed hospital.</small></div></div>
-          <div class="journey-step"><span>4</span><div><b>Confirm donation</b><small>Mark it completed only after the donation takes place.</small></div></div>
-        </div>
-      </section>
-      <section class="privacy-card" id="safety"><span class="privacy-icon">ⓘ</span><div><b>Stay safe</b><p>Never share verification codes or financial details. Confirm medical arrangements with a licensed facility.</p></div></section>
-    </aside>
+    <div class="dr-body" id="drBody">
+      <div class="dr-tablewrap">
+        <table class="dr-table" id="drTable">
+          <thead><tr><th>Requester</th><th>Blood</th><th>Priority</th><th>Status</th><th>Distance</th></tr></thead>
+          <tbody id="requestList"></tbody>
+        </table>
+        <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
+        <div class="dr-pager hidden" id="pager"></div>
+      </div>
+
+      <div class="dr-scrim" id="drScrim"></div>
+      <aside class="dr-drawer" id="drDrawer" aria-label="Request details"></aside>
+    </div>
+
+    <p class="dr-safe"><span>ⓘ</span> Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
   </section>
   <footer><span>© 2026 BloodLink</span><span>Every Second Can Save a Life <b>♥</b></span><span>Demo data</span></footer>
 </main>
 
-<div class="modal-backdrop hidden" id="detailsModal">
-  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
-    <button class="close-modal" data-close="detailsModal" aria-label="Close">×</button>
-    <span class="eyebrow">REQUEST DETAILS</span><h2 id="detailsTitle">Request details</h2>
-    <div id="detailsContent"></div>
-    <div class="modal-actions"><button class="outline-btn" data-close="detailsModal">Close</button><button class="outline-btn hidden" id="chatDetailBtn">Open chat</button><button class="outline-btn danger-btn hidden" id="declineDetailBtn">Decline request</button><button class="primary-btn hidden" id="acceptDetailBtn">Accept request</button><button class="primary-btn hidden" id="completeBtn">Mark completed</button></div>
-  </section>
-</div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/js/api.js" asp-append-version="true"></script>
 <script src="/js/chat.js" asp-append-version="true"></script>
