@@ -2435,7 +2435,8 @@ body {
         color: #3d71c6
     }
 
-    .rq-pill.declined {
+    .rq-pill.declined,
+    .rq-pill.cancelled {
         background: #fff0f2;
         color: var(--red)
     }

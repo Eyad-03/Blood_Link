@@ -1,0 +1,83 @@
+@* The window of one walk-in donor: the donor, the patient and the hospital's answer.
+   data-open = dashboard.js opens the window when the page loads. *@
+@model HospitalWalkInsViewModel
+@{
+    var r = Model.Selected!;
+    bool waiting = r.Status == BloodRequestStatus.Accepted;
+    bool missed = waiting && Model.Answer == "missed";   // "Didn't come" was pressed: ask again before saving
+}
+<dialog class="checkout appt-dialog" data-open aria-labelledby="walkInTitle">
+  <!-- One form. Every button at the end sends it to its own action. -->
+  <form class="checkout-inner" method="post" asp-action="Confirm" asp-route-id="@r.Id">
+    <header class="ap-head">
+      <div class="ap-avatar" aria-hidden="true">@Format.Initials(r.Donor.FullName)</div>
+      <div class="ap-head-text">
+        <span class="ap-kicker">Patient request · @r.Id</span>
+        <h2 id="walkInTitle">@r.Donor.FullName</h2>
+        <div class="ap-head-tags"><span class="ap-blood">@Format.Blood(r.Donor.BloodType)</span><partial name="_WalkInStatus" model="r.Status" /></div>
+      </div>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    </header>
+
+    <div class="ap-body">
+      <div class="ap-contact">
+        <a href="tel:@r.Donor.Phone"><i aria-hidden="true">☎</i><span><small>Phone</small><b>@(r.Donor.Phone ?? "—")</b></span></a>
+        <a href="mailto:@r.Donor.Email"><i aria-hidden="true">✉</i><span><small>Email</small><b>@r.Donor.Email</b></span></a>
+      </div>
+      <div class="ap-requested">
+        <i aria-hidden="true">🩸</i><span><small>Accepted the request</small><b>@Format.Friendly(r.RespondedAt!.Value)</b></span>
+      </div>
+
+      <section class="ap-card">
+        <div class="ap-card-head"><h3 class="ap-sec-title">The patient</h3><span class="priority @r.Priority.ToString().ToLower()">@r.Priority</span></div>
+        <ul class="ap-answers">
+          <li><i aria-hidden="true">✓</i><span>Patient</span><b>@r.Recipient.FullName</b></li>
+          <li><i aria-hidden="true">✓</i><span>Phone</span><b>@(r.Recipient.Phone ?? "—")</b></li>
+          <li><i aria-hidden="true">✓</i><span>Needs</span><b>@Format.Blood(r.BloodType)</b></li>
+          <li><i aria-hidden="true">✓</i><span>Request sent</span><b>@Format.Friendly(r.CreatedAt)</b></li>
+        </ul>
+      </section>
+
+      @if (missed)
+      {
+        <div class="ap-summary-done closed">The request will be closed, and the patient can ask another donor.</div>
+      }
+      else if (waiting)
+      {
+        <section class="ap-card">
+          <div class="ap-card-head"><h3 class="ap-sec-title">When you confirm the donation</h3></div>
+          <ul class="ap-answers">
+            <li><i aria-hidden="true">✓</i><span>Donation verification</span><b>A verified record is added</b></li>
+            <li><i aria-hidden="true">✓</i><span>Donor</span><b>Rests for 3 months</b></li>
+            <li><i aria-hidden="true">✓</i><span>Patient</span><b>The request becomes completed</b></li>
+          </ul>
+        </section>
+      }
+      else if (r.Status == BloodRequestStatus.Completed)
+      {
+        <div class="ap-summary-done done">The donation was confirmed on <b>@Format.Friendly(r.CompletedAt ?? r.CreatedAt)</b>.</div>
+      }
+      else
+      {
+        <div class="ap-summary-done closed">The donor didn't come, so this request is closed.</div>
+      }
+    </div>
+
+    <footer class="ap-dialog-actions">
+      @if (missed)
+      {
+        <a class="secondary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">← Back</a>
+        <button class="primary-button ap-danger-fill" asp-action="Missed" asp-route-id="@r.Id">Yes, the donor didn't come</button>
+      }
+      else if (waiting)
+      {
+        <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-answer="missed">Didn't come…</a>
+        <button class="primary-button" asp-action="Confirm" asp-route-id="@r.Id">✓ Confirm donation</button>
+      }
+      else
+      {
+        <a class="primary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search">Close</a>
+      }
+    </footer>
+  </form>
+</dialog>

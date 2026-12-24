@@ -37,6 +37,7 @@ namespace BloodLink.Controllers
                 Records = db.DonationRecords.Count(r => r.OrganizationId == id),
                 BloodRequests = HospitalExchange.Incoming(db, me).Count(r => HospitalExchange.WaitsForMe(db, r, id)),
                 Appointments = db.DonationAppointments.Count(a => a.OrganizationId == id && a.Status == AppointmentStatus.Pending),
+                WalkIns = db.BloodRequests.Count(r => r.HospitalId == id && r.Status == BloodRequestStatus.Accepted && r.RespondedAt != null),
                 HallsToPay = db.HallBookings.Count(b => b.RequestedById == CurrentUserId && b.Status == HallBookingStatus.Approved),
                 ActiveAds = db.Advertisements.Where(a => a.OrganizationId == id).ToList().Count(a => AdRules.Status(a) == "Active")
             };

@@ -1,0 +1,11 @@
+@* The coloured status of a walk-in donor. *@
+@model BloodRequestStatus
+@{
+    var (color, text) = Model switch
+    {
+        BloodRequestStatus.Completed => ("verified", "Donated"),
+        BloodRequestStatus.Cancelled => ("stopped", "Didn't come"),
+        _ => ("pending", "On the way")
+    };
+}
+<span class="status-pill @color">@text</span>

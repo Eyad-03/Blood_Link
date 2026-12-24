@@ -8,7 +8,7 @@ namespace BloodLink.Controllers
 {
     // The hospital dashboard: the first page and the hospital profile.
     // The other pages have their own controllers:
-    //   HospitalRecordsController, HospitalRequestsController, HospitalAppointmentsController,
+    //   HospitalRecordsController, HospitalRequestsController, HospitalAppointmentsController, HospitalWalkInsController,
     //   HospitalDonorsController, HallBookingsController, HospitalAdsController
     public class HospitalController : HospitalBaseController
     {

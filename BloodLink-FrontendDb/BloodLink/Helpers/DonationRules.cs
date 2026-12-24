@@ -25,6 +25,38 @@ namespace BloodLink.Helpers
             }
         }
 
+        // The donor of a blood request donated: close the request and save the donation.
+        // The caller must load request.Donor and request.Recipient, and call SaveChanges.
+        public static void CompleteRequest(BloodRequest request, BloodLinkDbContext db)
+        {
+            request.Status = BloodRequestStatus.Completed;
+            request.CompletedAt = DateTime.UtcNow;
+            db.ChatMessages.Add(new ChatMessage
+            {
+                BloodRequestId = request.Id,
+                SenderType = ChatSender.System,
+                Text = "Donation marked as completed. This conversation is now read-only."
+            });
+
+            // Appears in "Donation verification" of the hospital and on the donor's profile.
+            db.DonationRecords.Add(new DonationRecord
+            {
+                OrganizationId = request.HospitalId,
+                DonorId = request.DonorId,
+                DonorName = request.Donor.FullName,
+                DonorEmail = request.Donor.Email,
+                RecipientName = request.Recipient.FullName,
+                RecipientEmail = request.Recipient.Email,
+                BloodType = request.BloodType,
+                Units = request.Units,
+                DonationDate = Today,
+                Status = DonationRecordStatus.Verified,
+                BloodRequestId = request.Id,
+                Notes = "Blood request #" + request.Id
+            });
+            MarkDonated(request.Donor, Today);   // the donor rests for 3 months now
+        }
+
         // Is the donor still in the 3-month rest period?
         public static bool IsResting(User donor)
         {

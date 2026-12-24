@@ -42,6 +42,7 @@
     <a class="@Active("donation-records")" href="/HospitalRecords"><span><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span> Donation verification <b class="nav-count">@side.Records</b></a>
     <a class="@Active("blood-requests")" href="/HospitalRequests"><span><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span> Blood requests <b class="nav-count" hidden="@(side.BloodRequests == 0)">@side.BloodRequests</b></a>
     <a class="@Active("appointments")" href="/HospitalAppointments"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 15l2 2 3.5-3.5"/></svg></span> Appointments <b class="nav-count">@side.Appointments</b></a>
+    <a class="@Active("walk-ins")" href="/HospitalWalkIns"><span><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.2 0 2.3.3 3.3.8"/><path d="M14 18.5h6.5M18 16l2.5 2.5L18 21"/></svg></span> Walk-in donors <b class="nav-count">@side.WalkIns</b></a>
     <a class="@Active("donors")" href="/HospitalDonors"><span><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/></svg></span> Donor directory</a>
     <a class="nav-item" href="/Donor/Search"><span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span> Donor Search</a>
   </nav>

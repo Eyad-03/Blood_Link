@@ -97,7 +97,7 @@ namespace BloodLink.Controllers
             // A donor answered my request.
             var requests = db.BloodRequests
                 .Include(r => r.Donor)
-                .Where(r => r.RecipientId == CurrentUserId && r.Status != BloodRequestStatus.Pending && r.Status != BloodRequestStatus.Cancelled)
+                .Where(r => r.RecipientId == CurrentUserId && r.Status != BloodRequestStatus.Pending && r.RespondedAt != null)
                 .OrderByDescending(r => r.CreatedAt)
                 .Take(10)
                 .ToList();
@@ -108,12 +108,14 @@ namespace BloodLink.Controllers
                 if (r.Status != BloodRequestStatus.Accepted) text = $"{type} · request #{r.Id}";
                 if (r.Status == BloodRequestStatus.Declined) title = $"{donor} declined your request";
                 if (r.Status == BloodRequestStatus.Completed) title = $"Donation completed by {donor}";
+                if (r.Status == BloodRequestStatus.Cancelled) title = $"{donor} didn't come to the hospital";
+                bool bad = r.Status == BloodRequestStatus.Declined || r.Status == BloodRequestStatus.Cancelled;
 
                 items.Add(new NotificationItem
                 {
                     Id = $"sent-{r.Id}-{r.Status}",
-                    Icon = r.Status == BloodRequestStatus.Declined ? "✕" : "✓",
-                    Tone = r.Status == BloodRequestStatus.Declined ? "amber" : "green",
+                    Icon = bad ? "✕" : "✓",
+                    Tone = bad ? "amber" : "green",
                     Title = title,
                     Text = text,
                     Time = Format.Iso(r.CreatedAt),

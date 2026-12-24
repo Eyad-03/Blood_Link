@@ -6,6 +6,8 @@
     bool accepted = r.Status == BloodRequestStatus.Accepted;
     bool declined = r.Status == BloodRequestStatus.Declined;
     bool completed = r.Status == BloodRequestStatus.Completed;
+    bool cancelled = r.Status == BloodRequestStatus.Cancelled;
+    bool missed = cancelled && r.RespondedAt != null;   // accepted, then the hospital said that the donor didn't come
     string color = r.Status.ToString().ToLower();        // the CSS class of the status
     string place = string.Join(", ", new[] { r.Donor.Area, r.Donor.City }.Where(x => !string.IsNullOrEmpty(x)));
 }
@@ -29,6 +31,10 @@
     {
       <span class="rq-step bad"><i>✕</i>Declined</span>
     }
+    else if (cancelled)
+    {
+      <span class="rq-step bad"><i>✕</i>Cancelled</span>
+    }
     else
     {
       <span class="rq-step @(completed ? "done" : accepted ? "cur" : "")"><i>@(completed ? "✓" : "")</i>Accepted</span>
@@ -46,20 +52,32 @@
   <div><small>Blood type</small><b>@Format.Blood(r.BloodType)</b></div>
   <div><small>Priority</small><b>@r.Priority</b></div>
   <div><small>Hospital</small><b>@(r.Hospital?.Name ?? "Not chosen")</b></div>
-  <div><small>Status</small><b>@(pending ? "Waiting for response" : accepted ? "Request accepted" : declined ? "Request declined" : completed ? "Donation completed" : r.Status)</b></div>
+  <div><small>Status</small><b>@(pending ? "Waiting for response" : accepted ? "Request accepted" : declined ? "Request declined" : completed ? "Donation completed" : missed ? "The donor didn't come" : "Request cancelled")</b></div>
 </div>
 
 @if (pending)
 {
   <div class="rq-msg pending">Your request has been sent. The donor has not responded yet. You can wait for their reply or send requests to other available donors.</div>
 }
-@if (accepted)
+@if (accepted && r.HospitalId != null)
+{
+  <div class="rq-msg accepted">The donor accepted your request, and the hospital is expecting them. The hospital confirms the donation when the donor arrives.</div>
+}
+@if (accepted && r.HospitalId == null)
 {
   <div class="rq-msg accepted">The donor accepted your request. Contact them to coordinate safely through the hospital. Do not treat acceptance as confirmation that a donation has taken place.</div>
 }
 @if (declined)
 {
   <div class="rq-msg declined">The donor declined this request. You can return to the donor map and contact another eligible donor.</div>
+}
+@if (cancelled && !missed)
+{
+  <div class="rq-msg declined">This request was cancelled. You can ask another donor.</div>
+}
+@if (missed)
+{
+  <div class="rq-msg declined">The donor didn't come to the hospital, so this request is closed. You can ask another donor.</div>
 }
 @if (completed)
 {
@@ -75,11 +93,11 @@
   {
     <partial name="_ChatButton" model="Model" />
   }
-  @if (pending || declined)
+  @if (pending || declined || cancelled)
   {
     <a class="rq-btn line" href="/Donor/Search">Find another donor</a>
   }
-  @if (accepted)
+  @if (accepted && r.HospitalId == null)
   {
     <button class="rq-btn soft push">Mark as completed ✓</button>
   }

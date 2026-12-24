@@ -1261,7 +1261,7 @@ footer b {
 
 /* labels */
 .rq-tag{display:inline-block;justify-self:start;padding:5px 11px;border-radius:9px;background:#fff;color:#b3132f;font:700 12.5px/1.4 "DM Sans",sans-serif;white-space:nowrap}
-.rq-tag.pending{background:#fdf0d5;color:#8a5a00}.rq-tag.accepted{background:#def5ea;color:#0f6b49}.rq-tag.declined{background:#eceef3;color:#596377}.rq-tag.completed{background:#e1eafc;color:#2c56a5}.rq-tag.urgent{padding:2px 9px;background:#fde2e7}
+.rq-tag.pending{background:#fdf0d5;color:#8a5a00}.rq-tag.accepted{background:#def5ea;color:#0f6b49}.rq-tag.declined,.rq-tag.cancelled{background:#eceef3;color:#596377}.rq-tag.completed{background:#e1eafc;color:#2c56a5}.rq-tag.urgent{padding:2px 9px;background:#fde2e7}
 
 /* the big red card */
 .rq-spot{position:relative;display:flex;flex-direction:column;min-height:310px;padding:30px 330px 30px 36px;border-radius:30px;overflow:hidden;color:#fff;background:radial-gradient(circle at 82% 40%,#f0506c 0,transparent 42%),linear-gradient(130deg,#b81a36,#8c1029 60%,#6b0c22);box-shadow:0 18px 30px -14px rgba(130,20,45,.38);animation:riseIn .6s both}

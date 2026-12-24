@@ -7,6 +7,8 @@
   bool declined = r.Status == BloodRequestStatus.Declined;
   bool accepted = r.Status == BloodRequestStatus.Accepted;
   bool completed = r.Status == BloodRequestStatus.Completed;
+  bool cancelled = r.Status == BloodRequestStatus.Cancelled;
+  bool missed = cancelled && r.RespondedAt != null;   // accepted, then the hospital said that the donor didn't come
 
   <a class="dr-scrim show" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" aria-label="Close details" tabindex="-1"></a>
   <aside class="dr-drawer" aria-label="Request details">
@@ -27,6 +29,10 @@
       {
         <div class="dr-step bad"><i>✕</i>Declined</div>
       }
+      else if (cancelled)
+      {
+        <div class="dr-step bad"><i>✕</i>Cancelled</div>
+      }
       else
       {
         <div class="dr-step @(accepted || completed ? "done" : "cur")"><i>@(accepted || completed ? "✓" : "")</i>Accepted</div>
@@ -35,13 +41,25 @@
       <div class="dr-step @(completed ? "done" : accepted ? "cur" : "")"><i>@(completed ? "✓" : "")</i>Completed</div>
     </div>
 
-    @if (accepted)
+    @if (accepted && r.HospitalId != null)
+    {
+      <div class="dr-note ok">You accepted this request, and the hospital is expecting you. The hospital confirms the donation when you arrive.</div>
+    }
+    else if (accepted)
     {
       <div class="dr-note ok">You accepted this request. Coordinate with the recipient and hospital before arranging any donation.</div>
     }
     else if (declined)
     {
       <div class="dr-note">You declined this request. No further action is needed.</div>
+    }
+    else if (cancelled && !missed)
+    {
+      <div class="dr-note">This request was cancelled.</div>
+    }
+    else if (missed)
+    {
+      <div class="dr-note">This request is closed because the donation didn't take place at the hospital.</div>
     }
     else if (completed)
     {
@@ -76,7 +94,10 @@
     @if (accepted)
     {
       <form class="dr-actions" method="post">
-        <button class="primary-btn" asp-controller="Requests" asp-action="Complete" asp-route-id="@r.Id">✓ Mark completed</button>
+        @if (r.HospitalId == null)
+        {
+          <button class="primary-btn" asp-controller="Requests" asp-action="Complete" asp-route-id="@r.Id">✓ Mark completed</button>
+        }
         <partial name="_ChatButton" model="Model.Opened" />
       </form>
     }

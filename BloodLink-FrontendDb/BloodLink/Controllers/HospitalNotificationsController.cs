@@ -3,6 +3,7 @@ using BloodLink.Helpers;
 using BloodLink.Models.Entities;
 using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
@@ -19,6 +20,7 @@ namespace BloodLink.Controllers
         {
             AddStock();
             AddAppointments();
+            AddWalkIns();
             AddOthers();
             AddBloodRequests();
             return Json(items);
@@ -52,7 +54,19 @@ namespace BloodLink.Controllers
                     $"{a.DonorName} · {Format.Date(a.RequestedDate)} {Format.Time(a.RequestedTime)}", $"/HospitalAppointments?open={a.Id}", a.CreatedAt);
         }
 
-        // 3. Donation records to verify, and halls to pay.
+        // 3. Donors who accepted a patient's request at this hospital.
+        private void AddWalkIns()
+        {
+            int id = MyOrgId;
+            var coming = db.BloodRequests.Include(r => r.Donor).Include(r => r.Recipient)
+                .Where(r => r.HospitalId == id && r.Status == BloodRequestStatus.Accepted && r.RespondedAt != null)
+                .OrderByDescending(r => r.RespondedAt).ToList();
+            foreach (var r in coming)
+                Add($"walkin-{r.Id}", "🩸", r.Priority == RequestPriority.Urgent ? "red" : "amber", $"{r.Donor.FullName} is coming to donate",
+                    $"{Format.Blood(r.BloodType)} · for {r.Recipient.FullName}", $"/HospitalWalkIns?open={r.Id}", r.RespondedAt);
+        }
+
+        // 4. Donation records to verify, and halls to pay.
         private void AddOthers()
         {
             int id = MyOrgId;
@@ -67,7 +81,7 @@ namespace BloodLink.Controllers
                     "Approved — pay to confirm the booking", "/HallBookings");
         }
 
-        // 4. Blood requests between hospitals.
+        // 5. Blood requests between hospitals.
         private void AddBloodRequests()
         {
             var me = db.Organizations.Find(MyOrgId)!;

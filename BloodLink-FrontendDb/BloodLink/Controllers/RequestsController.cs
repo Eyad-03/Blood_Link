@@ -78,7 +78,7 @@ namespace BloodLink.Controllers
                 request.RespondedAt = DateTime.UtcNow;
                 AddSystemMessage(request.Id, "Request accepted by the donor. You can now chat to coordinate the donation safely.");
                 db.SaveChanges();
-                ShowMessage("Request accepted. Coordinate through the hospital.");
+                ShowMessage(request.HospitalId == null ? "Request accepted." : "Request accepted. The hospital is expecting you.");
             }
             return GoBack("/Donor/Requests");
         }
@@ -105,6 +105,8 @@ namespace BloodLink.Controllers
         }
 
         // POST: /Requests/Complete/5   (the donor or the patient, after the donation)
+        // Only for a request without a hospital. If the patient chose a hospital,
+        // the hospital confirms the donation (HospitalWalkInsController).
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Complete(int id)
@@ -117,29 +119,13 @@ namespace BloodLink.Controllers
                 ShowMessage("Only accepted requests can be completed.");
                 return GoBack("/");
             }
-
-            request.Status = BloodRequestStatus.Completed;
-            request.CompletedAt = DateTime.UtcNow;
-            AddSystemMessage(request.Id, "Donation marked as completed. This conversation is now read-only.");
-
-            // Count it as a donation on the donor's profile.
-            var today = DateOnly.FromDateTime(DateTime.Now);
-            db.DonationRecords.Add(new DonationRecord
+            if (request.HospitalId != null)
             {
-                OrganizationId = request.HospitalId,
-                DonorId = request.DonorId,
-                DonorName = request.Donor.FullName,
-                DonorEmail = request.Donor.Email,
-                RecipientName = request.Recipient.FullName,
-                RecipientEmail = request.Recipient.Email,
-                BloodType = request.BloodType,
-                Units = request.Units,
-                DonationDate = today,
-                Status = DonationRecordStatus.Verified,
-                BloodRequestId = request.Id,
-                Notes = "Blood request #" + request.Id
-            });
-            DonationRules.MarkDonated(request.Donor, today);   // the donor rests for 3 months now
+                ShowMessage("The hospital confirms the donation when the donor arrives.");
+                return GoBack("/");
+            }
+
+            DonationRules.CompleteRequest(request, db);
             db.SaveChanges();
 
             ShowMessage(User.IsInRole("Donor") ? "Donation marked as completed." : "Request marked as completed.");
