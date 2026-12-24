@@ -873,3 +873,11 @@ a.ap-tab,a.hb-tab{display:inline-block}
 .same-page .page-section>*,.same-page .metric-card,.same-page tbody tr,.same-page .vial,.same-page .stock-row,.same-page .onb-modal,.same-page .onb-backdrop{animation:none}
 .panel-heading>form:has(.search-input){width:min(300px,100%)}
 .panel-heading form .search-input{width:100%}
+
+/* The page numbers under a table */
+.table-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:600}
+.table-pages nav{display:flex;align-items:center;gap:6px}
+.table-pages a{display:grid;place-items:center;min-width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink-2);font-weight:700}
+.table-pages a:hover{border-color:var(--red-line);color:var(--red)}
+.table-pages a.active{background:var(--red);border-color:var(--red);color:#fff}
+.table-pages a.off{opacity:.4;pointer-events:none}

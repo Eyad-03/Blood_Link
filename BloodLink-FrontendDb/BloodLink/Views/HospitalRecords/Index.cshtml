@@ -4,6 +4,15 @@
     ViewData["Title"] = "Donation verification";
     ViewData["Section"] = "donation-records";
     int verified = Model.All.Count(r => r.Status == DonationRecordStatus.Verified);
+
+    // The tabs: (status in the address, text, how many)
+    int foundVerified = Model.Found.Count(r => r.Status == DonationRecordStatus.Verified);
+    var tabs = new (string Status, string Text, int Count)[]
+    {
+        ("Pending", "Pending", Model.Found.Count - foundVerified),
+        ("Verified", "Verified", foundVerified),
+        ("All", "All", Model.Found.Count)
+    };
 }
 <section class="page-section" id="donation-records">
   <div class="subpage-heading">
@@ -22,9 +31,15 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">REGISTER</span><h2>Donation records <span class="small-count">@Model.Rows.Count</span></h2><p>Verify pending transfers, then print a record for hospital documentation or audit.</p></div>
-      <form asp-action="Index" method="get"><input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, recipient or ID…" aria-label="Search"></form>
+      <div><span class="section-kicker">REGISTER</span><h2>Donation records <span class="small-count">@Model.TotalRows</span></h2><p>Verify pending transfers, then print a record for hospital documentation or audit.</p></div>
+      <form asp-action="Index" method="get"><input type="hidden" name="status" value="@Model.Status"><input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, recipient or ID…" aria-label="Search"></form>
     </div>
+    <div class="ap-filters"><div class="ap-tabs" role="group" aria-label="Filter records">
+      @foreach (var tab in tabs)
+      {
+        <a class="ap-tab @(tab.Status == Model.Status ? "active" : "")" asp-action="Index" asp-route-status="@tab.Status" asp-route-search="@Model.Search">@tab.Text <span>@tab.Count</span></a>
+      }
+    </div></div>
     <div class="table-wrap"><table>
       <thead><tr><th>RECORD ID</th><th>DONOR</th><th>RECIPIENT</th><th>BLOOD TYPE</th><th>UNITS</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead>
       <tbody>
@@ -48,16 +63,42 @@
                 {
                   <button class="record-action verify" data-question="@question" onclick="return confirm(this.dataset.question)">Verify</button>
                 }
-                <a class="record-action print" asp-action="Print" asp-route-id="@r.Id" target="_blank">Print</a>
+                else
+                {
+                  <a class="record-action print" asp-action="Print" asp-route-id="@r.Id" target="_blank">Print</a>
+                }
               </form>
             </td>
           </tr>
         }
         @if (Model.Rows.Count == 0)
         {
-          <tr><td colspan="8" class="empty-records">No donation records found.</td></tr>
+          <tr><td colspan="8" class="empty-records">@(Model.Status == "Pending" && string.IsNullOrWhiteSpace(Model.Search) ? "Nothing is waiting for verification." : "No donation records found.")</td></tr>
         }
       </tbody>
     </table></div>
+    @if (Model.TotalPages > 1)
+    {
+      int from = (Model.Page - 1) * HospitalRecordsViewModel.PageSize + 1;
+      <div class="table-pages">
+        <span>Showing @from–@(from + Model.Rows.Count - 1) of @Model.TotalRows</span>
+        <nav aria-label="Records pages">
+          <a class="@(Model.Page == 1 ? "off" : "")" aria-label="Previous page" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">‹</a>
+          @for (int p = 1; p <= Model.TotalPages; p++)
+          {
+            // the first page, the last page and the pages around the open one. "…" for the others.
+            if (p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 1)
+            {
+              <a class="@(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+            }
+            else if (Math.Abs(p - Model.Page) == 2)
+            {
+              <span>…</span>
+            }
+          }
+          <a class="@(Model.Page == Model.TotalPages ? "off" : "")" aria-label="Next page" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">›</a>
+        </nav>
+      </div>
+    }
   </section>
 </section>

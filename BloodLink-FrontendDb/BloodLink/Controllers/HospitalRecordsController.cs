@@ -12,10 +12,11 @@ namespace BloodLink.Controllers
     {
         public HospitalRecordsController(BloodLinkDbContext db) : base(db) { }
 
-        // GET: /HospitalRecords?search=lina
-        public IActionResult Index(string? search)
+        // GET: /HospitalRecords?status=Verified&search=lina&page=2
+        // The page opens on the records that wait for Verify.
+        public IActionResult Index(string status = "Pending", string? search = null, int page = 1)
         {
-            return ShowPage(search, new NewRecordViewModel());
+            return ShowPage(status, search, page, new NewRecordViewModel());
         }
 
         // GET: /HospitalRecords/Add   (the page was refreshed after an error) → the normal page
@@ -34,7 +35,7 @@ namespace BloodLink.Controllers
             var type = Format.ParseBlood(newRecord.BloodType);
             if (type == null) ModelState.AddModelError("NewRecord.BloodType", "Please choose a blood type.");
             if (newRecord.Date > Today) ModelState.AddModelError("NewRecord.Date", "The donation date can't be in the future.");
-            if (!ModelState.IsValid) return ShowPage(null, newRecord);
+            if (!ModelState.IsValid) return ShowPage("Pending", null, 1, newRecord);
 
             // If the donor has a BloodLink account with this email, link it
             // (the donation counts on their profile and starts the 3-month rest).
@@ -60,7 +61,7 @@ namespace BloodLink.Controllers
             db.SaveChanges();
 
             ShowSuccess($"Donation record {record.Id} saved.");
-            return RedirectToAction("Index");
+            return RedirectToAction("Index", new { status = "Verified" });   // the new record is already verified
         }
 
         // POST: /HospitalRecords/Verify/5   (the donation took place)
@@ -88,11 +89,16 @@ namespace BloodLink.Controllers
             return GoBack("/HospitalRecords");
         }
 
-        // GET: /HospitalRecords/Print/5   → a paper page that opens the print window
+        // GET: /HospitalRecords/Print/5   (only a verified record)  → a paper page that opens the print window
         public IActionResult Print(int id)
         {
             var record = FindMine(id);
             if (record == null) return NotFound();
+            if (record.Status != DonationRecordStatus.Verified)
+            {
+                ShowMessage("Verify this record first, then you can print it.");
+                return RedirectToAction("Index");
+            }
             return View(record);
         }
 
@@ -105,7 +111,7 @@ namespace BloodLink.Controllers
             return db.DonationRecords.Include(r => r.Appointment).FirstOrDefault(r => r.Id == id && r.OrganizationId == orgId);
         }
 
-        private IActionResult ShowPage(string? search, NewRecordViewModel form)
+        private IActionResult ShowPage(string status, string? search, int page, NewRecordViewModel form)
         {
             int orgId = MyOrgId;
             var all = db.DonationRecords
@@ -114,10 +120,31 @@ namespace BloodLink.Controllers
                 .OrderByDescending(r => r.DonationDate).ThenByDescending(r => r.Id)
                 .ToList();
 
-            var rows = all;
-            if (!string.IsNullOrWhiteSpace(search)) rows = all.Where(r => Matches(r, search.Trim())).ToList();
+            // 1. The search
+            var found = all;
+            if (!string.IsNullOrWhiteSpace(search)) found = all.Where(r => Matches(r, search.Trim())).ToList();
 
-            return View("Index", new HospitalRecordsViewModel { All = all, Rows = rows, Search = search, NewRecord = form });
+            // 2. The tab
+            var rows = found;
+            if (status == "Pending") rows = found.Where(r => r.Status == DonationRecordStatus.PendingVerification).ToList();
+            if (status == "Verified") rows = found.Where(r => r.Status == DonationRecordStatus.Verified).ToList();
+
+            // 3. The page. The number must be between 1 and the last page.
+            int totalPages = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)HospitalRecordsViewModel.PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            return View("Index", new HospitalRecordsViewModel
+            {
+                All = all,
+                Found = found,
+                Rows = rows.Skip((page - 1) * HospitalRecordsViewModel.PageSize).Take(HospitalRecordsViewModel.PageSize).ToList(),
+                Status = status,
+                Search = search,
+                Page = page,
+                TotalPages = totalPages,
+                TotalRows = rows.Count,
+                NewRecord = form
+            });
         }
 
         private static bool Matches(DonationRecord r, string word)

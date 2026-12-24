@@ -2728,4 +2728,8 @@ window.AR = {
   "{0}'s donation was confirmed. It waits for you in Donation verification.": "تم تأكيد تبرع {0}، وهو ينتظر توثيقك في صفحة توثيق التبرعات.",
   "Did {0} donate? The appointment will be completed and 1 unit will be added to your stock.": "هل تبرع {0}؟ سيكتمل الموعد وتُضاف وحدة واحدة إلى مخزونك.",
   "This appointment is on {0}. Verify it after the donor donates.": "هذا الموعد بتاريخ {0}. وثّقه بعد أن يتبرع المتبرع.",
+  "Filter records": "تصفية السجلات",
+  "Records pages": "صفحات السجلات",
+  "Nothing is waiting for verification.": "لا يوجد شيء بانتظار التوثيق.",
+  "Verify this record first, then you can print it.": "وثّق هذا السجل أولًا، ثم يمكنك طباعته.",
 };
