@@ -78,7 +78,7 @@ function navigate(section){
  });
  document.querySelectorAll(".nav-item").forEach(a=>a.classList.toggle("active",
    a.dataset.section===section || (section==="all-requests"&&a.dataset.section==="donation-records") || (section==="hall-browse"&&a.dataset.section==="hall-bookings") || (section==="inventory"&&a.dataset.section==="overview")));
- const labels={overview:"Overview","donation-records":"Donation verification",requests:"Donation verification",inventory:"Blood inventory",donors:"Donor directory",reports:"Reports & analytics",profile:"Hospital profile",settings:"Settings","all-requests":"All blood requests",ads:"Advertisements","hall-bookings":"Hall bookings","hall-browse":"Book a hall",appointments:"Donation appointments"};
+ const labels={overview:"Overview","donation-records":"Donation verification",requests:"Donation verification",inventory:"Blood inventory",donors:"Donor directory",reports:"Reports & analytics",profile:"Hospital profile",settings:"Settings","all-requests":"All blood requests",ads:"Advertisements","hall-bookings":"Hall bookings","hall-browse":"Book a hall",appointments:"Donation appointments","blood-requests":"Blood requests"};
  $("crumbTitle").textContent=labels[section]||"Overview";
  if(section==="donation-records"||section==="all-requests")renderRecords();
  if(section==="inventory")renderInventory();
@@ -86,6 +86,7 @@ function navigate(section){
  if(section==="appointments"&&typeof renderAppointments==="function")renderAppointments();
  if(section==="ads"&&typeof renderAds==="function"){renderAds();updateAdPreview()}
  if(section==="hall-bookings"&&typeof window.renderHallBookings==="function")window.renderHallBookings();
+ if(section==="blood-requests"&&window.renderBloodRequests)window.renderBloodRequests();
  if(section==="reports"&&reportChart)setTimeout(()=>reportChart.resize(),80);
  if(section==="overview"){if(requestChart)setTimeout(()=>requestChart.resize(),80);if(inventoryChart)setTimeout(()=>inventoryChart.resize(),80)}
  $("sidebar").classList.remove("open");
@@ -672,6 +673,7 @@ initAppointments();
 function startDashboard(){
  loadDashboard();
  loadAppointments();
+ if(window.startBloodRequests)window.startBloodRequests();   // hospital-requests.js
  if(ADS)ADS.fetchMine().then(list=>{ads=list;renderAds()});
 }
 HospitalOnboarding.start(startDashboard);
@@ -706,6 +708,8 @@ function hospitalNotificationItems(){
   id:`hall-${due}`,icon:"🏛",tone:"green",
   title:`${due} hall booking${due===1?"":"s"} ready for payment`,text:"Approved — pay to confirm the booking",
   onClick:()=>navigate("hall-bookings")});
+ // 5. Blood requests between hospitals (hospital-requests.js).
+ if(window.bloodRequestNotifications)list.push(...window.bloodRequestNotifications());
  return list;
 }
 const hospitalNotifications=Notifications.attach($("notificationButton"),hospitalNotificationItems);

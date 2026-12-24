@@ -13,6 +13,9 @@ namespace BloodLink.Data
         public DbSet<OrganizationDocument> OrganizationDocuments => Set<OrganizationDocument>();
         public DbSet<BloodInventory> BloodInventory => Set<BloodInventory>();
         public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
+        public DbSet<HospitalRequest> HospitalRequests => Set<HospitalRequest>();
+        public DbSet<HospitalHelp> HospitalHelps => Set<HospitalHelp>();
+        public DbSet<HospitalHelpMessage> HospitalHelpMessages => Set<HospitalHelpMessage>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
         public DbSet<ChatReadState> ChatReadStates => Set<ChatReadState>();
         public DbSet<DonationAppointment> DonationAppointments => Set<DonationAppointment>();
@@ -37,6 +40,8 @@ namespace BloodLink.Data
             builder.Properties<OrganizationStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<RequestPriority>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<BloodRequestStatus>().HaveConversion<string>().HaveMaxLength(20);
+            builder.Properties<HospitalRequestStatus>().HaveConversion<string>().HaveMaxLength(20);
+            builder.Properties<HospitalHelpStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<ChatSender>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<AppointmentStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<EligibilityState>().HaveConversion<string>().HaveMaxLength(20);
@@ -110,6 +115,27 @@ namespace BloodLink.Data
                 e.HasOne(s => s.BloodRequest).WithMany(r => r.ReadStates)
                     .HasForeignKey(s => s.BloodRequestId).OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(s => new { s.BloodRequestId, s.UserId }).IsUnique();
+            });
+
+            // ---------- Blood requests between hospitals ----------
+            b.Entity<HospitalRequest>(e =>
+            {
+                e.HasOne(r => r.Organization).WithMany().HasForeignKey(r => r.OrganizationId);
+                e.HasIndex(r => new { r.Status, r.NeedBy });
+                e.ToTable(t => t.HasCheckConstraint("CK_HospitalRequests_Units", "[Units] > 0"));
+            });
+            b.Entity<HospitalHelp>(e =>
+            {
+                e.HasOne(h => h.HospitalRequest).WithMany(r => r.Helps)
+                    .HasForeignKey(h => h.HospitalRequestId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(h => h.Organization).WithMany().HasForeignKey(h => h.OrganizationId);
+                e.ToTable(t => t.HasCheckConstraint("CK_HospitalHelps_Units", "[Units] > 0"));
+            });
+            b.Entity<HospitalHelpMessage>(e =>
+            {
+                e.HasOne(m => m.HospitalHelp).WithMany(h => h.Messages)
+                    .HasForeignKey(m => m.HospitalHelpId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(m => m.Organization).WithMany().HasForeignKey(m => m.OrganizationId);
             });
 
             // ---------- Appointments & donations ----------

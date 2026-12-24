@@ -945,6 +945,134 @@ namespace BloodLink.Data.Migrations
                     b.ToTable("HallBookingDocuments");
                 });
 
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalHelp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AcceptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("HospitalRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HospitalRequestId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("HospitalHelps", t =>
+                        {
+                            t.HasCheckConstraint("CK_HospitalHelps_Units", "[Units] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalHelpMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("HospitalHelpId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HospitalHelpId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("HospitalHelpMessages");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BloodType")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NeedBy")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("Status", "NeedBy");
+
+                    b.ToTable("HospitalRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_HospitalRequests_Units", "[Units] > 0");
+                        });
+                });
+
             modelBuilder.Entity("BloodLink.Models.Entities.Organization", b =>
                 {
                     b.Property<int>("Id")
@@ -1659,6 +1787,55 @@ namespace BloodLink.Data.Migrations
                     b.Navigation("HallBooking");
                 });
 
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalHelp", b =>
+                {
+                    b.HasOne("BloodLink.Models.Entities.HospitalRequest", "HospitalRequest")
+                        .WithMany("Helps")
+                        .HasForeignKey("HospitalRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BloodLink.Models.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("HospitalRequest");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalHelpMessage", b =>
+                {
+                    b.HasOne("BloodLink.Models.Entities.HospitalHelp", "HospitalHelp")
+                        .WithMany("Messages")
+                        .HasForeignKey("HospitalHelpId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BloodLink.Models.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("HospitalHelp");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalRequest", b =>
+                {
+                    b.HasOne("BloodLink.Models.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("BloodLink.Models.Entities.OrganizationDocument", b =>
                 {
                     b.HasOne("BloodLink.Models.Entities.Organization", "Organization")
@@ -1737,6 +1914,16 @@ namespace BloodLink.Data.Migrations
             modelBuilder.Entity("BloodLink.Models.Entities.HallBooking", b =>
                 {
                     b.Navigation("Documents");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalHelp", b =>
+                {
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.HospitalRequest", b =>
+                {
+                    b.Navigation("Helps");
                 });
 
             modelBuilder.Entity("BloodLink.Models.Entities.Organization", b =>

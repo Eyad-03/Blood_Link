@@ -17,6 +17,12 @@ namespace BloodLink.Models.Entities
 
     public enum BloodRequestStatus { Pending, Accepted, Declined, Completed, Cancelled }
 
+    // A hospital asks other hospitals for blood. Expired = the deadline passed before it was covered.
+    public enum HospitalRequestStatus { Open, Completed, Cancelled, Expired }
+
+    // A hospital that helps with a request: it accepted, sent the blood, and the other hospital received it.
+    public enum HospitalHelpStatus { Accepted, OnTheWay, Received, Cancelled }
+
     public enum ChatSender { System, Donor, Recipient }
 
     public enum AppointmentStatus { Pending, Approved, Declined, Completed, Cancelled }

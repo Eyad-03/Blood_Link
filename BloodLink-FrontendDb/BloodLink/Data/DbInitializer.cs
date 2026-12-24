@@ -9,6 +9,7 @@ namespace BloodLink.Data
     //   Admin      admin@bloodlink.jo      / Admin@123
     //   Conference supervisor  conference@bloodlink.jo / Conference@123
     //   Hospital   hospital@alhayat.jo     / Hospital@123   (Al Hayat Hospital)
+    //              hospital@jerashfamily.jo / Hospital@123  (Jerash Family Hospital, to try the blood requests)
     //   Recipient  ahmad@example.com       / Recipient@123
     //   Donors     lina@example.com, omar@example.com, ...  / Donor@123
     public static class DbInitializer
@@ -17,6 +18,7 @@ namespace BloodLink.Data
         {
             AddDemoData(db);
             AddConferenceSupervisor(db);   // runs every time, adds the account only if it is missing
+            AddSecondHospital(db);         // same: only once
         }
 
         private static void AddDemoData(BloodLinkDbContext db)
@@ -110,6 +112,35 @@ namespace BloodLink.Data
             var user = new User { FullName = "Conference Supervisor", Email = email, Role = UserRole.ConferenceSupervisor, Status = AccountStatus.Active };
             user.PasswordHash = new PasswordHasher<User>().HashPassword(user, "Conference@123");
             db.Users.Add(user);
+            db.SaveChanges();
+        }
+
+        // A second hospital with its own account and stock, so you can try the blood requests
+        // between hospitals (Hospital → Blood requests) from both sides.
+        private static void AddSecondHospital(BloodLinkDbContext db)
+        {
+            const string email = "hospital@jerashfamily.jo";
+            const int jerash = 2, aqaba = 3;   // added by SeedData
+            if (db.Users.Any(u => u.Email == email)) return;
+            if (!db.Organizations.Any(o => o.Id == jerash) || !db.Organizations.Any(o => o.Id == aqaba)) return;
+
+            var user = new User { FullName = "Jerash Hospital Admin", Email = email, Role = UserRole.Hospital, Status = AccountStatus.Active, City = "Jerash", OrganizationId = jerash };
+            user.PasswordHash = new PasswordHasher<User>().HashPassword(user, "Hospital@123");
+            db.Users.Add(user);
+
+            if (!db.BloodInventory.Any(i => i.OrganizationId == jerash))
+            {
+                var stock = new (BloodType Type, int Units)[]
+                {
+                    (BloodType.OPositive, 40), (BloodType.ONegative, 34), (BloodType.APositive, 6), (BloodType.ANegative, 22),
+                    (BloodType.BPositive, 31), (BloodType.BNegative, 27), (BloodType.ABPositive, 18), (BloodType.ABNegative, 9)
+                };
+                foreach (var s in stock)
+                    db.BloodInventory.Add(new BloodInventory { OrganizationId = jerash, BloodType = s.Type, Units = s.Units });
+            }
+
+            db.HospitalRequests.Add(new HospitalRequest { OrganizationId = jerash, BloodType = BloodType.APositive, Units = 10, Priority = RequestPriority.Urgent, NeedBy = DateTime.UtcNow.AddDays(2), Note = "Surgery tomorrow morning" });
+            db.HospitalRequests.Add(new HospitalRequest { OrganizationId = aqaba, BloodType = BloodType.OPositive, Units = 8, Priority = RequestPriority.Normal, NeedBy = DateTime.UtcNow.AddDays(5) });
             db.SaveChanges();
         }
     }
