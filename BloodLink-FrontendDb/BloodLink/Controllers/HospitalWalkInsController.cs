@@ -42,6 +42,7 @@ namespace BloodLink.Controllers
         }
 
         // POST: /HospitalWalkIns/Confirm/5   (the donor came and donated)
+        // The donation record waits in "Donation verification" until the hospital presses Verify.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Confirm(int id)
@@ -57,7 +58,7 @@ namespace BloodLink.Controllers
             {
                 DonationRules.CompleteRequest(request, db);
                 db.SaveChanges();
-                ShowSuccess($"{request.Donor.FullName}'s donation was confirmed.");
+                ShowSuccess($"{request.Donor.FullName}'s donation was confirmed. It waits for you in Donation verification.");
             }
             return GoBack("/HospitalWalkIns", closeWindow: true);
         }

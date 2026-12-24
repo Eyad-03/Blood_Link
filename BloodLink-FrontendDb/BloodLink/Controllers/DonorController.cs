@@ -327,6 +327,7 @@ namespace BloodLink.Controllers
             string oldStatus = visit.Status.ToString();
             visit.Status = AppointmentStatus.Cancelled;
             visit.CancelledBy = "donor";
+            AppointmentRecords.RemoveWaiting(visit, db);   // the hospital doesn't wait for this donation any more
             visit.UpdatedAt = DateTime.UtcNow;
             db.SaveChanges();
 

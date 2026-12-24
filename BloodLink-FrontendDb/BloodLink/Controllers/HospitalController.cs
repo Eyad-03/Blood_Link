@@ -27,7 +27,7 @@ namespace BloodLink.Controllers
             var model = new HospitalHomeViewModel
             {
                 HospitalName = db.Organizations.Find(id)!.Name,
-                Records = db.DonationRecords.Where(r => r.OrganizationId == id).ToList(),
+                Records = AppointmentRecords.RealDonations(db).Where(r => r.OrganizationId == id).ToList(),
                 Range = range
             };
             foreach (string type in Format.BloodTypes)

@@ -3,6 +3,7 @@ using BloodLink.Helpers;
 using BloodLink.Models.Entities;
 using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
@@ -62,7 +63,7 @@ namespace BloodLink.Controllers
             return RedirectToAction("Index");
         }
 
-        // POST: /HospitalRecords/Verify/5
+        // POST: /HospitalRecords/Verify/5   (the donation took place)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Verify(int id)
@@ -70,6 +71,16 @@ namespace BloodLink.Controllers
             var record = FindMine(id);
             if (record == null) return NotFound();
 
+            if (record.Appointment?.Status == AppointmentStatus.Approved)
+            {
+                // The record came from an appointment: it can be verified from the day of the visit.
+                if (record.DonationDate > Today)
+                {
+                    ShowMessage($"This appointment is on {Format.ShortDay(record.DonationDate)}. Verify it after the donor donates.");
+                    return GoBack("/HospitalRecords");
+                }
+                AppointmentRecords.Complete(record.Appointment, addStock: true, db);
+            }
             record.Status = DonationRecordStatus.Verified;
             db.SaveChanges();
 
@@ -91,13 +102,14 @@ namespace BloodLink.Controllers
         private DonationRecord? FindMine(int id)
         {
             int orgId = MyOrgId;
-            return db.DonationRecords.FirstOrDefault(r => r.Id == id && r.OrganizationId == orgId);
+            return db.DonationRecords.Include(r => r.Appointment).FirstOrDefault(r => r.Id == id && r.OrganizationId == orgId);
         }
 
         private IActionResult ShowPage(string? search, NewRecordViewModel form)
         {
             int orgId = MyOrgId;
             var all = db.DonationRecords
+                .Include(r => r.Appointment)
                 .Where(r => r.OrganizationId == orgId)
                 .OrderByDescending(r => r.DonationDate).ThenByDescending(r => r.Id)
                 .ToList();

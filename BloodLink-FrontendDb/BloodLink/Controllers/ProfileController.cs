@@ -166,7 +166,7 @@ namespace BloodLink.Controllers
         // Creates my certificate once, when I have enough donations. Returns true when it was created now.
         private bool CreateCertificate(User me)
         {
-            int count = db.DonationRecords.Count(r => r.DonorId == me.Id);
+            int count = AppointmentRecords.RealDonations(db).Count(r => r.DonorId == me.Id);
             if (count < CertificateGoal || db.Certificates.Any(c => c.UserId == me.Id)) return false;
 
             db.Certificates.Add(new Certificate
@@ -187,7 +187,7 @@ namespace BloodLink.Controllers
         {
             page.Me = CurrentUser()!;
             page.Certificate = db.Certificates.FirstOrDefault(c => c.UserId == CurrentUserId);
-            page.Donations = db.DonationRecords
+            page.Donations = AppointmentRecords.RealDonations(db)
                 .Where(r => r.DonorId == CurrentUserId)
                 .OrderBy(r => r.DonationDate)
                 .Select(r => r.DonationDate)

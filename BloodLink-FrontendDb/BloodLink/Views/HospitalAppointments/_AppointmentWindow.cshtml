@@ -17,6 +17,10 @@
     var date = a.ConfirmedDate ?? (a.RequestedDate < today ? today : a.RequestedDate);
     var time = a.ConfirmedTime ?? a.RequestedTime;
 
+    // The first day the date box allows. If the visit was before today we must allow that day too,
+    // or the browser blocks "Mark completed" and "Cancel". (The controller still refuses a new date in the past.)
+    var firstDay = date < today ? date : today;
+
     // Every half hour between the opening and the closing time.
     var times = new List<TimeOnly>();
     for (var t = a.Organization.OpenTime; t < a.Organization.CloseTime; t = t.AddMinutes(30)) times.Add(t);
@@ -89,7 +93,7 @@
         <section class="ap-card">
           <div class="ap-card-head"><h3 class="ap-sec-title">@(pending ? "Confirm a date and time" : "Confirmed appointment")</h3></div>
           <div class="ap-decide">
-            <label class="ap-field"><span class="ap-label">Date</span><input type="date" id="apptDate" name="date" min="@Format.Date(today)" value="@Format.Date(date)"></label>
+            <label class="ap-field"><span class="ap-label">Date</span><input type="date" id="apptDate" name="date" min="@Format.Date(firstDay)" value="@Format.Date(date)"></label>
             <label class="ap-field"><span class="ap-label">Time</span>
               <select id="apptTime" name="time">
                 @foreach (var t in times)
@@ -103,7 +107,7 @@
             <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">@a.HospitalNote</textarea></label>
             @if (approved)
             {
-              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and creates a donation record.</small></span></label>
+              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and verifies the donation record.</small></span></label>
             }
             @if (declining || cancelling)
             {
