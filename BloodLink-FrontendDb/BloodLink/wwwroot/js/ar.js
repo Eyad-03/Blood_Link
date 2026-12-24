@@ -2732,4 +2732,9 @@ window.AR = {
   "Records pages": "صفحات السجلات",
   "Nothing is waiting for verification.": "لا يوجد شيء بانتظار التوثيق.",
   "Verify this record first, then you can print it.": "وثّق هذا السجل أولًا، ثم يمكنك طباعته.",
+  "Units taken from the donor": "الوحدات المأخوذة من المتبرع",
+  "Choose the number to turn on “Mark completed”. It is added to the {0} stock.": "اختر العدد لتفعيل زر «تعليم كمكتمل». يُضاف إلى مخزون {0}.",
+  "Please choose how many units were taken.": "يرجى اختيار عدد الوحدات المأخوذة.",
+  "{0}'s donation was completed. {1} unit added to the {2} stock.": "اكتمل تبرع {0}. أُضيفت {1 وحدة} إلى مخزون {2}.",
+  "{0}'s donation was completed. {1} units added to the {2} stock.": "اكتمل تبرع {0}. أُضيفت {1 وحدة} إلى مخزون {2}.",
 };

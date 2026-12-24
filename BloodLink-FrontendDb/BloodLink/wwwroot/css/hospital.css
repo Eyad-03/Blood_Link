@@ -712,14 +712,16 @@ a.record-action{display:inline-block}
 .ap-reason textarea{min-height:80px;border-color:var(--red-line)}
 
 /* "Add to blood stock" option card with a custom checkbox */
-.ap-option{position:relative;display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:border-color .2s,background .2s,box-shadow .25s}
-.ap-option input{position:absolute;opacity:0;pointer-events:none}
-.ap-option-box{flex:0 0 auto;width:20px;height:20px;margin-top:1px;border:1.5px solid #cfccd8;border-radius:6px;display:grid;place-items:center;background:#fff;transition:all .2s}
-.ap-option-box::after{content:"✓";color:#fff;font-size:12px;font-weight:800;opacity:0}
-.ap-option input:checked~.ap-option-box{background:var(--green);border-color:var(--green)}
-.ap-option input:checked~.ap-option-box::after{opacity:1}
-.ap-option:has(input:checked){border-color:#bfe5d3;background:#f6fcf9}
-.ap-option:has(input:focus-visible){box-shadow:0 0 0 4px rgba(19,137,95,.15)}
+.ap-units{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;transition:border-color .2s,background .2s}
+.ap-units:has(input:checked){border-color:#bfe5d3;background:#f6fcf9}
+.ap-units .ap-option-text{flex:1 1 220px}
+.ap-units-list{display:flex;gap:8px}
+.ap-units-list label{position:relative;cursor:pointer}
+.ap-units-list input{position:absolute;opacity:0;pointer-events:none}
+.ap-units-list span{display:block;padding:10px 16px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink-2);font-size:13px;font-weight:700;transition:all .2s}
+.ap-units-list label:hover span{border-color:#bfe5d3}
+.ap-units-list input:checked+span{background:var(--green);border-color:var(--green);color:#fff}
+.ap-units-list input:focus-visible+span{box-shadow:0 0 0 4px rgba(19,137,95,.15)}
 .ap-option-text{display:grid;gap:2px;min-width:0}
 .ap-option-text b{font-size:13.5px;color:var(--ink)}
 .ap-option-text small{font-size:12px;color:var(--muted);line-height:1.45}
@@ -737,6 +739,7 @@ a.record-action{display:inline-block}
 .ap-dialog-actions .danger:hover{background:var(--red-soft)}
 .ap-dialog-actions .ap-complete{color:var(--green);border-color:#c6e8d8;background:#fff}
 .ap-dialog-actions .ap-complete:hover{background:var(--green-soft)}
+.ap-dialog-actions .ap-complete[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;background:#fff}
 .ap-danger-fill{background:linear-gradient(135deg,var(--red),var(--red-dark))}
 
 @media(max-width:560px){

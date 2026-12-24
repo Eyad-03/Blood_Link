@@ -104,6 +104,9 @@ namespace BloodLink.Controllers
             var a = FindMine(id);
             if (a == null) return NotFound();
             if (a.Status != AppointmentStatus.Approved) return Fail("Only confirmed appointments can be completed.");
+            if (form.Units == null || form.Units < 1 || form.Units > AppointmentAnswerForm.MaxUnits)
+                return Fail("Please choose how many units were taken.");
+            int units = form.Units.Value;
 
             a.Status = AppointmentStatus.Completed;
             var date = a.ConfirmedDate ?? Today;
@@ -122,27 +125,24 @@ namespace BloodLink.Controllers
                 DonorEmail = (a.DonorEmail ?? donor?.Email)?.ToLower(),   // → this hospital's Donor directory
                 RecipientName = "Blood bank stock",
                 BloodType = a.BloodType,
-                Units = 1,
+                Units = units,
                 DonationDate = date,
                 Status = DonationRecordStatus.Verified,
                 AppointmentId = a.Id,
                 Notes = "Appointment " + a.Id
             });
 
-            // 3. Add one unit to the blood stock (only if the box is ticked).
-            if (form.AddStock)
+            // 3. Add the units to the blood stock of the hospital.
+            var stock = db.BloodInventory.FirstOrDefault(i => i.OrganizationId == a.OrganizationId && i.BloodType == a.BloodType);
+            if (stock == null)
             {
-                var stock = db.BloodInventory.FirstOrDefault(i => i.OrganizationId == a.OrganizationId && i.BloodType == a.BloodType);
-                if (stock == null)
-                {
-                    stock = new BloodInventory { OrganizationId = a.OrganizationId, BloodType = a.BloodType, Units = 0 };
-                    db.BloodInventory.Add(stock);
-                }
-                stock.Units += 1;
-                stock.UpdatedAt = DateTime.UtcNow;
+                stock = new BloodInventory { OrganizationId = a.OrganizationId, BloodType = a.BloodType, Units = 0 };
+                db.BloodInventory.Add(stock);
             }
+            stock.Units += units;
+            stock.UpdatedAt = DateTime.UtcNow;
 
-            return Save(a, $"{a.DonorName}'s donation was completed{(form.AddStock ? " and added to stock" : "")}.", good: true);
+            return Save(a, $"{a.DonorName}'s donation was completed. {Format.Units(units)} added to the {Format.Blood(a.BloodType)} stock.", good: true);
         }
 
         // ---------------- Helpers ----------------

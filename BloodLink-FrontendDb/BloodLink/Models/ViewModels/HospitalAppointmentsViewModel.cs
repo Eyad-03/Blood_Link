@@ -24,10 +24,12 @@ namespace BloodLink.Models.ViewModels
     // What the window sends with every button.
     public class AppointmentAnswerForm
     {
+        public const int MaxUnits = 2;         // the most units one donor can give in one visit
+
         public DateOnly? Date { get; set; }
         public TimeOnly? Time { get; set; }
         public string? Note { get; set; }      // message to the donor
         public string? Reason { get; set; }    // only for Decline and Cancel
-        public bool AddStock { get; set; }     // only for Complete
+        public int? Units { get; set; }        // only for Complete: how many units were taken
     }
 }

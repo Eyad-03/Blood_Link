@@ -105,9 +105,18 @@
             <!-- hospital-appointments.js writes how many donors are booked at this time -->
             <p class="ap-cap" id="apptCap" data-booked="@System.Text.Json.JsonSerializer.Serialize(booked)" data-capacity="@a.Organization.SlotCapacity"></p>
             <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">@a.HospitalNote</textarea></label>
-            @if (approved)
+            @if (approved && !cancelling)
             {
-              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and creates a donation record.</small></span></label>
+              <!-- hospital-appointments.js turns on "Mark completed" when a number is chosen -->
+              <div class="ap-units wide" role="radiogroup" aria-labelledby="apptUnits">
+                <span class="ap-option-text"><b id="apptUnits">Units taken from the donor</b><small>Choose the number to turn on “Mark completed”. It is added to the @type stock.</small></span>
+                <div class="ap-units-list">
+                  @for (int n = 1; n <= AppointmentAnswerForm.MaxUnits; n++)
+                  {
+                    <label><input type="radio" name="units" value="@n"><span>@Format.Units(n)</span></label>
+                  }
+                </div>
+              </div>
             }
             @if (declining || cancelling)
             {
@@ -154,7 +163,7 @@
       {
         <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
         <div class="ap-foot-right">
-          <button class="secondary-button ap-complete" asp-action="Complete" asp-route-id="@a.Id">✓ Mark completed</button>
+          <button class="secondary-button ap-complete" id="apptComplete" disabled asp-action="Complete" asp-route-id="@a.Id">✓ Mark completed</button>
           <button class="primary-button" asp-action="Approve" asp-route-id="@a.Id">Update time &amp; notify <span>→</span></button>
         </div>
       }
