@@ -39,6 +39,14 @@
 /* Arabic letters are taller: give the big titles room, so their dots are not cut */
 [dir="rtl"].js [data-split] .w { padding: .25em .06em .4em; margin: -.25em -.06em -.4em; }
 [dir="rtl"].js .hero h1 .line { padding-bottom: .35em; margin-bottom: -.35em; }
+/* More space between the lines: the dots of one line must not touch the tails of the line above.
+   (!important because every page sets its own smaller line-height for the English titles) */
+[dir="rtl"] :is(h1, h2) { line-height: 1.45 !important; letter-spacing: 0 !important; word-spacing: .06em; }
+[dir="rtl"] :is(h3, h4) { line-height: 1.5 !important; }
+[dir="rtl"] :is(h1, h2) :is(span, em, b, strong) { line-height: inherit !important; letter-spacing: 0 !important; }
+[dir="rtl"] :is(.button, .news-date span, .cf-date span, .done span) { line-height: 1.4; }
+@media (min-width: 1181px) { [dir="rtl"] .hero h1:has(.accent) { font-size: clamp(46px, 5.1vw, 74px); } }   /* the red line of the home title stays on one line */
+[dir="rtl"] .cf-card h3 { line-height: 1.25 !important; }   /* event names are mostly in English */
 /* Arrow icons point the other way */
 [dir="rtl"] path:is([d^="M5 12h14"], [d^="M19 12H5"], [d^="M15 5l-7"], [d^="M9 5l7"], [d^="M9 6l6"], [d^="m9 6 6"], [d^="M15 6l-6"], [d^="m15 6-6"], [d^="M4 12l16"], [d^="M10 16l-4"]) { transform: scaleX(-1); transform-box: view-box; transform-origin: center; }
 /* Titles with a coloured gradient: the colour must also cover the tails of the letters */

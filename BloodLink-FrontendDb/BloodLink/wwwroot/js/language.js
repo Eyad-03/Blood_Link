@@ -271,8 +271,9 @@
   const VALUES = "((?:[^(),]|\\([^()]*(?:\\([^()]*\\)[^()]*)*\\))+)";         // one value, brackets allowed: calc(100% - 4px)
   const moveX = new RegExp(`(translateX|translate3d|translate|rotateY|rotateZ|rotate|skewX)\\(${VALUES}`, "g");
   const mirrorTransform = (v) => v.replace(moveX, (_, fn, x) => `${fn}(${minus(x.trim())}`);
-  const mirrorShadow = (v) => v.replace(/(^|\s|\))(-?[\d.]+px)(?=\s+-?[\d.]+(px)?(\s|,|$))(?:)/g, "$1\u0001$2")
-    .split(/,(?![^(]*\))/).map((layer) => layer.replace(/\u0001(\S+)/, (_, x) => minus(x)).replace(/\u0001/g, "")).join(",");
+  // The first number of a shadow is left/right (the second is up/down and must stay). A colour may come before it.
+  const mirrorShadow = (v) => v.split(/,(?![^(]*\))/)
+    .map((layer) => layer.replace(/^(\s*(?:(?:[\w-]+\(.*?\)+|#\w+|[a-z]+)\s+)*)(-?[\d.]+(?:px)?)(?=\s)/, (_, before, x) => before + (parseFloat(x) ? minus(x) : x))).join(",");
   const mirrorImage = (v) => swap(v)
     .replace(/(linear-gradient\()(-?[\d.]+)deg/g, (_, a, deg) => `${a}${-deg}deg`)
     .replace(/ at (-?[\d.]+)%/g, (_, x) => ` at ${100 - x}%`)
