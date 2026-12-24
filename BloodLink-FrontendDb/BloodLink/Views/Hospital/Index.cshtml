@@ -7,6 +7,19 @@
     var low = Model.Low;
     int hour = DateTime.Now.Hour;
     string greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+    // The numbers of the 4 boxes
+    int month = Model.ThisMonth.Count, lastMonth = Model.LastMonth.Count;
+    int verified = HospitalHomeViewModel.CountVerified(Model.Records), monthVerified = HospitalHomeViewModel.CountVerified(Model.ThisMonth);
+    int verifiedPart = HospitalHomeViewModel.Percent(verified, Model.Records.Count);
+    int monthPart = HospitalHomeViewModel.Percent(monthVerified, month);
+    int availablePart = HospitalHomeViewModel.Percent(Model.AvailableDonors, Model.Donors);
+    // This month and last month:  8 → 10 records = "↗ 25%".  Nothing last month? We cannot make a percent, so "+10".
+    int change = HospitalHomeViewModel.Percent(month - lastMonth, lastMonth);
+    string changeText = lastMonth == 0 ? "+" + month : change > 0 ? $"↗ {change}%" : change < 0 ? $"↘ {-change}%" : "0%";
+    int waiting = month - monthVerified;
+    int mostUnits = Math.Max(1, Model.WeeklyUnits.Max());
+
     // One colour for each blood type (hospital-charts.js uses the same colours)
     string[] colors = { "#c91835", "#e55a70", "#e69a4b", "#edc26b", "#348f77", "#69b89f", "#547ec5", "#94addc" };
 }
@@ -42,14 +55,39 @@
   }
 
   <div class="metrics-grid">
-    <article class="metric-card"><div class="metric-top"><span class="metric-label">TOTAL BLOOD UNITS</span><span class="metric-icon red"><svg viewBox="0 0 24 24"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span></div><div class="metric-value">@Model.Total <small>units</small></div><div class="metric-foot"><span class="trend positive">↗ 8.4%</span><span>vs. last month</span></div><div class="mini-bars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:63%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:67%"></i><i style="height:100%"></i></div></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-label">VERIFIED DONATIONS</span><span class="metric-icon amber"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span></div><div class="metric-value">6</div><div class="metric-foot"><span class="trend warning">6 verified</span><span>this month</span></div><div class="metric-progress"><span style="width:62%"></span></div><small class="metric-hint">Documented donor-recipient transfers</small></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-label">REGISTERED DONORS</span><span class="metric-icon green"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/></svg></span></div><div class="metric-value">1,284</div><div class="metric-foot"><span class="trend positive">↗ 12.6%</span><span>vs. last month</span></div><div class="metric-progress green-progress"><span style="width:78%"></span></div><small class="metric-hint">78% marked available recently</small></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-label">DONATIONS DOCUMENTED</span><span class="metric-icon blue"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span></div><div class="metric-value">94 <small>this month</small></div><div class="metric-foot"><span class="trend positive">↗ 6.2%</span><span>vs. last month</span></div><div class="metric-progress blue-progress"><span style="width:84%"></span></div><small class="metric-hint">84% fulfillment rate</small></article>
+    <article class="metric-card"><div class="metric-top"><span class="metric-label">TOTAL BLOOD UNITS</span><span class="metric-icon red"><svg viewBox="0 0 24 24"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span></div><div class="metric-value">@Model.Total <small>units</small></div><div class="metric-foot"><span class="trend positive">+@Format.Units(Model.ThisMonth.Sum(r => r.Units))</span><span>donated this month</span></div>
+      <!-- Units donated in each of the last 8 weeks. The last bar is this week. -->
+      <div class="mini-bars">
+        @foreach (int units in Model.WeeklyUnits)
+        {
+          <i style="height:@Math.Max(8, units * 100 / mostUnits)%" title="@Format.Units(units)"></i>
+        }
+      </div>
+    </article>
+    <article class="metric-card"><div class="metric-top"><span class="metric-label">VERIFIED DONATIONS</span><span class="metric-icon amber"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span></div><div class="metric-value">@verified</div>
+      <div class="metric-foot"><span class="trend warning">@monthVerified verified</span><span>this month</span></div>
+      <div class="metric-progress"><span style="width:@verifiedPart%"></span></div><small class="metric-hint">@verifiedPart% of all your records are verified</small>
+    </article>
+    <article class="metric-card"><div class="metric-top"><span class="metric-label">REGISTERED DONORS</span><span class="metric-icon green"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/></svg></span></div><div class="metric-value">@Model.Donors.ToString("#,0")</div>
+      <div class="metric-foot"><span class="trend positive">+@Model.NewDonors</span><span>joined this month</span></div>
+      <div class="metric-progress green-progress"><span style="width:@availablePart%"></span></div><small class="metric-hint">@availablePart% can donate now</small>
+    </article>
+    <article class="metric-card"><div class="metric-top"><span class="metric-label">DONATIONS DOCUMENTED</span><span class="metric-icon blue"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span></div><div class="metric-value">@month <small>this month</small></div>
+      <div class="metric-foot"><span class="trend @(change >= 0 ? "positive" : "warning")">@changeText</span><span>vs. last month</span></div>
+      <div class="metric-progress blue-progress"><span style="width:@monthPart%"></span></div><small class="metric-hint">@(month == 0 ? "No records this month" : waiting == 0 ? "All verified" : waiting + " waiting for verification")</small>
+    </article>
   </div>
 
   <div class="dashboard-grid">
-    <section class="panel chart-panel"><div class="panel-heading"><div><span class="section-kicker">PERFORMANCE</span><h2>Donation verification overview</h2><p>Verified donation records and completed transfers over time.</p></div><select id="chartRange" class="select-control" aria-label="Chart period"><option value="7">Last 7 days</option><option value="6" selected>Last 6 months</option><option value="12">Last 12 months</option></select></div><div class="chart-wrap"><canvas id="requestsChart"></canvas></div><div class="chart-legend"><span><i class="legend-red"></i> Donation records</span><span><i class="legend-green"></i> Fulfilled</span><span class="chart-total">94 fulfilled this month</span></div></section>
+    <section class="panel chart-panel"><div class="panel-heading"><div><span class="section-kicker">PERFORMANCE</span><h2>Donation verification overview</h2><p>All your donation records, and how many of them are verified.</p></div>
+      <form asp-action="Index" method="get">
+        <select name="range" class="select-control" aria-label="Chart period" onchange="this.form.requestSubmit()">
+          <option value="7" selected="@(Model.Range == 7)">Last 7 days</option>
+          <option value="6" selected="@(Model.Range == 6)">Last 6 months</option>
+          <option value="12" selected="@(Model.Range == 12)">Last 12 months</option>
+        </select>
+      </form>
+    </div><div class="chart-wrap"><canvas id="requestsChart" data-chart="@System.Text.Json.JsonSerializer.Serialize(Model.Chart)"></canvas></div><div class="chart-legend"><span><i class="legend-red"></i> Donation records</span><span><i class="legend-green"></i> Verified</span><span class="chart-total">@monthVerified verified this month</span></div></section>
     <section class="panel distribution-panel"><div class="panel-heading"><div><span class="section-kicker">STOCK BREAKDOWN</span><h2>Inventory by blood type</h2><p>Current available units</p></div><a href="#inventory" class="panel-link">View all ↗</a></div><div class="donut-wrap"><canvas id="inventoryChart" data-units="@System.Text.Json.JsonSerializer.Serialize(Model.Stock)"></canvas><div class="donut-center"><strong>@Model.Total</strong><small>total units</small></div></div>
       <div class="blood-legend">
         @for (int i = 0; i < Format.BloodTypes.Length; i++)

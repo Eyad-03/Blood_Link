@@ -1,7 +1,8 @@
 /* =====================================================================
    BloodLink — the two charts of the hospital Overview (Chart.js)
-     1. "Donation activity" uses example numbers for now
-     2. the ring shows the real stock: the view writes it in data-units
+   The numbers are real: HospitalController → Index counts them.
+     1. the lines: the view writes them in data-chart  { Labels: ["Jul", ...], Records: [8, ...], Verified: [6, ...] }
+     2. the ring:  the view writes the stock in data-units  { "O+": 52, ... }
    ===================================================================== */
 (function () {
   if (typeof Chart === "undefined") {   // the library did not load (no internet)
@@ -13,43 +14,27 @@
   Chart.defaults.color = "#8b8c9e";
   Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: "rgba(27,28,40,.94)", padding: 12, cornerRadius: 10, boxPadding: 5, usePointStyle: true });
 
-  // ---------- 1. Donation activity ----------
-  // The value of the list (#chartRange) → the example numbers
-  const EXAMPLES = {
-    6: { labels: ["May", "Jun", "Jul", "Aug", "Sep", "Oct"], records: [82, 98, 90, 125, 112, 136], verified: [68, 80, 74, 102, 91, 84] },
-    7: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], records: [18, 22, 16, 27, 24, 19, 30], verified: [12, 18, 12, 20, 17, 15, 22] },
-    12: {
-      labels: ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"],
-      records: [70, 78, 85, 76, 91, 101, 82, 98, 90, 125, 112, 136], verified: [55, 61, 68, 63, 71, 78, 68, 80, 74, 102, 91, 84]
-    }
-  };
+  // ---------- 1. Donation records ----------
   const canvas = document.getElementById("requestsChart");
+  const chart = JSON.parse(canvas.dataset.chart);
   const redFill = canvas.getContext("2d").createLinearGradient(0, 0, 0, 260);   // red that fades to nothing
   redFill.addColorStop(0, "rgba(212,29,61,.28)");
   redFill.addColorStop(1, "rgba(212,29,61,0)");
-  const line = { tension: 0.42, pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: "#fff", pointBorderWidth: 2.5, borderWidth: 3 };
+  const line = { tension: 0.42, cubicInterpolationMode: "monotone", pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: "#fff", pointBorderWidth: 2.5, borderWidth: 3 };
 
-  const activity = new Chart(canvas, {
+  new Chart(canvas, {
     type: "line",
     data: {
-      labels: EXAMPLES[6].labels,
+      labels: chart.Labels.map(tr),   // tr() = Arabic names when the site is in Arabic (language.js)
       datasets: [
-        { ...line, label: "Donation records", data: EXAMPLES[6].records, borderColor: "#d41d3d", backgroundColor: redFill, fill: true },
-        { ...line, label: "Verified transfers", data: EXAMPLES[6].verified, borderColor: "#38b484", borderDash: [6, 5] }
+        { ...line, label: tr("Donation records"), data: chart.Records, borderColor: "#d41d3d", backgroundColor: redFill, fill: true },
+        { ...line, label: tr("Verified"), data: chart.Verified, borderColor: "#38b484", borderDash: [6, 5], order: -1 }   // -1 = above the red line
       ]
     },
     options: {
       responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false } },
-      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#f1eef2" }, border: { display: false }, ticks: { maxTicksLimit: 5 } } }
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: "#f1eef2" }, border: { display: false }, ticks: { maxTicksLimit: 5, precision: 0 } } }
     }
-  });
-
-  document.getElementById("chartRange").addEventListener("change", (e) => {
-    const example = EXAMPLES[e.target.value] || EXAMPLES[6];
-    activity.data.labels = example.labels;
-    activity.data.datasets[0].data = example.records;
-    activity.data.datasets[1].data = example.verified;
-    activity.update();
   });
 
   // ---------- 2. The stock ring ----------
