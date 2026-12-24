@@ -219,7 +219,7 @@ legend{padding:0}
 /* account type */
 .role-field{margin-bottom:16px}
 .role-options{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.role-indicator{position:absolute;left:0;top:0;width:var(--iw,0);height:var(--ih,0);transform:translate(var(--ix,0),var(--iy,0));border-radius:14px;
+.role-indicator{--no-flip:1;position:absolute;left:0;top:0;width:var(--iw,0);height:var(--ih,0);transform:translate(var(--ix,0),var(--iy,0));border-radius:14px;
   background:linear-gradient(160deg,#fff5f5,#ffe9e9);border:1.5px solid #e05a5f;box-shadow:0 12px 26px -12px #b91c1c70,0 0 0 4px #b91c1c0d;
   transition:transform .55s var(--spring),width .45s var(--ease-out),height .45s var(--ease-out);pointer-events:none;z-index:0}
 .role-options.no-anim .role-indicator{transition:none}

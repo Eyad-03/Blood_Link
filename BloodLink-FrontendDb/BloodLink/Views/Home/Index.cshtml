@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@@400;500;600;700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/home.css" asp-append-version="true">
   <script>document.documentElement.classList.add('js');setTimeout(function(){document.documentElement.classList.add('is-ready')},2500);</script>
+  <partial name="_Language" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -31,10 +32,10 @@
       <a href="#venues" data-target="venues">Venues</a>
       <a href="/Home/Ads">Announcements</a>
       <a href="#about" data-target="about">About us</a>
-      <div class="nav-mobile-actions"><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Sign up <span>→</span></a></div>
+      <div class="nav-mobile-actions"><partial name="_LanguageButton" /><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Sign up <span>→</span></a></div>
     </nav>
     <!-- Not signed in: "Log in" + "Sign up".  Signed in: nav.js replaces both with "My dashboard". -->
-    <div class="nav-actions"><a href="/Account/Login" class="login-link nav-login">Log in</a><a href="/Account/Register" class="nav-cta" data-magnetic>Sign up <span>→</span></a></div>
+    <div class="nav-actions"><partial name="_LanguageButton" /><a href="/Account/Login" class="login-link nav-login">Log in</a><a href="/Account/Register" class="nav-cta" data-magnetic>Sign up <span>→</span></a></div>
   </header>
   <script src="/js/nav.js" asp-append-version="true"></script>
 

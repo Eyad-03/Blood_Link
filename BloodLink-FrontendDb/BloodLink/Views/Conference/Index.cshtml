@@ -14,6 +14,7 @@
 <!-- Same design as the admin console: hospital.css + admin.css -->
 <link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
 <link rel="stylesheet" href="/css/admin.css" asp-append-version="true">
+  <partial name="_Language" />
 </head>
 <body>
 
@@ -59,6 +60,7 @@
   <button class="icon-button menu-button" id="menuButton" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div class="page-crumb"><span>Conference desk</span><span class="crumb-sep">/</span><b id="crumbTitle">Overview</b></div>
   <div class="top-actions">
+    <partial name="_LanguageButton" />
     <!-- Notifications: click the bell → the list drops down (notifications.js) -->
     <button class="icon-button notification-button" id="notificationButton" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
     <div class="user-divider"></div>

@@ -1,0 +1,45 @@
+/* The language button (both languages) and the small extra rules for Arabic.
+   Left ↔ right is not written here: language.js mirrors the CSS of every page. */
+
+.lang-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border: 1px solid #e9dde2; border-radius: 999px; background: #ffffffd9; color: #3b3d4a; font: 700 13px/1 "Cairo Arabic", "DM Sans", "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+.lang-btn:hover { border-color: #d41d3d66; background: #fff; color: #c01835; }
+.lang-btn:focus-visible { outline: 3px solid #d41d3d40; outline-offset: 2px; }
+.lang-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lang-btn.dark { border-color: #ffffff40; background: #ffffff1f; color: #fff; }
+.lang-btn.dark:hover { background: #ffffff38; color: #fff; }
+.lang-btn.corner { position: fixed; top: 18px; inset-inline-end: 22px; z-index: 50; box-shadow: 0 6px 18px #1b1d2b12; }
+.lang-short { display: none; }   /* phones show only "EN" or "ع" */
+@media (max-width: 1180px) { .nav-actions .lang-btn { display: none; } }   /* home page: the button is inside the menu */
+@media (max-width: 900px) { .lang-btn.corner { position: absolute; top: 14px; inset-inline-end: 14px; } .lang-btn.corner ~ .va-page .va-back { margin-inline-end: 116px; } }
+@media (max-width: 640px) {
+  .lang-btn { height: 36px; padding: 0 10px; gap: 5px; }
+  .lang-long { display: none; }
+  .lang-short { display: inline; }
+  .nb-right { gap: 4px; }                                     /* room for the button in the navbar */
+  .nb-right .lang-btn { width: 36px; padding: 0; justify-content: center; }
+  .nb-right .lang-btn svg, .nb-right .nb-chip > .nb-ic { display: none; }
+  .nb-right .nb-chip { padding: 0 4px; }
+  .lang-btn.corner ~ .va-page .va-back { margin-inline-end: 62px; }
+}
+
+/* ---------- The Arabic letters ----------
+   The font files of the pages have no Arabic letters. Cairo gives them the Arabic letters only (unicode-range),
+   so names and numbers in English keep their font. */
+@font-face { font-family: "Cairo Arabic"; src: url("/fonts/cairo-arabic.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC; }
+
+/* ---------- Arabic only ---------- */
+[dir="rtl"] input:is([type="email"], [type="tel"], [type="url"], [inputmode="tel"], [name*="phone" i], [id*="phone" i], [name="iban"], [name="swiftCode"]) { direction: ltr; text-align: right; }
+[dir="rtl"] input:is([type="email"], [name="swiftCode"]):placeholder-shown { direction: rtl; }
+[dir="rtl"] .chat-msg p { unicode-bidi: plaintext; }
+[dir="rtl"] .bl-bot-form input:placeholder-shown { direction: rtl; }
+[dir="rtl"] .bl-assist p.ar { display: none; }              /* the assistant's greeting is in Arabic already */
+[dir="rtl"] .leaflet-container { direction: ltr; }
+[dir="rtl"] .leaflet-popup-content, [dir="rtl"] .leaflet-tooltip { direction: rtl; text-align: right; }
+[dir="rtl"] canvas { direction: ltr; }
+/* Arabic letters are taller: give the big titles room, so their dots are not cut */
+[dir="rtl"].js [data-split] .w { padding: .25em .06em .4em; margin: -.25em -.06em -.4em; }
+[dir="rtl"].js .hero h1 .line { padding-bottom: .35em; margin-bottom: -.35em; }
+/* Arrow icons point the other way */
+[dir="rtl"] path:is([d^="M5 12h14"], [d^="M19 12H5"], [d^="M15 5l-7"], [d^="M9 5l7"], [d^="M9 6l6"], [d^="m9 6 6"], [d^="M15 6l-6"], [d^="m15 6-6"], [d^="M4 12l16"], [d^="M10 16l-4"]) { transform: scaleX(-1); transform-box: view-box; transform-origin: center; }
+/* Titles with a coloured gradient: the colour must also cover the tails of the letters */
+[dir="rtl"] :is(.line-accent .word, .hero h1 .accent, .headline .word) { padding-block: .25em .3em; margin-block: -.25em -.3em; }

@@ -420,7 +420,7 @@
   const norm = (s) => s.replace('-', '−');
   function highlightType() {
     const t = role() === 'requester' ? pickedType() : '';
-    $$('.type-chip').forEach((c) => c.classList.toggle('is-picked', !!t && c.textContent.trim() === norm(t)));
+    $$('.type-chip').forEach((c) => c.classList.toggle('is-picked', !!t && c.textContent.replace(/\u200E/g, '').trim() === norm(t)));
   }
   els.typeInputs.forEach((r) => r.addEventListener('change', () => {
     touched.add('bloodType'); validate('bloodType');

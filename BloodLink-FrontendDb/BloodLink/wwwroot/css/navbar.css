@@ -34,6 +34,7 @@
 }
 .nb-links a.lit { color: #fff; }   /* the link that the red box is behind */
 .nb-pill {
+  --no-flip: 1; /* nav.js measures its place from the left, in Arabic too */
   position: absolute; left: 0; top: 0; width: 0; height: 48px; border-radius: 15px; opacity: 0;
   background: linear-gradient(130deg, #d92a47, #a8142f); box-shadow: 0 10px 18px -4px rgba(184, 26, 54, .42);
 }

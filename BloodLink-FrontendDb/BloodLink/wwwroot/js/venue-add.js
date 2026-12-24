@@ -89,7 +89,8 @@ form.addEventListener("submit", async e => {
   request.append("photo", photo);
   docInputs.forEach(input => {
     request.append("files", input.files[0]);
-    request.append("labels", input.parentElement.querySelector("b").textContent.replace("*", "").trim());
+    const label = input.parentElement.querySelector("b").textContent.replace("*", "").trim();
+    request.append("labels", toEnglish(label));   // the server always gets the English name (language.js)
   });
 
   const btn = form.querySelector('[type="submit"]'); btn.disabled = true;

@@ -92,12 +92,13 @@
   }, TURN_EVERY_MS);
   function userTurn(i) { clearInterval(autoTurn); autoTurn = null; turnTo(i); }
 
+  const side = document.documentElement.dir === "rtl" ? -1 : 1;   // in Arabic the next card is on the left
   $("cfPrev").addEventListener("click", () => userTurn(current - 1));
   $("cfNext").addEventListener("click", () => userTurn(current + 1));
   $("cfDots").addEventListener("click", e => { const dot = e.target.closest("[data-dot]"); if (dot) userTurn(Number(dot.dataset.dot)); });
   $("carousel").addEventListener("keydown", e => {
-    if (e.key === "ArrowLeft") userTurn(current - 1);
-    if (e.key === "ArrowRight") userTurn(current + 1);
+    if (e.key === "ArrowLeft") userTurn(current - side);
+    if (e.key === "ArrowRight") userTurn(current + side);
   });
 
   // Drag or swipe
@@ -109,7 +110,7 @@
     startX = null;
     if (Math.abs(moved) < 50) return;
     dragged = true;                           // so the click after the drag does not open an event
-    userTurn(current + (moved < 0 ? 1 : -1));
+    userTurn(current + (moved < 0 ? side : -side));
   });
   window.addEventListener("pointercancel", () => { startX = null; });
   // A click on a side card brings it to the middle; a click on the middle card opens the details
@@ -131,7 +132,7 @@
     }[$("sortBy").value];
     return all
       .filter(a => (dept === "all" || a.department === dept) && (type === "all" || a.category === type) &&
-        (!q || [a.title, a.department, a.category, a.hospital, a.description, a.badge, a.location].some(v => String(v || "").toLowerCase().includes(q))))
+        (!q || [a.title, a.department, a.category, a.hospital, a.description, a.badge, a.location].some(v => `${v || ""} ${tr(v || "")}`.toLowerCase().includes(q))))
       .sort((x, y) => byPlan(x, y) || by(x, y));   // paid plans first, then the chosen order
   }
 

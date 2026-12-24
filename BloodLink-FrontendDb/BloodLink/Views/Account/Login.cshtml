@@ -13,8 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@@400;500;600;700&family=Manrope:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/login.css" asp-append-version="true" />
+  <partial name="_Language" />
 </head>
 <body>
+  <partial name="_LanguageButton" model='"corner"' />
   <main class="page-shell">
     <!-- ================= Visual panel ================= -->
     <section class="visual-panel" id="visualPanel" aria-label="BloodLink introduction">
@@ -29,8 +31,8 @@
       <div class="visual-copy">
         <span class="eyebrow"><span class="pulse-dot"></span> A community that cares</span>
         <h1 class="headline">
-          <span class="line"><span class="word" style="--i:0">Every</span> <span class="word" style="--i:1">second</span> <span class="word" style="--i:2">matters.</span></span>
-          <span class="line line-accent"><span class="word" style="--i:3">Every</span> <span class="word" style="--i:4">donor</span> <span class="word" style="--i:5">counts.</span></span>
+          <span class="line"><span class="word" style="--i:0" data-ar="كل">Every</span> <span class="word" style="--i:1" data-ar="ثانية">second</span> <span class="word" style="--i:2" data-ar="مهمة.">matters.</span></span>
+          <span class="line line-accent"><span class="word" style="--i:3" data-ar="وكل">Every</span> <span class="word" style="--i:4" data-ar="متبرع">donor</span> <span class="word" style="--i:5" data-ar="يصنع فرقًا.">counts.</span></span>
         </h1>
         <p>Bringing people together to help make finding potential blood donors simpler, faster, and more connected.</p>
         <ul class="features">

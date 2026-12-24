@@ -1,0 +1,9 @@
+@* Arabic / English. Put it at the end of the <head> of every page:  <partial name="_Language" />
+   The visitor's choice is in the cookie "bloodlinkLang" (written by wwwroot/js/language.js).
+   ar.js is the Arabic dictionary. It is loaded only when the page is in Arabic. *@
+<link rel="stylesheet" href="/css/language.css" asp-append-version="true">
+@if (Context.Request.Cookies["bloodlinkLang"] == "ar")
+{
+  <script src="/js/ar.js" asp-append-version="true"></script>
+}
+<script src="/js/language.js" asp-append-version="true"></script>

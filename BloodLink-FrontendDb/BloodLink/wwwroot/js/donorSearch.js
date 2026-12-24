@@ -442,7 +442,7 @@ document.addEventListener("keydown", event => {
 
 function matches(donor) {
     const types = !filters.type ? null : filters.compatible ? COMPATIBLE_DONORS[filters.type] : [filters.type];
-    const city = filters.city.trim().toLowerCase();
+    const city = toEnglish(filters.city.trim()).toLowerCase();   // "إربد" → "irbid" (language.js)
     return (!types || types.includes(donor.type)) &&
         (!city || donor.city.toLowerCase().includes(city) || donor.area.toLowerCase().includes(city)) &&
         (!filters.available || donor.available);
