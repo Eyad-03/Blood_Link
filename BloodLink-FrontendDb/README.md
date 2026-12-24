@@ -33,7 +33,8 @@ BloodLink/
     ProfileController
     HospitalController, HospitalRecordsController,           ← لوحة المستشفى: controller لكل صفحة
     HospitalAppointmentsController, HospitalDonorsController,
-    HospitalRequestsController, HospitalAdsController, HallBookingsController
+    HospitalRequestsController, HospitalAdsController, HallBookingsController,
+    HospitalWalkInsController (متبرعون بدون موعد)
     OnboardingController ← توثيق المستشفى الجديد (قبل موافقة الأدمن)
     HospitalBaseController ← الأب لكل صفحات المستشفى (MyOrgId + أرقام القائمة الجانبية)
     AdminController, AdminUsersController,                   ← لوحة الأدمن
@@ -91,4 +92,4 @@ controllers الصفحات بترجّع `View()`، و controllers البيانا
 - `Google:ClientId` — زر "Continue with Google". فاضي = الزر مخفي.
 - `Stripe:SecretKey` — مفتاح الدفع (حطه بـ User Secrets، مش بالملف). فاضي = الدفع ما بيشتغل وباقي الموقع عادي.
 - `Email` — عشان المستشفى يبعت إيميلات للمتبرعين (Gmail: استخدم App Password).
-- `Ollama` — للمساعد (Chatbot). إذا Ollama مش شغّال، المساعد بيقول إنه offline وباقي الموقع بيشتغل عادي.
+- `Assistant` — للمساعد (Chatbot). إذا Ollama مش شغّال، المساعد بيقول إنه offline وباقي الموقع بيشتغل عادي.
