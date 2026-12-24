@@ -107,7 +107,7 @@
             <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">@a.HospitalNote</textarea></label>
             @if (approved)
             {
-              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and verifies the donation record.</small></span></label>
+              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and creates a donation record.</small></span></label>
             }
             @if (declining || cancelling)
             {

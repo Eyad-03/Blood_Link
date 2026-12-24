@@ -38,7 +38,7 @@ namespace BloodLink.Helpers
                 Text = "Donation marked as completed. This conversation is now read-only."
             });
 
-            // Appears on the donor's profile. If there is a hospital, it also waits in its "Donation verification".
+            // Appears in "Donation verification" of the hospital and on the donor's profile.
             db.DonationRecords.Add(new DonationRecord
             {
                 OrganizationId = request.HospitalId,
@@ -50,7 +50,7 @@ namespace BloodLink.Helpers
                 BloodType = request.BloodType,
                 Units = request.Units,
                 DonationDate = Today,
-                Status = request.HospitalId == null ? DonationRecordStatus.Verified : DonationRecordStatus.PendingVerification,
+                Status = DonationRecordStatus.Verified,
                 BloodRequestId = request.Id,
                 Notes = "Blood request #" + request.Id
             });
@@ -66,7 +66,7 @@ namespace BloodLink.Helpers
         // Used after "undo donation": calculate the rest period again from the donations that are left.
         public static void Recalculate(User donor, BloodLinkDbContext db)
         {
-            var last = AppointmentRecords.RealDonations(db)
+            var last = db.DonationRecords
                 .Where(r => r.DonorId == donor.Id)
                 .OrderByDescending(r => r.DonationDate)
                 .Select(r => (DateOnly?)r.DonationDate)

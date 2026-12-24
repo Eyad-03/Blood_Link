@@ -243,7 +243,7 @@ namespace BloodLink.Helpers
         {
             var since = SinceDate(days);
             var stock = db.BloodInventory.Where(i => i.OrganizationId == orgId).ToList();
-            var donations = AppointmentRecords.RealDonations(db).Where(r => r.OrganizationId == orgId && r.DonationDate >= since).ToList();
+            var donations = db.DonationRecords.Where(r => r.OrganizationId == orgId && r.DonationDate >= since).ToList();
             var open = db.BloodRequests.Where(r => r.HospitalId == orgId && (r.Status == BloodRequestStatus.Pending || r.Status == BloodRequestStatus.Accepted)).ToList();
 
             var rows = BloodOrder.Select(t => new
@@ -398,7 +398,6 @@ namespace BloodLink.Helpers
                 a.ConfirmedDate = date;
                 a.ConfirmedTime = time;
                 a.DeclineReason = null;
-                AppointmentRecords.AddWaiting(a, db);   // the same as the hospital page
             }
             else if (act.Kind == "decline")
             {
@@ -477,7 +476,7 @@ namespace BloodLink.Helpers
         private Output DonationsReport(int days, string groupBy)
         {
             var since = SinceDate(days);
-            var list = AppointmentRecords.RealDonations(db).Where(r => r.OrganizationId == orgId && r.DonationDate >= since).OrderByDescending(r => r.DonationDate).ToList();
+            var list = db.DonationRecords.Where(r => r.OrganizationId == orgId && r.DonationDate >= since).OrderByDescending(r => r.DonationDate).ToList();
 
             List<(string Label, double Value)> groups;
             if (groupBy == "day") groups = list.GroupBy(r => Format.Date(r.DonationDate)).OrderBy(g => g.Key).Select(g => (g.Key, (double)g.Sum(r => r.Units))).ToList();
@@ -666,7 +665,7 @@ namespace BloodLink.Helpers
         private Output TopHospitals(int days)
         {
             var since = SinceDate(days);
-            var records = AppointmentRecords.RealDonations(db).Include(r => r.Organization).Where(r => r.OrganizationId != null && r.DonationDate >= since).ToList();
+            var records = db.DonationRecords.Include(r => r.Organization).Where(r => r.OrganizationId != null && r.DonationDate >= since).ToList();
             var rows = records.GroupBy(r => r.Organization!.Name).Select(g => new { hospital = g.Key, donations = g.Count(), units = g.Sum(r => r.Units) }).OrderByDescending(r => r.donations).Take(10).ToList();
             return new Output
             {
@@ -756,7 +755,7 @@ namespace BloodLink.Helpers
             var lastDate = DateOnly.FromDateTime(lastStart);
 
             int Users(DateTime from, DateTime to) => db.Users.Count(u => u.CreatedAt >= from && u.CreatedAt < to);
-            int Donations(DateOnly from, DateOnly to) => AppointmentRecords.RealDonations(db).Count(r => r.DonationDate >= from && r.DonationDate < to);
+            int Donations(DateOnly from, DateOnly to) => db.DonationRecords.Count(r => r.DonationDate >= from && r.DonationDate < to);
             int Requests(DateTime from, DateTime to) => db.BloodRequests.Count(r => r.CreatedAt >= from && r.CreatedAt < to);
             decimal Revenue(DateTime from, DateTime to) =>
                 db.HallBookings.Where(b => (b.Status == HallBookingStatus.Paid || b.Status == HallBookingStatus.Completed) && b.PaidAt >= from && b.PaidAt < to).Select(b => b.PlatformFee).AsEnumerable().Sum()

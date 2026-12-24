@@ -46,9 +46,6 @@
         @foreach (var r in Model.Rows)
         {
           bool done = r.Status == DonationRecordStatus.Verified;
-          string question = r.Appointment?.Status == AppointmentStatus.Approved
-              ? $"Did {r.DonorName} donate? The appointment will be completed and 1 unit will be added to your stock."
-              : $"Confirm that donation {r.Id} has been checked and can be marked Verified?";
           <tr>
             <td><span class="request-id">@r.Id</span></td>
             <td><b>@r.DonorName</b><small class="cell-subtext">@r.DonorEmail</small></td>
@@ -61,7 +58,7 @@
               <form class="record-actions" asp-action="Verify" asp-route-id="@r.Id" method="post">
                 @if (!done)
                 {
-                  <button class="record-action verify" data-question="@question" onclick="return confirm(this.dataset.question)">Verify</button>
+                  <button class="record-action verify" data-question="Confirm that donation @r.Id has been checked and can be marked Verified?" onclick="return confirm(this.dataset.question)">Verify</button>
                 }
                 else
                 {

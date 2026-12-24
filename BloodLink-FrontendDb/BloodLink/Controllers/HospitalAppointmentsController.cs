@@ -62,7 +62,6 @@ namespace BloodLink.Controllers
             a.ConfirmedTime = form.Time;
             a.HospitalNote = form.Note?.Trim();
             a.DeclineReason = null;
-            AppointmentRecords.AddWaiting(a, db);   // it waits in "Donation verification" until the donor comes
             return Save(a, $"{word}. {a.DonorName} will see {Format.ShortDay(form.Date.Value)} at {Format.Hour(form.Time)}.", good: true);
         }
 
@@ -93,13 +92,11 @@ namespace BloodLink.Controllers
 
             a.Status = AppointmentStatus.Cancelled;
             a.CancelledBy = "hospital";
-            AppointmentRecords.RemoveWaiting(a, db);
             a.DeclineReason = form.Reason!.Trim();
             return Save(a, $"Appointment {id} cancelled. The donor was notified.");
         }
 
         // POST: /HospitalAppointments/Complete/5   → the donor came and donated
-        // The same as Verify in "Donation verification", but here the hospital can choose not to add the unit to the stock.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Complete(int id, AppointmentAnswerForm form)
@@ -108,7 +105,43 @@ namespace BloodLink.Controllers
             if (a == null) return NotFound();
             if (a.Status != AppointmentStatus.Approved) return Fail("Only confirmed appointments can be completed.");
 
-            AppointmentRecords.Complete(a, form.AddStock, db);
+            a.Status = AppointmentStatus.Completed;
+            var date = a.ConfirmedDate ?? Today;
+            if (date > Today) date = Today;   // the donor came before the day of the appointment
+
+            // 1. The donor rests for 3 months.
+            var donor = db.Users.Find(a.DonorId);
+            if (donor != null) DonationRules.MarkDonated(donor, date);
+
+            // 2. Save the donation, already verified. It appears in "Donation verification" and on the donor's profile.
+            db.DonationRecords.Add(new DonationRecord
+            {
+                OrganizationId = a.OrganizationId,
+                DonorId = a.DonorId,
+                DonorName = a.DonorName,
+                DonorEmail = (a.DonorEmail ?? donor?.Email)?.ToLower(),   // → this hospital's Donor directory
+                RecipientName = "Blood bank stock",
+                BloodType = a.BloodType,
+                Units = 1,
+                DonationDate = date,
+                Status = DonationRecordStatus.Verified,
+                AppointmentId = a.Id,
+                Notes = "Appointment " + a.Id
+            });
+
+            // 3. Add one unit to the blood stock (only if the box is ticked).
+            if (form.AddStock)
+            {
+                var stock = db.BloodInventory.FirstOrDefault(i => i.OrganizationId == a.OrganizationId && i.BloodType == a.BloodType);
+                if (stock == null)
+                {
+                    stock = new BloodInventory { OrganizationId = a.OrganizationId, BloodType = a.BloodType, Units = 0 };
+                    db.BloodInventory.Add(stock);
+                }
+                stock.Units += 1;
+                stock.UpdatedAt = DateTime.UtcNow;
+            }
+
             return Save(a, $"{a.DonorName}'s donation was completed{(form.AddStock ? " and added to stock" : "")}.", good: true);
         }
 

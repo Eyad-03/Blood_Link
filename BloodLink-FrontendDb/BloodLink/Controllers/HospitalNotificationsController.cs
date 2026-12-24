@@ -70,7 +70,7 @@ namespace BloodLink.Controllers
         private void AddOthers()
         {
             int id = MyOrgId;
-            int records = db.DonationRecords.Count(r => r.OrganizationId == id && r.Status != DonationRecordStatus.Verified && r.DonationDate <= Today);
+            int records = db.DonationRecords.Count(r => r.OrganizationId == id && r.Status != DonationRecordStatus.Verified);
             if (records > 0)
                 Add($"records-{records}", "✓", "blue", records == 1 ? "1 donation record to verify" : records + " donation records to verify",
                     "Check them in Donation verification", "/HospitalRecords");

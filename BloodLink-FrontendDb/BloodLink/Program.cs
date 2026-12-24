@@ -65,7 +65,6 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     DbInitializer.Seed(db);
     DonationRules.ReactivateDonors(db);
-    AppointmentRecords.AddMissing(db);
 }
 
 if (!app.Environment.IsDevelopment())

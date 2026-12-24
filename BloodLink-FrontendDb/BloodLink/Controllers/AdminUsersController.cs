@@ -32,7 +32,7 @@ namespace BloodLink.Controllers
             if (user != null)
             {
                 model.Selected = user;
-                model.Donations = AppointmentRecords.RealDonations(db).Count(r => r.DonorId == user.Id);
+                model.Donations = db.DonationRecords.Count(r => r.DonorId == user.Id);
                 model.Reports = db.Reports.Where(r => r.ReporterId == user.Id || r.Email == user.Email).OrderByDescending(r => r.CreatedAt).ToList();
             }
             return View(model);

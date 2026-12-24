@@ -19,6 +19,7 @@ namespace BloodLink.Data
             AddDemoData(db);
             AddConferenceSupervisor(db);   // runs every time, adds the account only if it is missing
             AddSecondHospital(db);         // same: only once
+            RemoveWaitingRecords(db);
         }
 
         private static void AddDemoData(BloodLinkDbContext db)
@@ -99,6 +100,18 @@ namespace BloodLink.Data
                 Fee = 90, Vat = 14.40m, TotalPaid = 104.40m, Views = 260
             });
 
+            db.SaveChanges();
+        }
+
+        // For a short time, approving an appointment added a waiting donation record before the donor came.
+        // Now the record is added when the hospital presses "Mark completed", so the waiting ones are removed.
+        private static void RemoveWaitingRecords(BloodLinkDbContext db)
+        {
+            var waiting = db.DonationRecords
+                .Where(r => r.Status == DonationRecordStatus.PendingVerification
+                    && r.Appointment != null && r.Appointment.Status == AppointmentStatus.Approved)
+                .ToList();
+            db.DonationRecords.RemoveRange(waiting);
             db.SaveChanges();
         }
 
