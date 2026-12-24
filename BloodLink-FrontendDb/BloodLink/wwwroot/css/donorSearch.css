@@ -132,6 +132,8 @@ h3 {
 }
 
 .modal-action {
+    display: block;
+    text-align: center;
     width: 100%;
     margin-top: 17px;
     padding: 13px;
@@ -1101,7 +1103,9 @@ body {
         font-size: 14.5px
     }
 
-    .fd-empty button {
+    .fd-clear {
+        display: inline-grid;
+        place-items: center;
         height: 44px;
         padding: 0 20px;
         border-radius: 13px;

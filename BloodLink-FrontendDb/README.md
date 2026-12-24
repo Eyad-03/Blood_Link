@@ -24,15 +24,16 @@
 BloodLink/
   Models/
     Entities/        جداول قاعدة البيانات (User, BloodRequest, ...)
-    ViewModels/      بيانات كل صفحة تحولت للطريقة التقليدية (LoginViewModel, RegisterViewModel)
+    ViewModels/      بيانات كل صفحة تحولت للطريقة التقليدية (LoginViewModel, DonorRequestsViewModel, ...)
     Forms/           البيانات اللي بيبعثها الجافاسكربت (لسا ما تحولت)
   Views/             الصفحات (.cshtml)
   Controllers/
-    HomeController, AccountController, DonorController, ...   ← بترجّع الصفحات (View)
-    BaseController   ← الأب لكل controllers البيانات (db + CurrentUser + Error)
-    ProfileController, RequestsController,                   ← بترجّع بيانات JSON
-    ChatController, DonorsController, AppointmentsController,     للجافاسكربت
-    HospitalPanelController, OnboardingController,
+    AccountController, DonorController, RecipientController, ← بترجّع الصفحات (View)
+    ProfileController, HomeController, ...
+    RequestsController   ← أزرار طلب الدم (إرسال، قبول، رفض، إكمال) وبعدها بترجع للصفحة
+    BaseController       ← الأب لكل controllers (db + CurrentUser + ShowMessage + GoBack)
+    ChatController, NotificationsController,                 ← بترجّع بيانات JSON
+    HospitalPanelController, OnboardingController,             للجافاسكربت
     AdminPanelController, AdsController, HallsController,
     ReportsController, ChatbotController
   Data/              BloodLinkDbContext + Migrations + بيانات تجريبية

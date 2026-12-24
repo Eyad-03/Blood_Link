@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using BloodLink.Data;
 using BloodLink.Helpers;
 using BloodLink.Models.Entities;
@@ -11,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BloodLink.Controllers
 {
-    // Sign in, sign up, sign out and the profile page.
+    // Sign in, sign up and sign out.
     //
     // How a form works in MVC (Login is a good example):
     //   1. GET  /Account/Login → shows the empty form.
@@ -21,7 +20,7 @@ namespace BloodLink.Controllers
     //      Everything is fine → sign in and redirect to another page.
     //
     // How the cookie works:
-    //   SignIn() makes an encrypted cookie with the user's id, name, email and role.
+    //   SignIn() (in BaseController) makes an encrypted cookie with the user's id, name, email and role.
     //   The browser sends it with every request, so [Authorize] knows who the user is.
     public class AccountController : BaseController
     {
@@ -184,7 +183,7 @@ namespace BloodLink.Controllers
             return await SaveNewUser(user);
         }
 
-        // ===================== Logout, my page, profile =====================
+        // ===================== Logout, my page =====================
 
         // POST: /Account/Logout   (the form is in Views/Shared/_CurrentUser.cshtml)
         [HttpPost]
@@ -207,34 +206,7 @@ namespace BloodLink.Controllers
             return RedirectToAction("Index", "Admin");
         }
 
-        // GET: /Account/Profile
-        [Authorize]
-        public IActionResult Profile()
-        {
-            return View();
-        }
-
         // ===================== Helpers (private = not pages) =====================
-
-        // Creates the cookie. From now on the user is signed in.
-        private async Task SignIn(User user, bool rememberMe)
-        {
-            user.LastActiveAt = DateTime.UtcNow;
-            db.SaveChanges();
-
-            // Claims = what we want to remember about the user inside the cookie.
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role.ToString())   // used by [Authorize(Roles = "...")]
-            };
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-
-            // IsPersistent = keep the cookie after the browser is closed.
-            await HttpContext.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = rememberMe });
-        }
 
         // Back to the page that asked for the login, or to the first page of the user's role.
         private IActionResult RedirectAfterLogin(User user, string? returnUrl)

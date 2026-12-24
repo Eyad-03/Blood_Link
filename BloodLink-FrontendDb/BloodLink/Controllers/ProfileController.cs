@@ -1,105 +1,91 @@
 using BloodLink.Data;
 using BloodLink.Helpers;
 using BloodLink.Models.Entities;
-using BloodLink.Models.Forms;
+using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BloodLink.Controllers
 {
-    // The signed-in user's own profile (/Account/Profile, /Donor/Donate and the availability switch).
-    //   GET    /api/profile                      my details + donations + certificate
-    //   PUT    /api/profile                      edit my details
-    //   PUT    /api/profile/availability         available to donate? true / false
-    //   PUT    /api/profile/donor-offer          Donate page: blood type, phone, location
-    //   POST   /api/profile/donations            add a donation I made myself
-    //   DELETE /api/profile/donations/last       undo the last donation I added
-    //   POST   /api/profile/certificate          create my certificate (after 5 donations)
-    //   POST   /api/send-certificate             mark the certificate as sent
+    // My profile: my details, my donations and my certificate.
+    // Every button on the page is a small form (POST) that comes to one of the actions below.
     [Authorize]
     public class ProfileController : BaseController
     {
-        private const int CertificateGoal = 5;
+        private const string ProfilePage = "/Account/Profile";
+        private const int CertificateGoal = 5;   // donations needed to get the certificate
 
         public ProfileController(BloodLinkDbContext db) : base(db) { }
 
-        [HttpGet("/api/profile")]
-        public IActionResult Get()
+        // GET: /Account/Profile
+        [HttpGet(ProfilePage)]
+        public IActionResult Index()
         {
             DonationRules.ReactivateDonors(db);   // maybe my 3 months are over
-            var me = CurrentUser();
-            if (me == null) return Error("Please sign in.", 401);
-            return Json(ProfileJson(me));
+            var me = CurrentUser()!;
+            var page = new ProfileViewModel { FullName = me.FullName, Email = me.Email, Phone = me.Phone, City = me.City };
+            LoadPageData(page);
+            return View(page);
         }
 
-        [HttpPut("/api/profile")]
-        public IActionResult Update([FromBody] ProfileForm form)
+        // POST: /Profile/Edit   (the "Edit profile" window)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(ProfileViewModel form)
         {
-            var me = CurrentUser()!;
-            string email = (form?.Email ?? "").Trim().ToLower();
-            if (form == null || string.IsNullOrWhiteSpace(form.Name) || email == "")
-                return Error("Name and email are required.");
-            if (db.Users.Any(u => u.Email == email && u.Id != me.Id))
-                return Error("Another account already uses this email.", 409);
+            string email = (form.Email ?? "").Trim().ToLower();
+            if (db.Users.Any(u => u.Email == email && u.Id != CurrentUserId))
+                ModelState.AddModelError("Email", "Another account already uses this email.");
 
-            me.FullName = form.Name.Trim();
+            if (!ModelState.IsValid)
+            {
+                form.OpenEdit = true;   // open the window again, with the errors
+                LoadPageData(form);
+                return View("Index", form);
+            }
+
+            var me = CurrentUser()!;
+            me.FullName = form.FullName.Trim();
             me.Email = email;
             me.Phone = form.Phone;
-            me.City = form.Location;
+            me.City = form.City?.Trim();
             db.SaveChanges();
-            return Json(ProfileJson(me));
+            await RefreshCookie(me);   // the navbar shows the new name
+
+            ShowMessage("Your details were saved.");
+            return Redirect(ProfilePage);
         }
 
-        [HttpPut("/api/profile/availability")]
-        public IActionResult SetAvailability([FromBody] AvailabilityForm form)
+        // POST: /Profile/SetAvailability   (the switch here and on /Donor/Requests)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult SetAvailability(bool available)
         {
             var me = CurrentUser()!;
-            // During the 3 months after a donation the donor can't switch back on.
-            if (form.Available && DonationRules.IsResting(me))
-                return Error($"You donated recently. You will be available again on {me.AvailableAgainOn!.Value:dd MMM yyyy}.");
+            if (available && DonationRules.IsResting(me))   // no switching on during the 3 months after a donation
+            {
+                ShowMessage($"You donated recently. You will be available again on {me.AvailableAgainOn:d MMM yyyy}.");
+                return GoBack(ProfilePage);
+            }
 
-            me.IsAvailable = form.Available;
+            me.IsAvailable = available;
             db.SaveChanges();
-            return Json(new { available = me.IsAvailable });
+            ShowMessage(available ? "Your status is now available." : "Your status is now unavailable.");
+            return GoBack(ProfilePage);
         }
 
-        // The Donate page form. After this the donor appears on the map of /Donor/Search.
+        // POST: /Profile/AddDonation   (a donation I made myself)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         [Authorize(Roles = "Donor")]
-        [HttpPut("/api/profile/donor-offer")]
-        public IActionResult DonorOffer([FromBody] DonorOfferForm form)
-        {
-            var me = CurrentUser()!;
-            var type = Format.ParseBlood(form.BloodType);
-            if (type == null) return Error("Please select your blood type.");
-            if (string.IsNullOrWhiteSpace(form.Phone)) return Error("Please enter your phone number.");
-
-            // "Irbid, University Street" → City = "Irbid", Area = "University Street"
-            var parts = form.City.Split(',', 2, StringSplitOptions.TrimEntries);
-            me.City = parts[0];
-            me.Area = parts.Length > 1 && parts[1] != "Jordan" ? parts[1] : null;
-
-            if (!string.IsNullOrWhiteSpace(form.FullName)) me.FullName = form.FullName.Trim();
-            me.BloodType = type;
-            me.Phone = form.Phone.Trim();
-            me.PreferredContactMethod = form.ContactMethod;
-            me.IsAvailable = !DonationRules.IsResting(me);   // stays off while resting after a donation
-
-            // Save the exact point only if the donor agreed to share it.
-            me.ShareLocation = form.ShareExactLocation && form.Latitude != null && form.Longitude != null;
-            me.Latitude = me.ShareLocation ? form.Latitude : null;
-            me.Longitude = me.ShareLocation ? form.Longitude : null;
-
-            db.SaveChanges();
-            return Json(ProfileJson(me));
-        }
-
-        [HttpPost("/api/profile/donations")]
         public IActionResult AddDonation()
         {
             var me = CurrentUser()!;
-            if (DonationRules.IsResting(me))
-                return Error($"You donated recently. You can donate again from {me.AvailableAgainOn!.Value:dd MMM yyyy}.");
-            if (!me.IsAvailable) return Error("Switch your status to “Available” first.");
+            if (!me.IsAvailable || DonationRules.IsResting(me))
+            {
+                ShowMessage("Switch your status to “Available” first.");
+                return Redirect(ProfilePage);
+            }
 
             var today = DateOnly.FromDateTime(DateTime.Now);
             db.DonationRecords.Add(new DonationRecord
@@ -115,105 +101,97 @@ namespace BloodLink.Controllers
             });
             DonationRules.MarkDonated(me, today);   // now not available for 3 months
             db.SaveChanges();
-            return Json(ProfileJson(me));
+
+            ShowMessage(CreateCertificate(me) ? "Donation recorded. You earned a certificate!" : "Donation recorded. Thank you!");
+            return Redirect(ProfilePage);
         }
 
-        [HttpDelete("/api/profile/donations/last")]
+        // POST: /Profile/UndoDonation   (only donations I added myself)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Donor")]
         public IActionResult UndoDonation()
         {
             var me = CurrentUser()!;
-            // Only donations the user added himself can be removed.
             var last = db.DonationRecords
                 .Where(r => r.DonorId == me.Id && r.OrganizationId == null && r.BloodRequestId == null && r.AppointmentId == null)
                 .OrderByDescending(r => r.Id)
                 .FirstOrDefault();
-            if (last == null) return Error("There is no donation you can undo.");
+
+            if (last == null)
+            {
+                ShowMessage("There is no donation you can undo.");
+                return Redirect(ProfilePage);
+            }
 
             db.DonationRecords.Remove(last);
             db.SaveChanges();
             DonationRules.Recalculate(me, db);   // maybe the donor is available again
             db.SaveChanges();
-            return Json(ProfileJson(me));
+
+            ShowMessage("Last donation removed.");
+            return Redirect(ProfilePage);
         }
 
-        [HttpPost("/api/profile/certificate")]
-        public IActionResult IssueCertificate()
+        // POST: /Profile/GetCertificate   (after 5 donations)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Donor")]
+        public IActionResult GetCertificate()
         {
-            var me = CurrentUser()!;
-            if (db.Certificates.Any(c => c.UserId == me.Id)) return Json(ProfileJson(me));
+            if (!CreateCertificate(CurrentUser()!))
+                ShowMessage($"You need {CertificateGoal} donations to get a certificate.");
+            return Redirect(ProfilePage);
+        }
 
+        // POST: /Profile/SendCertificate   (we only save who it was sent to)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Donor")]
+        public IActionResult SendCertificate()
+        {
+            var certificate = db.Certificates.FirstOrDefault(c => c.UserId == CurrentUserId);
+            if (certificate != null)
+            {
+                certificate.SentToEmail = CurrentUser()!.Email;
+                certificate.SentAt = DateTime.UtcNow;
+                db.SaveChanges();
+                TempData["ShowCertificate"] = "yes";   // Index.cshtml opens the certificate window
+            }
+            return Redirect(ProfilePage);
+        }
+
+        // ===================== Helpers =====================
+
+        // Creates my certificate once, when I have enough donations. Returns true when it was created now.
+        private bool CreateCertificate(User me)
+        {
             int count = db.DonationRecords.Count(r => r.DonorId == me.Id);
-            if (count < CertificateGoal)
-                return Error($"You need {CertificateGoal} donations to get a certificate.");
+            if (count < CertificateGoal || db.Certificates.Any(c => c.UserId == me.Id)) return false;
 
             db.Certificates.Add(new Certificate
             {
                 UserId = me.Id,
                 Code = "BL-" + Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper(),
-                DonationCount = count
+                DonationCount = count,
+                SentToEmail = me.Email,
+                SentAt = DateTime.UtcNow
             });
             db.SaveChanges();
-            return Json(ProfileJson(me));
+            TempData["ShowCertificate"] = "yes";
+            return true;
         }
 
-        // The certificate page calls this to "send" the certificate.
-        // We only save who it was sent to.
-        [HttpPost("/api/send-certificate")]
-        public IActionResult SendCertificate()
+        // Fills the part of the page that is not a form.
+        private void LoadPageData(ProfileViewModel page)
         {
-            var me = CurrentUser()!;
-            var cert = db.Certificates.FirstOrDefault(c => c.UserId == me.Id);
-            if (cert == null) return Error("Create your certificate first.");
-
-            cert.SentToEmail = me.Email;
-            cert.SentAt = DateTime.UtcNow;
-            db.SaveChanges();
-            return Json(new { sentTo = cert.SentToEmail, sentAt = Format.Iso(cert.SentAt) });
-        }
-
-        // The JSON shape used by profile.js and donate.js.
-        private object ProfileJson(User me)
-        {
-            var donations = db.DonationRecords
-                .Where(r => r.DonorId == me.Id)
-                .OrderBy(r => r.DonationDate).ThenBy(r => r.Id)
+            page.Me = CurrentUser()!;
+            page.Certificate = db.Certificates.FirstOrDefault(c => c.UserId == CurrentUserId);
+            page.Donations = db.DonationRecords
+                .Where(r => r.DonorId == CurrentUserId)
+                .OrderBy(r => r.DonationDate)
                 .Select(r => r.DonationDate)
-                .ToList()
-                .Select(d => d.ToString("yyyy-MM-dd") + "T12:00:00");
-
-            var cert = db.Certificates.FirstOrDefault(c => c.UserId == me.Id);
-
-            // Centre of my city: the map on /Donor/Search starts here when the browser location is off (Irbid by default, like GET /api/donors).
-            if (!Format.Cities.TryGetValue(me.City ?? "", out var center)) center = Format.Cities["Irbid"];
-
-            return new
-            {
-                name = me.FullName,
-                email = me.Email,
-                phone = me.Phone ?? "",
-                location = me.City ?? "",
-                area = me.Area ?? "",
-                cityLat = center.Lat,
-                cityLng = center.Lng,
-                contactMethod = me.PreferredContactMethod ?? "",   // phone | sms | email
-                shareLocation = me.ShareLocation,
-                latitude = me.ShareLocation ? me.Latitude : null,
-                longitude = me.ShareLocation ? me.Longitude : null,
-                role = me.Role.ToString(),
-                bloodType = Format.Blood(me.BloodType),
-                available = me.IsAvailable,
-                availableAgainOn = Format.Date(me.AvailableAgainOn),   // "" when not resting
-                donations,
-                certificate = cert == null ? null : new
-                {
-                    id = cert.Code,
-                    issuedAt = Format.Iso(cert.IssuedAt),
-                    donations = cert.DonationCount,
-                    name = me.FullName,
-                    sentAt = cert.SentAt == null ? null : Format.Iso(cert.SentAt),
-                    sentTo = cert.SentToEmail
-                }
-            };
+                .ToList();
         }
     }
 }

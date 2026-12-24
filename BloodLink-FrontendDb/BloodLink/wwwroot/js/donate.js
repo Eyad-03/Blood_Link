@@ -1,9 +1,10 @@
 /* =====================================================================
    BloodLink — Donate page (/Donor/Donate)
    The form has 4 steps: blood type, contact, location, review.
-   The donor card on the left fills in with every step. Then the offer is saved:
-     PUT /api/profile/donor-offer   (Controllers/ProfileController.cs)
-   After that the donor is "available" and shows on the /Donor/Search map.
+   The page is written by the server (Views/Donor/Donate.cshtml), already filled with
+   what we know about the donor. This file moves between the steps, fills the donor
+   card and shows the map. The last button sends the normal form to the server
+   (DonorController → Donate), which checks everything again.
 
    Location:
      - "Approximate area": the city and area are saved, no exact point (the map shows the city centre)
@@ -29,15 +30,15 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const DEFAULT_CITY = "Irbid";
 
-    let mode = "approximate";          // "approximate" | "precise"
+    const checked = name => form.querySelector(`input[name="${name}"]:checked`)?.value || "";
+    let mode = checked("LocationMode");  // "approximate" | "precise"
     let exactPoint = null;             // { lat, lng, accuracy, source: "gps" | "map" }
     let map = null, marker = null, areaCircle = null, accuracyCircle = null;
     let locating = false;
-    let step = 0;                      // 0 blood type, 1 contact, 2 location, 3 review, 4 sent
-    let sending = false;               // true while the offer is on its way, so it is not sent twice
+    let step = Number(document.getElementById("donorForm").dataset.start);                      // 0 blood type, 1 contact, 2 location, 3 review, 4 sent
+    let sending = false;               // true after the form is sent, so it is not sent twice
 
     /* ---------- Helpers ---------- */
-    const checked = name => form.querySelector(`input[name="${name}"]:checked`)?.value || "";
     const escapeHtml = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const CONTACT = { phone: "Phone call", sms: "SMS", email: "Email" };
 
@@ -52,7 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function setMode(next) {
         mode = next;
-        const radio = form.querySelector(`input[name="locationMode"][value="${next}"]`);
+        const radio = form.querySelector(`input[name="LocationMode"][value="${next}"]`);
         if (radio) radio.checked = true;
     }
 
@@ -132,6 +133,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (areaCircle) { map?.removeLayer(areaCircle); areaCircle = null; }
         if (accuracyCircle) { map?.removeLayer(accuracyCircle); accuracyCircle = null; }
+
+        // The hidden fields of the form: the point is sent only for "Exact point".
+        const send = mode === "precise" ? exactPoint : null;
+        $("latitude").value = send ? send.lat : "";
+        $("longitude").value = send ? send.lng : "";
 
         if (mode === "precise" && exactPoint) {
             const ll = [exactPoint.lat, exactPoint.lng];
@@ -279,7 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* Switching the radio: "Exact point" starts GPS when no point is set yet */
     form.addEventListener("change", e => {
-        if (e.target.name === "locationMode") {
+        if (e.target.name === "LocationMode") {
             setMode(e.target.value);
             if (mode === "approximate") hideStatus();
             render(true);
@@ -302,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // What is missing in step n? Returns [message, field to focus], or null when the step is complete.
     function stepProblem(n) {
-        if (n === 0) return checked("bloodType") ? null : ["Please choose your blood type."];
+        if (n === 0) return checked("BloodType") ? null : ["Please choose your blood type."];
         if (n === 1) {
             if ($("fullName").value.trim().length < 2) return ["Please enter your full name.", $("fullName")];
             if (!/^[+\d][\d\s-]{6,}$/.test($("phone").value.trim())) return ["Please enter a valid phone number.", $("phone")];
@@ -311,8 +317,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!$("city").value.trim()) return ["Please enter your city.", $("city")];
             if (mode === "precise" && !exactPoint) return ["Set your exact point first: use your current location or click the map. Or choose Approximate area."];
         }
-        if (n === 3 && !($("shareConsent").checked && $("availabilityConsent").checked))
-            return ["Please accept both confirmations.", $("shareConsent").checked ? $("availabilityConsent") : $("shareConsent")];
+        if (n === 3 && !($("shareConsent").checked && $("infoConsent").checked))
+            return ["Please accept both confirmations.", $("shareConsent").checked ? $("infoConsent") : $("shareConsent")];
         return null;
     }
 
@@ -358,7 +364,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Progress bar, donor card and review list
     function renderSteps() {
-        const name = $("fullName").value.trim(), blood = checked("bloodType"), contact = CONTACT[checked("contactMethod")];
+        const name = $("fullName").value.trim(), blood = checked("BloodType"), contact = CONTACT[checked("ContactMethod")];
         const place = `${$("city").value.trim() || cityText()}, ${mode === "precise" ? "exact point" : "approximate area"}`;
 
         [...$("stepList").children].forEach((li, i) => {
@@ -385,38 +391,14 @@ document.addEventListener("DOMContentLoaded", () => {
             `<div><dt>${label}</dt><dd>${escapeHtml(text)}</dd><button type="button" data-go="${i}" aria-label="Change ${label.toLowerCase()}">Change</button></div>`).join("");
     }
 
-    const niceDate = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     form.addEventListener("click", e => {
         const b = e.target.closest("[data-go]");
         if (b) goTo(Number(b.dataset.go));
     });
     $("backBtn").addEventListener("click", () => goTo(step - 1));
-    $("editOffer").addEventListener("click", () => goTo(0));
+    $("editOffer").addEventListener("click", () => { $("cardState").textContent = "Your donor card"; goTo(0); });
 
-    /* ---------- Fill the form with what we already know ---------- */
-    setMode("approximate");
-    render();
-    goTo(0, false);
-
-    Api.get("/api/profile").then(p => {
-        if (p.name) $("fullName").value = p.name;
-        const blood = [...form.elements.bloodType].find(r => r.value === p.bloodType);
-        if (blood) blood.checked = true;
-        const contact = [...form.elements.contactMethod].find(r => r.value === p.contactMethod);
-        if (contact) contact.checked = true;
-        if (p.phone) $("phone").value = p.phone;
-        if (p.location) $("city").value = p.area ? `${p.location}, ${p.area}` : p.location;
-
-        if (p.shareLocation && p.latitude != null && p.longitude != null) {
-            exactPoint = { lat: p.latitude, lng: p.longitude, accuracy: null, source: "map" };
-            setMode("precise");
-        }
-        if (p.availableAgainOn)   // "" when the donor is not resting
-            $("reviewText").textContent = `You donated recently, so people can find you from ${niceDate(p.availableAgainOn)}.`;
-        render(true);
-    }).catch(() => { });
-
-    /* ---------- Submit ---------- */
+    /* ---------- Send ---------- */
     function showFormError(message) {
         const box = $("formError");
         box.textContent = message;
@@ -425,46 +407,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // The red button: "Continue" in steps 1 to 3, "Submit" in the last one
-    form.addEventListener("submit", async e => {
-        e.preventDefault();
-        if (sending || step === 4) return;
+    form.addEventListener("submit", e => {
         showFormError("");
         for (let n = 0; n <= step; n++) {   // earlier steps are checked again, in case something changed
             const problem = stepProblem(n);
             if (!problem) continue;
+            e.preventDefault();             // = do not send the form
             if (n !== step) goTo(n);
             showFormError(problem[0]);
             problem[1]?.focus({ preventScroll: true });
             return;
         }
-        if (step < 3) return goTo(step + 1);
-
-        const precise = mode === "precise";
-        const offer = {
-            fullName: $("fullName").value.trim(),
-            bloodType: checked("bloodType"),
-            phone: $("phone").value.trim(),
-            city: $("city").value.trim(),
-            contactMethod: checked("contactMethod"),
-            shareExactLocation: precise,
-            latitude: precise ? exactPoint.lat : null,
-            longitude: precise ? exactPoint.lng : null
-        };
-
-        const submit = $("submitBtn");
-        let saved;
-        sending = true; submit.disabled = true; submit.textContent = "Saving…";
-        try { saved = await Api.put("/api/profile/donor-offer", offer); }
-        catch (err) { submit.textContent = NEXT_LABELS[3]; return showFormError(err.message); }
-        finally { sending = false; submit.disabled = false; }
-
-        // A donor who donated recently is saved too, but people see him only after the rest period.
-        const word = offer.fullName.split(" ")[0], first = word[0].toUpperCase() + word.slice(1), live = saved.available;
-        $("doneTitle").textContent = live ? `You're on the map, ${first}` : `Your offer is saved, ${first}`;
-        $("doneText").textContent = live
-            ? "People who need blood can find you now and send you requests."
-            : `You donated recently, so people can find you from ${niceDate(saved.availableAgainOn)}.`;
-        $("cardState").textContent = live ? "Visible to people nearby" : "Resting";
-        goTo(4);
+        if (step < 3) { e.preventDefault(); return goTo(step + 1); }
+        if (sending) return e.preventDefault();
+        sending = true;                     // everything is fine: the browser sends the form now
+        $("submitBtn").textContent = "Saving…";
     });
+
+    /* ---------- Start ---------- */
+    const serverError = $("formError").textContent;   // the server found a problem (written in the page)
+    if ($("latitude").value) exactPoint = { lat: Number($("latitude").value), lng: Number($("longitude").value), accuracy: null, source: "map" };
+    render();
+    goTo(Number(form.dataset.start), false);
+    if (serverError) showFormError(serverError);
 });

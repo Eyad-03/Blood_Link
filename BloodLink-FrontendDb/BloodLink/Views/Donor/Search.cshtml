@@ -1,5 +1,8 @@
+@model DonorSearchViewModel
 @{
     Layout = null;
+    string? message = TempData["Message"] as string;       // from RequestsController → Send
+    bool sent = TempData["RequestSent"] != null;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -22,32 +25,56 @@
 
   <main class="fd">
     <!-- ================= SEARCH (red bar) ================= -->
-    <form id="searchForm" class="fd-hero">
+    <!-- method="get" = the filters go to the address: /Donor/Search?type=...&city=... and the server makes the list -->
+    <form id="searchForm" class="fd-hero" asp-action="Search" method="get">
       <h1>Find a donor <br>near you</h1>
       <div class="fd-types" id="typePills" role="group" aria-label="Patient blood type">
-        <button type="button" data-type="A+">A+</button><button type="button" data-type="A-">A-</button>
-        <button type="button" data-type="B+">B+</button><button type="button" data-type="B-">B-</button>
-        <button type="button" data-type="AB+">AB+</button><button type="button" data-type="AB-">AB-</button>
-        <button type="button" data-type="O+">O+</button><button type="button" data-type="O-">O-</button>
+        <!-- Pressing a type writes it in the hidden field "type" and sends the form. Pressing it again = all types. -->
+        @foreach (string type in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" })
+        {
+          bool chosen = type == Model.Type;
+          <button type="submit" value="@(chosen ? "" : type)" class="@(chosen ? "on" : "")" aria-pressed="@(chosen ? "true" : "false")" onclick="this.form.elements.type.value = this.value">@type</button>
+        }
       </div>
-      <input id="city" type="search" placeholder="City or area" aria-label="City or area">
+      <input type="hidden" name="type" value="@Model.Type">
+      <input type="hidden" name="cityEn" id="cityEn" disabled><!-- "إربد" → "Irbid" (donorSearch.js) -->
+      <input id="city" name="city" value="@Model.City" type="search" placeholder="City or area" aria-label="City or area">
       <button class="fd-search" type="submit">Search</button>
     </form>
 
     <!-- ================= LIST + MAP =================
          "Enlarge map" adds the class "big" to this section: the map fills the screen and the list floats over it (see setBigMap() in donorSearch.js). -->
-    <section class="fd-split" id="mapSection">
+    <section class="fd-split" id="mapSection" data-city="@Model.MyCity" data-lat="@Model.MyLat" data-lng="@Model.MyLng" data-type="@Model.Type">
       <div class="fd-list">
         <div class="fd-head">
           <h2 id="resultTitle" aria-live="polite">Loading donors…</h2>
           <select id="sortBy" aria-label="Sort donors"><option value="nearby">Closest first</option><option value="name">Name A–Z</option></select>
         </div>
         <div class="fd-filters">
-          <label><input type="checkbox" id="compatToggle" checked><span>Compatible types</span></label>
-          <label><input type="checkbox" id="availableToggle"><span>Available now</span></label>
+          <!-- form="searchForm": they are outside the form but they are sent with it.
+               A box that is not checked sends nothing, so the hidden field sends "false". -->
+          <label><input type="checkbox" name="compatible" value="true" form="searchForm" checked="@Model.Compatible" onchange="this.form.requestSubmit()"><span>Compatible types</span></label>
+          <input type="hidden" name="compatible" value="false" form="searchForm">
+          <label><input type="checkbox" name="available" value="true" form="searchForm" checked="@Model.Available" onchange="this.form.requestSubmit()"><span>Available now</span></label>
         </div>
-        <div class="fd-cards" id="donorGrid"></div>
-        <div class="fd-empty" id="emptyState" hidden><b>No donors found</b><p id="emptyText"></p><button id="resetSearch" type="button">Clear filters</button></div>
+        <!-- One card for every donor. donorSearch.js reads the data- attributes to put the pins on the map,
+             and shows 5 cards at a time. -->
+        <div class="fd-cards" id="donorGrid">
+          @foreach (var item in Model.Donors)
+          {
+            var donor = item.Donor;
+            <button type="button" class="fd-card @(donor.IsAvailable ? "" : "off")" hidden
+                    data-id="@donor.Id" data-name="@donor.FullName" data-type="@Format.Blood(donor.BloodType)" data-place="@string.Join(", ", new[] { donor.Area, donor.City }.Where(x => !string.IsNullOrEmpty(x)))"
+                    data-lat="@item.Lat" data-lng="@item.Lng" data-km="@item.Km" data-approximate="@(item.Approximate ? "yes" : "no")"
+                    data-available="@(donor.IsAvailable ? "yes" : "no")" data-again="@(donor.AvailableAgainOn?.ToString("d MMM"))">
+              <span class="fd-drop"><svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>@Format.Blood(donor.BloodType)</b></span>
+              <span class="fd-who"><strong>@donor.FullName</strong><small>@string.Join(", ", new[] { donor.Area, donor.City }.Where(x => !string.IsNullOrEmpty(x)))</small>
+                <em>@(donor.IsAvailable ? "Available now" : "Not available")</em></span>
+              <span class="fd-km"><span data-km-text></span><small> km</small></span>
+            </button>
+          }
+        </div>
+        <div class="fd-empty" id="emptyState" hidden><b>No donors found</b><p id="emptyText"></p><a class="fd-clear" asp-action="Search">Clear filters</a></div>
         <div class="fd-pager" id="pager" hidden></div>
       </div>
 
@@ -66,7 +93,7 @@
 
         <!-- Location is off: distances are measured from the profile city -->
         <div class="fd-off" id="locFallback" hidden>
-          <span>Distances are from <b id="locCityName">your city</b></span>
+          <span>Distances are from <b>@Model.MyCity</b></span>
           <button type="button" id="locTurnOn">Use my location</button>
         </div>
 
@@ -81,7 +108,7 @@
             <h4 id="locPromptTitle">Find donors closest to you</h4>
             <p>Allow location access so we can show the nearest donors first. Your location stays on your device and is never shared with donors.</p>
             <button type="button" class="loc-primary" id="locUseGps">📍 Use my current location</button>
-            <button type="button" class="loc-secondary" id="locUseCity">Use my city instead (<span id="locPromptCity">Irbid</span>)</button>
+            <button type="button" class="loc-secondary" id="locUseCity">Use my city instead (<span>@Model.MyCity</span>)</button>
           </div>
         </div>
         <!-- Location is BLOCKED in the browser: the site can't ask again, so we explain how to allow it (donorSearch.js) -->
@@ -108,11 +135,19 @@
     <footer><span>© 2026 BloodLink</span><span>Every Second Can Save a Life <b>♥</b></span><a href="/Account/Register">Join as a donor</a></footer>
   </main>
 
-  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <partial name="_SendRequest" />
+
+  <!-- Messages. showToast() in donorSearch.js can add more. -->
+  <div class="toast-stack" id="toastStack" aria-live="polite">
+    @if (message != null)
+    {
+      <div class="toast @(sent ? "love" : "info")" role="status"><span class="toast-icon">@(sent ? "♥" : "ⓘ")</span><span>@message</span><i class="toast-timer"></i></div>
+    }
+  </div>
 
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/page.js" asp-append-version="true"></script>
 <script src="/js/donorSearch.js" asp-append-version="true"></script>
 </body>
 </html>

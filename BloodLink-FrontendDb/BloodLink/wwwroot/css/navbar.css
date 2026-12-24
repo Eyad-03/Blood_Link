@@ -71,11 +71,12 @@
 .nb-user { padding: 10px 12px 12px; margin-bottom: 6px; border-bottom: 1px solid #f3e8eb; }
 .nb-user b { display: block; font-size: 15px; font-weight: 800; }
 .nb-user small { color: #5d6679; font-size: 13px; overflow-wrap: anywhere; }
-.nb-menu a { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; transition: background .2s; }
-.nb-menu a:hover { background: #fdeef0; }
-.nb-menu a > i { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #fdeef0; color: #b81a36; }
-.nb-menu a:hover > i { background: #fff; }
-.nb-menu a b { display: block; font-size: 14px; font-weight: 700; }
+.nb-out { width: 100%; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }   /* "Sign out" is a button, it looks like the links */
+.nb-menu a, .nb-out { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; transition: background .2s; }
+.nb-menu a:hover, .nb-out:hover { background: #fdeef0; }
+.nb-menu a > i, .nb-out > i { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #fdeef0; color: #b81a36; }
+.nb-menu a:hover > i, .nb-out:hover > i { background: #fff; }
+.nb-menu a b, .nb-out b { display: block; font-size: 14px; font-weight: 700; }
 .nb-menu a small { display: block; color: #5d6679; font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
 .nb-menu .only-small { display: none; }   /* the page links, only on small screens */
 

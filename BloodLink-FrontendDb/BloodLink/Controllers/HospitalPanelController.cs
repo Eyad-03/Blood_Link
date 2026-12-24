@@ -291,7 +291,7 @@ namespace BloodLink.Controllers
                 .Where(a => a.OrganizationId == orgId)
                 .OrderByDescending(a => a.CreatedAt)
                 .ToList();
-            return Json(list.Select(AppointmentsController.ToJson));
+            return Json(list.Select(ToJson));
         }
 
         // One action for all the hospital decisions: approve / decline / cancel / complete.
@@ -372,7 +372,49 @@ namespace BloodLink.Controllers
             a.DonorNotified = false;   // the donor will see a message next time he opens his page
             a.UpdatedAt = DateTime.UtcNow;
             db.SaveChanges();
-            return Json(AppointmentsController.ToJson(a));
+            return Json(ToJson(a));
+        }
+
+        // Turns an appointment into the JSON shape used by hospital.js.
+        // (The Organization must be loaded with .Include.)
+        private static object ToJson(DonationAppointment a)
+        {
+            return new
+            {
+                id = a.Id.ToString(),
+                ownerId = a.DonorId.ToString(),
+                facilityId = a.OrganizationId.ToString(),
+                facilityName = a.Organization.Name,
+                facilityType = Format.OrgType(a.Organization.Type),
+                facilityCity = a.Organization.City,
+                donor = new { name = a.DonorName, phone = a.DonorPhone, email = a.DonorEmail ?? "", type = Format.Blood(a.BloodType) },
+                requestedDate = Format.Date(a.RequestedDate),
+                requestedTime = Format.Time(a.RequestedTime),
+                notes = a.Notes ?? "",
+                eligibility = new
+                {
+                    age = a.Age,
+                    weight = a.WeightKg,
+                    lastDonation = Format.Date(a.LastDonationDate),
+                    well = a.FeelingWell ? "yes" : "no",
+                    meds = a.TakesMedication ? "yes" : "no",
+                    medsDetail = a.MedicationDetail ?? "",
+                    travel = a.TravelledAbroad ? "yes" : "no",
+                    travelDetail = a.TravelDetail ?? "",
+                    procedure = a.RecentProcedure ? "yes" : "no",
+                    state = a.EligibilityState.ToString().ToLower(),
+                    flags = string.IsNullOrEmpty(a.EligibilityFlags) ? new string[0] : a.EligibilityFlags.Split('\n')
+                },
+                status = a.Status.ToString(),
+                confirmedDate = Format.Date(a.ConfirmedDate),
+                confirmedTime = Format.Time(a.ConfirmedTime),
+                hospitalNote = a.HospitalNote ?? "",
+                declineReason = a.DeclineReason ?? "",
+                cancelledBy = a.CancelledBy ?? "",
+                donorNotified = a.DonorNotified,
+                createdAt = Format.Iso(a.CreatedAt),
+                updatedAt = Format.Iso(a.UpdatedAt)
+            };
         }
     }
 }

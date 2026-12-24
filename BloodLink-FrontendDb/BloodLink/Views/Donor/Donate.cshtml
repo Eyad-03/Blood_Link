@@ -1,5 +1,11 @@
+@model DonateViewModel
 @{
     Layout = null;
+
+    // The first problem that the server found (DonorController → Donate). null = no problem.
+    string? error = ViewData.ModelState.Values.SelectMany(field => field.Errors).FirstOrDefault()?.ErrorMessage;
+    string firstName = (Model.FullName ?? "").Trim().Split(' ')[0];
+    string restDay = $"{Model.AvailableAgainOn:d MMMM yyyy}";   // "" when the donor is not resting
 }
 <!doctype html>
 <html lang="en">
@@ -21,7 +27,7 @@
       <div class="dn-stage">
         <div class="dn-card">
           <b class="dn-brand">BloodLink donor</b>
-          <span id="cardState">Your donor card</span>
+          <span id="cardState">@(Model.StartStep < 4 ? "Your donor card" : Model.AvailableAgainOn == null ? "Visible to people nearby" : "Resting")</span>
           <strong class="dn-type" id="cardType">?</strong>
           <dl>
             <div><dt>Name</dt><dd id="cardName"></dd></div>
@@ -33,8 +39,12 @@
       </div>
     </aside>
 
-    <!-- RIGHT: the form in 4 steps. Only one <section data-step> is visible at a time (see goTo()). -->
-    <form id="donorForm" class="dn-main" novalidate>
+    <!-- RIGHT: one form in 4 steps. donate.js shows one <section data-step> at a time.
+         The last button sends the whole form to DonorController → Donate (POST). -->
+    <form id="donorForm" class="dn-main" asp-action="Donate" method="post" novalidate data-top="yes" data-start="@Model.StartStep">
+      <!-- the map fills these two hidden fields -->
+      <input type="hidden" asp-for="Latitude" id="latitude">
+      <input type="hidden" asp-for="Longitude" id="longitude">
       <ol class="dn-bar" id="stepList">
           <li><button type="button" data-go="0">Blood type</button></li>
           <li><button type="button" data-go="1">Contact</button></li>
@@ -46,14 +56,10 @@
         <h1 tabindex="-1">What is your blood type?</h1>
         <p>People who need your type can find you.</p>
         <div class="dn-blood" role="radiogroup" aria-label="Blood type">
-            <label><input type="radio" name="bloodType" value="A+"><span>A+</span></label>
-            <label><input type="radio" name="bloodType" value="A-"><span>A-</span></label>
-            <label><input type="radio" name="bloodType" value="B+"><span>B+</span></label>
-            <label><input type="radio" name="bloodType" value="B-"><span>B-</span></label>
-            <label><input type="radio" name="bloodType" value="AB+"><span>AB+</span></label>
-            <label><input type="radio" name="bloodType" value="AB-"><span>AB-</span></label>
-            <label><input type="radio" name="bloodType" value="O+"><span>O+</span></label>
-            <label><input type="radio" name="bloodType" value="O-"><span>O-</span></label>
+            @foreach (string type in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" })
+            {
+              <label><input type="radio" asp-for="BloodType" value="@type"><span>@type</span></label>
+            }
         </div>
         <!-- Who can receive this blood type? Filled by renderHelp() in donate.js -->
         <div class="dn-help" id="helpBox" hidden>
@@ -66,24 +72,24 @@
         <h1 tabindex="-1">How can people reach you?</h1>
         <p>We filled in what we already know about you.</p>
         <div class="dn-fields">
-          <label>Full name<input id="fullName" name="fullName" maxlength="80" autocomplete="name" placeholder="Enter your full name"></label>
-          <label>Phone number<input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+962 7X XXX XXXX"></label>
+          <label>Full name<input id="fullName" asp-for="FullName" maxlength="80" autocomplete="name" placeholder="Enter your full name"></label>
+          <label>Phone number<input id="phone" asp-for="Phone" type="tel" autocomplete="tel" placeholder="+962 7X XXX XXXX"></label>
         </div>
         <fieldset class="dn-modes three">
           <legend>Best way to contact you</legend>
-          <label><input type="radio" name="contactMethod" value="phone" checked><span><b>Phone call</b><small>Fastest</small></span></label>
-          <label><input type="radio" name="contactMethod" value="sms"><span><b>SMS</b><small>Text message</small></span></label>
-          <label><input type="radio" name="contactMethod" value="email"><span><b>Email</b><small>To your account email</small></span></label>
+          <label><input type="radio" asp-for="ContactMethod" value="phone"><span><b>Phone call</b><small>Fastest</small></span></label>
+          <label><input type="radio" asp-for="ContactMethod" value="sms"><span><b>SMS</b><small>Text message</small></span></label>
+          <label><input type="radio" asp-for="ContactMethod" value="email"><span><b>Email</b><small>To your account email</small></span></label>
         </fieldset>
       </section>
 
       <section data-step="2" hidden>
         <h1 tabindex="-1">Where can people find you?</h1>
         <p>You choose how much of your location to show.</p>
-        <div class="dn-fields one"><label>City / area<input id="city" name="city" placeholder="e.g. Irbid, University Street" value="Irbid"></label></div>
+        <div class="dn-fields one"><label>City / area<input id="city" asp-for="City" placeholder="e.g. Irbid, University Street"></label></div>
         <div class="dn-modes" role="radiogroup" aria-label="Location sharing">
-          <label><input type="radio" name="locationMode" value="approximate" checked><span><b>Approximate area</b><small>People see the city and area you typed.</small></span></label>
-          <label><input type="radio" name="locationMode" value="precise"><span><b>Exact point</b><small>Use GPS, or pick it on the map.</small></span></label>
+          <label><input type="radio" asp-for="LocationMode" value="approximate"><span><b>Approximate area</b><small>People see the city and area you typed.</small></span></label>
+          <label><input type="radio" asp-for="LocationMode" value="precise"><span><b>Exact point</b><small>Use GPS, or pick it on the map.</small></span></label>
         </div>
         <div id="locStatus" class="loc-status" role="status" hidden>
           <span class="loc-status-icon" aria-hidden="true"></span>
@@ -99,19 +105,34 @@
 
       <section data-step="3" hidden>
         <h1 tabindex="-1">Ready to be found?</h1>
-        <p id="reviewText">Check your offer. After you submit, people can send you requests.</p>
+        @if (Model.AvailableAgainOn == null)
+        {
+          <p>Check your offer. After you submit, people can send you requests.</p>
+        }
+        else
+        {
+          <p>You donated recently, so people can find you from @restDay.</p>
+        }
         <dl class="dn-review" id="reviewList"></dl>
-        <label class="dn-check"><input type="checkbox" id="shareConsent"><span>I agree to share my selected location with BloodLink users so they can find me.</span></label>
-        <label class="dn-check"><input type="checkbox" id="availabilityConsent"><span>I confirm that my information is accurate and I am willing to donate.</span></label>
+        <label class="dn-check"><input type="checkbox" asp-for="ShareConsent" id="shareConsent"><span>I agree to share my selected location with BloodLink users so they can find me.</span></label>
+        <label class="dn-check"><input type="checkbox" asp-for="InfoConsent" id="infoConsent"><span>I confirm that my information is accurate and I am willing to donate.</span></label>
       </section>
 
       <section data-step="4" class="dn-done" hidden>
-        <h1 tabindex="-1" id="doneTitle"></h1>
-        <p id="doneText"></p>
+        @if (Model.AvailableAgainOn == null)
+        {
+          <h1 tabindex="-1">You're on the map, @firstName</h1>
+          <p>People who need blood can find you now and send you requests.</p>
+        }
+        else
+        {
+          <h1 tabindex="-1">Your offer is saved, @firstName</h1>
+          <p>You donated recently, so people can find you from @restDay.</p>
+        }
         <div class="dn-done-actions"><a class="dn-btn main" href="/Donor/Requests">See requests for me</a><button type="button" class="dn-btn" id="editOffer">Change my offer</button></div>
       </section>
 
-      <p id="formError" class="dn-error" role="alert" hidden></p>
+      <p id="formError" class="dn-error" role="alert" hidden="@(error == null)">@error</p>
       <div class="dn-foot" id="stepButtons">
         <button type="button" class="dn-btn" id="backBtn">Back</button>
         <button type="submit" class="dn-btn main" id="submitBtn">Continue</button>
@@ -120,6 +141,6 @@
 </main>
 
 <script src="https://unpkg.com/leaflet@@1.9.4/dist/leaflet.js"></script>
-<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/page.js" asp-append-version="true"></script>
 <script src="/js/donate.js" asp-append-version="true"></script>
 </body></html>

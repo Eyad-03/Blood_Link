@@ -2,9 +2,9 @@
    BloodLink — tiny helper for calling the backend API.
    Load it BEFORE the page script:  <script src="/js/api.js"></script>
 
-     await Api.get("/api/requests/sent")
-     await Api.post("/api/requests", { donorId: 5, priority: "Urgent" })
-     await Api.put("/api/requests/5/status", { status: "Accepted" })
+     await Api.get("/api/hospital/ads")
+     await Api.post("/api/hospital/donors", { name: "Lina" })
+     await Api.put("/api/hospital/appointments/5", { status: "Approved" })
      Api.getUser()      // { name, email, role } or null for a guest
      Api.goToLogin()    // open the login page, then come back to this page
      await Api.upload("/api/...", formData)   // send a file (multipart form)

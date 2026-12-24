@@ -1,0 +1,88 @@
+@* The details panel on the side of /Donor/Requests?open=5 (a part of Requests.cshtml).
+   Closing it = the same page without "open". *@
+@model DonorRequestsViewModel
+@if (Model.Opened != null)
+{
+  var r = Model.Opened.Request;
+  bool declined = r.Status == BloodRequestStatus.Declined;
+  bool accepted = r.Status == BloodRequestStatus.Accepted;
+  bool completed = r.Status == BloodRequestStatus.Completed;
+
+  <a class="dr-scrim show" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" aria-label="Close details" tabindex="-1"></a>
+  <aside class="dr-drawer" aria-label="Request details">
+    <div class="dr-dhead">
+      <span class="eyebrow">REQUEST #@r.Id</span>
+      <a class="dr-x" id="closeDetails" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" aria-label="Close details">×</a>
+    </div>
+    <div class="dr-who">
+      <span class="request-avatar big">@Format.Initials(r.Recipient.FullName)</span>
+      <div><h2>@r.Recipient.FullName</h2><div class="dr-tags"><span class="blood-tag">@Format.Blood(r.BloodType)</span><span class="priority @r.Priority.ToString().ToLower()">@r.Priority priority</span></div></div>
+    </div>
+
+    <!-- Received → Accepted (or Declined) → Completed -->
+    <div class="dr-stepper">
+      <div class="dr-step done"><i>✓</i>Received</div>
+      <span class="dr-line @(accepted || completed ? "done" : "")"></span>
+      @if (declined)
+      {
+        <div class="dr-step bad"><i>✕</i>Declined</div>
+      }
+      else
+      {
+        <div class="dr-step @(accepted || completed ? "done" : "cur")"><i>@(accepted || completed ? "✓" : "")</i>Accepted</div>
+      }
+      <span class="dr-line @(completed ? "done" : "")"></span>
+      <div class="dr-step @(completed ? "done" : accepted ? "cur" : "")"><i>@(completed ? "✓" : "")</i>Completed</div>
+    </div>
+
+    @if (accepted)
+    {
+      <div class="dr-note ok">You accepted this request. Coordinate with the recipient and hospital before arranging any donation.</div>
+    }
+    else if (declined)
+    {
+      <div class="dr-note">You declined this request. No further action is needed.</div>
+    }
+    else if (completed)
+    {
+      <div class="dr-note info">This donation is marked as completed. Thank you for helping!</div>
+    }
+    else
+    {
+      <div class="dr-note warn">Please review the details and accept only if you are comfortable and eligible to donate.</div>
+    }
+
+    <div class="dr-kv">
+      <div><small>Blood type</small><b>@Format.Blood(r.BloodType)</b></div>
+      <div><small>Units</small><b>@Format.Units(r.Units)</b></div>
+      <div><small>Distance</small><b>@(Model.Opened.Km == null ? "Not available" : Model.Opened.Km + " km away")</b></div>
+      <div><small>Received</small><b>@Format.Friendly(r.CreatedAt)</b></div>
+      <div class="wide"><small>Location</small><b>@(r.Location ?? r.Recipient.City ?? "Not provided")</b></div>
+      <div class="wide"><small>Hospital</small><b>@(r.Hospital?.Name ?? "Not provided")</b></div>
+      @if (Model.Opened.ShowContact)
+      {
+        <div class="wide"><small>Phone</small><b>@(r.Recipient.Phone ?? "Not provided")</b></div>
+        <div class="wide"><small>Email</small><b>@r.Recipient.Email</b></div>
+      }
+    </div>
+
+    @if (r.Status == BloodRequestStatus.Pending)
+    {
+      <form class="dr-actions" method="post">
+        <button class="primary-btn" asp-controller="Requests" asp-action="Accept" asp-route-id="@r.Id">✓ Accept request</button>
+        <button class="outline-btn danger-btn" asp-controller="Requests" asp-action="Decline" asp-route-id="@r.Id">✕ Decline</button>
+      </form>
+    }
+    @if (accepted)
+    {
+      <form class="dr-actions" method="post">
+        <button class="primary-btn" asp-controller="Requests" asp-action="Complete" asp-route-id="@r.Id">✓ Mark completed</button>
+        <partial name="_ChatButton" model="Model.Opened" />
+      </form>
+    }
+    @if (completed)
+    {
+      <div class="dr-actions"><partial name="_ChatButton" model="Model.Opened" /></div>
+    }
+  </aside>
+}

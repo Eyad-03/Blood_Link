@@ -1,0 +1,68 @@
+@* The "Send a request" window of /Donor/Search.
+   donorSearch.js opens it and writes the chosen donor in it (the elements with an id).
+   The form goes to RequestsController → Send. *@
+@model DonorSearchViewModel
+<div class="modal-backdrop" id="donorModal" hidden>
+  <form class="modal" asp-controller="Requests" asp-action="Send" method="post" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <input type="hidden" name="donorId" id="requestDonorId">
+    <input type="hidden" name="bloodType" id="requestBloodType">
+    <div class="modal-head">
+      <h3 id="modalTitle">Send a request</h3>
+      <button class="modal-close" type="button" aria-label="Close dialog">×</button>
+    </div>
+
+    <div class="modal-person">
+      <div class="modal-drop" aria-hidden="true">
+        <svg viewBox="0 0 40 50">
+          <defs><clipPath id="dropClip"><path d="M20 2C15 11 4 21 4 32a16 16 0 0 0 32 0C36 21 25 11 20 2Z"/></clipPath></defs>
+          <path class="drop-outline" d="M20 2C15 11 4 21 4 32a16 16 0 0 0 32 0C36 21 25 11 20 2Z"/>
+          <g clip-path="url(#dropClip)"><path class="drop-fill" d="M-20 30 Q-10 26 0 30 T20 30 T40 30 T60 30 V60 H-20 Z"/></g>
+        </svg>
+        <b id="requestType"></b>
+      </div>
+      <div>
+        <strong id="requestName"></strong>
+        <small id="requestPlace"></small>
+        <small class="modal-status" id="requestStatus"></small>
+      </div>
+    </div>
+
+    <p>Send a request first. The donor's phone and email appear on your Requests page after they accept.</p>
+
+    @if (User.IsInRole("Recipient"))
+    {
+      <fieldset class="priority-picker">
+        <legend>How urgent is your request?</legend>
+        <div class="priority-options">
+          <label class="priority-option normal"><input type="radio" name="priority" value="Normal" checked><span><b>Normal</b><small>Within a few days</small></span></label>
+          <label class="priority-option high"><input type="radio" name="priority" value="High"><span><b>High</b><small>Within 24 hours</small></span></label>
+          <label class="priority-option urgent"><input type="radio" name="priority" value="Urgent"><span><b>Urgent</b><small>Needed now</small></span></label>
+        </div>
+        <small class="priority-hint">Only you can set the priority. The donor will see it with your request.</small>
+      </fieldset>
+
+      <label class="request-hospital">
+        <span>Hospital for the donation</span>
+        <select name="hospitalId" required>
+          <option value="">Choose a hospital</option>
+          @foreach (var hospital in Model.Hospitals)
+          {
+            <option value="@hospital.Id">@hospital.Name · @hospital.City</option>
+          }
+        </select>
+      </label>
+
+      <div class="modal-warning">Contact details are shared only after the donor accepts your request.</div>
+      <button class="modal-action"><span>Send Request</span></button>
+    }
+    else if (User.Identity!.IsAuthenticated)
+    {
+      <div class="modal-warning">Only "Need blood" accounts can send blood requests.</div>
+    }
+    else
+    {
+      <div class="modal-warning">Please sign in to send a request.</div>
+      <a class="modal-action" asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Donor/Search"><span>Log in</span></a>
+    }
+  </form>
+</div>

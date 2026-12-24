@@ -1,5 +1,15 @@
+@model RecipientRequestsViewModel
 @{
     Layout = null;
+
+    var tabs = new (string Status, int Count)[]
+    {
+        ("All", Model.All.Count),
+        ("Pending", Model.Count(BloodRequestStatus.Pending)),
+        ("Accepted", Model.Count(BloodRequestStatus.Accepted)),
+        ("Declined", Model.Count(BloodRequestStatus.Declined)),
+        ("Completed", Model.Count(BloodRequestStatus.Completed))
+    };
 }
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -30,67 +40,129 @@
       <a class="rq-cta" href="/Donor/Search">＋ Find a donor</a>
     </section>
 
-    <!-- Left: list of requests / Right: details of the selected request -->
-    <section class="rq-grid" id="rqGrid">
+    <!-- Left: list of requests / Right: details of the selected request.
+         On phones only one of them is shown: "show-panel" = the details. -->
+    <section class="rq-grid @(Model.Chosen ? "show-panel" : "")">
       <div class="rq-list-card">
-        <div class="rq-tools">
-          <label class="rq-search"><span>⌕</span><input type="search" id="searchInput" placeholder="Search donor or request ID"></label>
+        <!-- method="get" = the filters go to the address: /Recipient/Requests?status=...&sort=...&search=... -->
+        <form class="rq-tools" asp-action="Requests" method="get">
+          <label class="rq-search"><span>⌕</span><input type="search" name="search" value="@Model.Search" placeholder="Search donor or request ID"></label>
           <div class="rq-tabs" role="group" aria-label="Filter requests">
-            <button class="rq-tab active" data-filter="All">All <em data-rq-count="All">0</em></button>
-            <button class="rq-tab" data-filter="Pending">Pending <em data-rq-count="Pending">0</em></button>
-            <button class="rq-tab" data-filter="Accepted">Accepted <em data-rq-count="Accepted">0</em></button>
-            <button class="rq-tab" data-filter="Declined">Declined <em data-rq-count="Declined">0</em></button>
-            <button class="rq-tab" data-filter="Completed">Completed <em data-rq-count="Completed">0</em></button>
+            @foreach (var tab in tabs)
+            {
+              <a class="rq-tab @(tab.Status == Model.Status ? "active" : "")" aria-current="@(tab.Status == Model.Status ? "true" : null)"
+                 asp-action="Requests" asp-route-status="@tab.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search">@tab.Status <em>@tab.Count</em></a>
+            }
           </div>
-          <label class="rq-sort">Sort by <select id="sortSelect"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          <input type="hidden" name="status" value="@Model.Status">
+          <label class="rq-sort">Sort by <select name="sort" onchange="this.form.requestSubmit()">
+            <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
+            <option value="oldest" selected="@(Model.Sort == "oldest")">Oldest first</option>
+          </select></label>
+        </form>
+
+        <div class="rq-list @(Model.Chosen ? "no-anim" : "")">
+          @foreach (var item in Model.Rows)
+          {
+            var r = item.Request;
+            <!-- the same page with ?id=5 shows this request on the right side -->
+            <a class="rq-item @(item == Model.Selected ? "on" : "")" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-id="@r.Id">
+              <span class="rq-av">@Format.Initials(r.Donor.FullName)</span>
+              <span class="rq-item-main"><b>@r.Donor.FullName</b><small>#@r.Id · @Format.Friendly(r.CreatedAt) · @Format.Blood(r.BloodType)</small></span>
+              <span class="rq-item-side"><span class="rq-pill @r.Status.ToString().ToLower()">@r.Status</span><span class="chat-badge" data-chat-badge="@r.Id" hidden></span></span>
+            </a>
+          }
         </div>
-        <div class="rq-list" id="requestList"></div>
-        <div class="empty-state hidden" id="emptyState"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><button class="outline-btn" id="clearFilters">Clear filters</button></div>
-        <div class="pager hidden" id="pager"></div>
+
+        @if (Model.Rows.Count == 0)
+        {
+          <div class="empty-state"><span>⌕</span><b>No requests found</b><p>Try another search or filter.</p><a class="outline-btn" asp-action="Requests">Clear filters</a></div>
+        }
+
+        @if (Model.TotalPages > 1)
+        {
+          int from = (Model.Page - 1) * 4 + 1;
+          <div class="pager">
+            <span class="pager-info">Showing @from–@(from + Model.Rows.Count - 1) of @Model.TotalRows</span>
+            <nav class="pager-nav" aria-label="Requests pages">
+              <a class="pager-btn pager-arrow @(Model.Page == 1 ? "off" : "")" aria-label="Previous page" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">‹</a>
+              @for (int p = 1; p <= Model.TotalPages; p++)
+              {
+                // the first page, the last page and the pages around the open one. "…" for the others.
+                if (p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 1)
+                {
+                  <a class="pager-btn @(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+                }
+                else if (Math.Abs(p - Model.Page) == 2)
+                {
+                  <span class="pager-gap">…</span>
+                }
+              }
+              <a class="pager-btn pager-arrow @(Model.Page == Model.TotalPages ? "off" : "")" aria-label="Next page" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">›</a>
+            </nav>
+          </div>
+        }
       </div>
 
-      <article class="rq-panel" id="detailPanel" aria-live="polite"></article>
+      <article class="rq-panel">
+        @if (Model.Selected == null)
+        {
+          <div class="rq-panel-empty"><span>🩸</span><b>No request selected</b><p>Choose a request from the list to see its progress and details.</p></div>
+        }
+        else
+        {
+          <partial name="_RequestPanel" model="Model.Selected" />
+        }
+      </article>
     </section>
     <footer class="page-footer"><span>© 2026 BloodLink</span><span class="footer-promise"><b>♥</b> Every second can save a life</span><span class="demo-label"><i></i> Demo environment</span></footer>
   </main>
 
-  <div class="modal-backdrop hidden" id="contactModal">
-    <section class="modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
-      <button class="close-modal" data-close="contactModal" aria-label="Close">×</button>
-      <div class="contact-modal-head">
-        <span class="contact-avatar" id="contactAvatar">OH</span>
-        <div>
-          <span class="eyebrow">DONOR CONTACT</span>
-          <h2 id="contactTitle">Contact donor</h2>
-          <p class="contact-subtitle" id="contactSubtitle">The donor accepted your request.</p>
+  @if (Model.Selected != null && Model.Selected.Request.Status == BloodRequestStatus.Accepted)
+  {
+    var donor = Model.Selected.Request.Donor;
+    <!-- "Contact donor": opened by recipientRequests.js -->
+    <div class="modal-backdrop hidden" id="contactModal">
+      <section class="modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
+        <button class="close-modal" data-close aria-label="Close">×</button>
+        <div class="contact-modal-head">
+          <span class="contact-avatar">@Format.Initials(donor.FullName)</span>
+          <div>
+            <span class="eyebrow">DONOR CONTACT</span>
+            <h2 id="contactTitle">@donor.FullName</h2>
+            <p class="contact-subtitle">The donor accepted your request. You can use the details below to coordinate safely.</p>
+          </div>
         </div>
-      </div>
-      <div class="contact-details">
-        <div class="contact-detail-row">
-          <span class="contact-detail-icon">✉</span>
-          <div><small>Email address</small><strong id="contactEmail">—</strong></div>
-          <button class="copy-contact" data-copy="contactEmail" type="button">Copy</button>
+        <div class="contact-details">
+          <div class="contact-detail-row">
+            <span class="contact-detail-icon">✉</span>
+            <div><small>Email address</small><strong>@donor.Email</strong></div>
+            <button class="copy-contact" data-copy="@donor.Email" type="button">Copy</button>
+          </div>
+          <div class="contact-detail-row">
+            <span class="contact-detail-icon">☎</span>
+            <div><small>Phone number</small><strong>@(donor.Phone ?? "Not provided")</strong></div>
+            @if (donor.Phone != null)
+            {
+              <button class="copy-contact" data-copy="@donor.Phone" type="button">Copy</button>
+            }
+          </div>
+          <div class="contact-detail-row">
+            <span class="contact-detail-icon">⌖</span>
+            <div><small>General location</small><strong>@(donor.City == null ? "Not provided" : donor.Area == null ? donor.City : donor.Area + ", " + donor.City)</strong></div>
+          </div>
         </div>
-        <div class="contact-detail-row">
-          <span class="contact-detail-icon">☎</span>
-          <div><small>Phone number</small><strong id="contactPhone">—</strong></div>
-          <button class="copy-contact" data-copy="contactPhone" type="button">Copy</button>
+        <div class="contact-notice"><span>ⓘ</span><p>Coordinate the donation through a licensed hospital or medical facility. Please respect the donor’s privacy and do not share their contact details with others.</p></div>
+        <div class="modal-actions contact-actions">
+          <button class="outline-btn" data-close>Close</button>
         </div>
-        <div class="contact-detail-row">
-          <span class="contact-detail-icon">⌖</span>
-          <div><small>General location</small><strong id="contactLocation">—</strong></div>
-        </div>
-      </div>
-      <div class="contact-notice"><span>ⓘ</span><p>Coordinate the donation through a licensed hospital or medical facility. Please respect the donor’s privacy and do not share their contact details with others.</p></div>
-      <div class="modal-actions contact-actions">
-        <button class="outline-btn" data-close="contactModal">Close</button>
-      </div>
-    </section>
-  </div>
+      </section>
+    </div>
+  }
 
-  <div class="toast" id="toast" role="status"></div>
+  <partial name="_Message" />
   <script src="/js/api.js" asp-append-version="true"></script>
   <script src="/js/chat.js" asp-append-version="true"></script>
-  <script src="/js/bloodRequests.js" asp-append-version="true"></script>
+  <script src="/js/recipientRequests.js" asp-append-version="true"></script>
 </body>
 </html>

@@ -4,21 +4,16 @@
      GET  /api/chat/unread        unread badges
      GET  /api/chat/{requestId}   messages (also marks them as read)
      POST /api/chat/{requestId}   send a message
-   (Controllers/Api/ChatController.cs). An open chat refreshes every few seconds.
+   (Controllers/ChatController.cs). An open chat refreshes every few seconds.
 
-   Usage on each page:
-     BloodChat.init({me:"donor"})            // or "recipient"
-     BloodChat.buttonHTML(requestId)         // "Chat" button with unread badge
-     BloodChat.open(requestId,{name,initials,sub,meta:[[label,value],…],readOnly})
-     (system notes like "Request accepted" are added by the server)
-     BloodChat.refreshBadges()               // call after re-rendering a list
+   The "Chat" button is Views/Shared/_ChatButton.cshtml. Pressing it opens the chat.
+   The system notes ("Request accepted") are added by the server.
    ===================================================================== */
 (function(){
 "use strict";
 const MAX_LEN=500,GROUP_MS=5*60*1000,INPUT_MAX_H=110,POLL_MS=4000;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const svg=(d,s=13,w=2)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON_CHAT=svg('<path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z"/>');
 const ICON_SEND=svg('<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',18);
 const ICON_SHIELD=svg('<path d="M12 3l8 3.2v5.3c0 4.6-3.2 8-8 9.5-4.8-1.5-8-4.9-8-9.5V6.2z"/><path d="M9 12l2.2 2.2L15.5 10"/>',18);
 const ICON_CHAT_BIG=svg('<path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z"/><path d="M9 11h6M9 14h3.5"/>',26,1.7);
@@ -29,7 +24,7 @@ const QUICK={
   recipient:["Thank you so much!","What time suits you?","I'm at the hospital now","Please confirm the hospital"]
 };
 
-let me="recipient",current=null,opts={},ui=null,opener=null;
+let me=window.currentUser?.role==="Donor"?"donor":"recipient",current=null,opts={},ui=null,opener=null;
 
 /* ---------- data from the server ---------- */
 let unreadMap={};                          // { requestId: number of unread messages }
@@ -41,7 +36,6 @@ const unread=id=>unreadMap[id]||0;
 function paintBadges(){
   document.querySelectorAll("[data-chat-badge]").forEach(el=>{const n=unread(el.dataset.chatBadge);el.textContent=n>9?"9+":n;el.hidden=!n});
 }
-// Called by the pages after they re-render their list.
 async function refreshBadges(){
   paintBadges();
   try{unreadMap=await Api.get("/api/chat/unread")}catch{return}
@@ -169,9 +163,12 @@ function close(){
 }
 
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen()){e.stopPropagation();close()}},true);
-window.BloodChat={
-  init(o={}){me=o.me==="donor"?"donor":"recipient"},
-  open,close,unread,refreshBadges,
-  buttonHTML(id){const s=esc(id);return`<button class="small-btn chat-btn" type="button" data-chat="${s}">${ICON_CHAT}Chat<span class="chat-badge" data-chat-badge="${s}" hidden></span></button>`}
-};
+// A "Chat" button was pressed: its data- attributes say who the chat is with.
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".chat-btn");
+  if(!b)return;
+  const d=b.dataset;
+  open(d.chat,{name:d.name,initials:d.initials,sub:d.sub,meta:[["Request",d.chat],["Blood",d.blood],["Distance",d.distance],["Units",d.units],["Priority",d.priority],["Hospital",d.hospital]],readOnly:d.readonly==="yes"});
+});
+refreshBadges();
 })();

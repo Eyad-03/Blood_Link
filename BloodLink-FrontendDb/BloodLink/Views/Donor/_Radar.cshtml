@@ -1,0 +1,72 @@
+@* "Requests near me": a radar and the waiting requests (a part of Requests.cshtml).
+   donorRequests.js opens it, puts every drop in its place and marks the chosen request.
+   We know only the DISTANCE of a request, not its direction. *@
+@model DonorRequestsViewModel
+@{
+    var rows = Model.Waiting.OrderBy(r => r.Km ?? double.MaxValue).ToList();   // nearest first
+    var near = rows.Where(r => r.Km != null).ToList();
+}
+<dialog class="rd-pop" id="radarPop" aria-labelledby="radarTitle">
+  <div class="rd-box">
+    <div class="rd-side">
+      <div class="rd-area @(near.Count > 6 ? "many" : "")" id="radarArea">
+        <i class="rd-ring" style="width:93.4%"></i><i class="rd-ring" style="width:63.4%"></i><i class="rd-ring" style="width:36%"></i><i class="rd-sweep"></i>
+        <span class="rd-km" style="top:3.3%">60 km</span><span class="rd-km" style="top:18.3%">20 km</span><span class="rd-km" style="top:32%">5 km</span>
+        <b class="rd-you">You</b>
+        @foreach (var item in near)
+        {
+          var r = item.Request;
+          <button type="button" class="rd-pin @r.Priority.ToString().ToLower()" data-pick="@r.Id" data-km="@item.Km" aria-label="@r.Recipient.FullName, @Format.Blood(r.BloodType), @item.Km km">
+            <svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>@Format.Blood(r.BloodType)</b><span>@r.Recipient.FullName.Split(' ')[0], @item.Km km</span></button>
+        }
+      </div>
+    </div>
+
+    <div class="rd-info">
+      <button type="button" class="rd-close" id="radarClose" aria-label="Close">×</button>
+      <h2 id="radarTitle" tabindex="-1">@(rows.Count == 0 ? "No one is waiting right now" : rows.Count == 1 ? "1 person is waiting" : rows.Count + " people are waiting")</h2>
+      @if (near.Count > 0)
+      {
+        <p>The nearest one is @near[0].Km km away.</p>
+      }
+      else if (rows.Count > 0)
+      {
+        <p>Their distance from you is not known.</p>
+      }
+      else
+      {
+        <p>When someone asks for your help, a drop appears here at their distance from you.</p>
+      }
+
+      <div class="rd-list">
+        @foreach (var item in rows)
+        {
+          var r = item.Request;
+          <div class="rd-row" data-row="@r.Id">
+            <button type="button" class="rd-name" data-pick="@r.Id" aria-expanded="false">
+              <span><strong>@r.Recipient.FullName</strong><span class="rq-tag @r.Priority.ToString().ToLower()">@r.Priority</span></span>
+              @if (item.Km == null)
+              {
+                <em><small>Distance unknown</small></em>
+              }
+              else
+              {
+                <em>@item.Km <small>km</small></em>
+              }
+              <small>@Format.Blood(r.BloodType), @(r.Hospital?.Name ?? r.Location ?? r.Recipient.City ?? "Jordan"), @Format.Units(r.Units)</small></button>
+            <!-- shown only for the chosen request -->
+            <form class="rd-acts" method="post" hidden>
+              <button class="rq-btn main" asp-controller="Requests" asp-action="Accept" asp-route-id="@r.Id">Accept</button>
+              <button class="rq-btn" asp-controller="Requests" asp-action="Decline" asp-route-id="@r.Id">Decline</button>
+              <a class="rq-btn" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-open="@r.Id">Details</a>
+            </form>
+          </div>
+        }
+      </div>
+      @if (near.Count > 0)
+      {
+        <p class="rd-note">Press a drop or a name to answer. The drops show the distance, not the direction.</p>
+      }
+    </div>
+  </div>
+</dialog>

@@ -1,0 +1,8 @@
+@* The button that opens the radar (_Radar.cshtml). The model = how many people are waiting. *@
+@model int
+<button type="button" class="rq-btn glass" data-near><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Requests near me
+  @if (Model > 0)
+  {
+    <span class="rq-count">@Model</span>
+  }
+</button>

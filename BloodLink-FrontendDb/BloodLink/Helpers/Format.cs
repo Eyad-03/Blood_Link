@@ -35,6 +35,30 @@ namespace BloodLink.Helpers
             return time == null ? "" : time.Value.ToString("HH:mm");
         }
 
+        // DateOnly -> "Mon 14 Dec 2026"
+        public static string ShortDay(DateOnly date)
+        {
+            return date.ToString("ddd d MMM yyyy");
+        }
+
+        // DateOnly -> "Monday 14 December"
+        public static string LongDay(DateOnly date)
+        {
+            return date.ToString("dddd d MMMM");
+        }
+
+        // TimeOnly -> "9:30 AM"
+        public static string Hour(TimeOnly? time)
+        {
+            return time == null ? "" : time.Value.ToString("h:mm tt");
+        }
+
+        // Units(1) -> "1 unit"   Units(3) -> "3 units"
+        public static string Units(int count)
+        {
+            return count == 1 ? "1 unit" : count + " units";
+        }
+
         public static DateOnly? ParseDate(string? text)
         {
             if (DateOnly.TryParse(text, CultureInfo.InvariantCulture, out var d)) return d;
@@ -107,13 +131,13 @@ namespace BloodLink.Helpers
             return null;
         }
 
-        // Distance text between two users, e.g. "2.4 km away" ("" when one location is unknown).
-        public static string DistanceText(User a, User b)
+        // Distance between two users in km (null when one location is unknown).
+        public static double? DistanceBetween(User a, User b)
         {
             var p1 = PointOf(a);
             var p2 = PointOf(b);
-            if (p1 == null || p2 == null) return "";
-            return DistanceKm(p1.Value.Lat, p1.Value.Lng, p2.Value.Lat, p2.Value.Lng) + " km away";
+            if (p1 == null || p2 == null) return null;
+            return DistanceKm(p1.Value.Lat, p1.Value.Lng, p2.Value.Lat, p2.Value.Lng);
         }
 
         // Centre of each city, used when a user has no exact location on the map.

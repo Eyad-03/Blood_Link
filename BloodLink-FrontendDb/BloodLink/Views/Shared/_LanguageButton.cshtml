@@ -1,5 +1,5 @@
 @* The button that changes the language. "class" can be: dark (on a dark background), corner (fixed in the corner).
-   Use it with:  <partial name="_LanguageButton" />   or   <partial name="_LanguageButton" model='"corner"' /> *@
+   Use it with:  <partial name="_LanguageButton" model='""' />   or   <partial name="_LanguageButton" model='"corner"' /> *@
 @model string
 @{
   var arabic = Context.Request.Cookies["bloodlinkLang"] == "ar";

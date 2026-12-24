@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BloodLink.Models.Entities
 {
-    // Certificate of appreciation emailed to a donor after 5 donations (profile.js / send-certificate.js).
+    // Certificate of appreciation emailed to a donor after 5 donations (ProfileController).
     public class Certificate
     {
         public int Id { get; set; }

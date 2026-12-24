@@ -1,16 +1,21 @@
 using System.Security.Claims;
 using BloodLink.Data;
 using BloodLink.Models.Entities;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BloodLink.Controllers
 {
-    // Every controller that sends data to the JavaScript pages inherits from this class.
+    // The controllers that use the database inherit from this class.
     // It is a normal MVC Controller. It gives:
     //   db              → the database
     //   CurrentUserId   → the id of the signed-in user (read from the sign-in cookie)
     //   CurrentUser()   → the signed-in user from the database
-    //   Error(...)      → an error answer: { "message": "..." } with a status code
+    //   ShowMessage(...) → a small message on the next page (Views/Shared/_Message.cshtml)
+    //   GoBack(...)     → back to the page the user came from
+    //   SignIn(...)     → creates the sign-in cookie
+    //   Error(...)      → for JavaScript only: { "message": "..." } with a status code
     public abstract class BaseController : Controller
     {
         protected readonly BloodLinkDbContext db;
@@ -37,7 +42,50 @@ namespace BloodLink.Controllers
             return db.Users.Find(CurrentUserId);
         }
 
-        // Error answer for the page. The JavaScript shows "message" to the user.
+        // TempData lives until the next page only. _Message.cshtml reads it and shows it.
+        protected void ShowMessage(string text)
+        {
+            TempData["Message"] = text;
+        }
+
+        // After a button (POST) we go back to the same page, with the same filters.
+        // "Referer" = the address of the page that sent the form. Missing? Use the other page.
+        protected IActionResult GoBack(string otherPage)
+        {
+            string from = Request.Headers.Referer.ToString();
+            if (Uri.TryCreate(from, UriKind.Absolute, out var page) && page.Host == Request.Host.Host && Url.IsLocalUrl(page.PathAndQuery))
+                return Redirect(page.PathAndQuery);
+            return Redirect(otherPage);
+        }
+
+        // Creates the cookie. From now on the user is signed in.
+        protected async Task SignIn(User user, bool rememberMe)
+        {
+            user.LastActiveAt = DateTime.UtcNow;
+            db.SaveChanges();
+
+            // Claims = what we want to remember about the user inside the cookie.
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Name, user.FullName),
+                new Claim(ClaimTypes.Email, user.Email),
+                new Claim(ClaimTypes.Role, user.Role.ToString())   // used by [Authorize(Roles = "...")]
+            };
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+
+            // IsPersistent = keep the cookie after the browser is closed.
+            await HttpContext.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = rememberMe });
+        }
+
+        // The user changed the name or the email → write the new ones in the cookie (the navbar reads them).
+        protected async Task RefreshCookie(User user)
+        {
+            var current = await HttpContext.AuthenticateAsync();
+            await SignIn(user, rememberMe: current.Properties?.IsPersistent == true);
+        }
+
+        // Error answer for JavaScript. The JavaScript shows "message" to the user.
         //   400 = wrong data, 401 = not signed in, 403 = not allowed, 404 = not found, 409 = already exists
         protected JsonResult Error(string message, int statusCode = 400)
         {

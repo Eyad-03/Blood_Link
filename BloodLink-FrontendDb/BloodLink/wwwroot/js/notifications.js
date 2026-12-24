@@ -2,7 +2,7 @@
    BloodLink — notifications dropdown (click the bell → the list drops down)
 
    Used by:
-     - Donor and "Needs blood" (Recipient) pages: nav.js loads this file by itself,
+     - Donor and "Needs blood" (Recipient) pages: _Navbar.cshtml loads this file,
        and we add the bell next to the profile menu.
      - Hospital dashboard: hospital.js calls
          Notifications.attach(bellButton, () => [ ...items ]);
@@ -177,77 +177,10 @@
   const user = window.currentUser;
   if (!user || (user.role !== "Donor" && user.role !== "Recipient")) return;
 
-  // Small GET helper (api.js may not be loaded yet when this file runs).
-  async function get(url) {
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) return null;
-    return res.json();
-  }
-
-  // Unread chat messages: { "12": 3 } → one notification per request.
-  async function chatItems(page) {
-    const unread = (await get("/api/chat/unread")) || {};
-    return Object.keys(unread).map((requestId) => ({
-      id: `chat-${requestId}-${unread[requestId]}`,
-      icon: "💬", tone: "blue",
-      title: `${unread[requestId]} new message${unread[requestId] === 1 ? "" : "s"}`,
-      text: `In the chat of request #${requestId}`,
-      href: page
-    }));
-  }
-
-  // ---------- Donor ----------
-  async function donorItems() {
-    const [requests, appointments, chats] = await Promise.all([
-      get("/api/requests/received"), get("/api/appointments/mine"), chatItems("/Donor/Requests")
-    ]);
-    const list = [];
-
-    // Requests that wait for my answer.
-    (requests || []).filter((r) => r.status === "Pending").forEach((r) => list.push({
-      id: `req-${r.id}`,
-      icon: "🩸", tone: "red",
-      title: r.priority === "Urgent" ? "Urgent blood request" : "New blood request",
-      text: `${r.recipientName} needs ${r.bloodType}${r.hospital ? " at " + r.hospital : ""}`,
-      time: r.dateValue,
-      href: "/Donor/Requests"
-    }));
-
-    // The hospital answered my appointment.
-    (appointments || []).filter((a) => a.status === "Approved" || a.status === "Declined").slice(0, 10).forEach((a) => list.push({
-      id: `appt-${a.id}-${a.status}`,
-      icon: a.status === "Approved" ? "✓" : "✕",
-      tone: a.status === "Approved" ? "green" : "amber",
-      title: a.status === "Approved" ? "Appointment approved" : "Appointment declined",
-      text: a.status === "Approved"
-        ? `${a.facilityName} · ${a.confirmedDate || a.requestedDate} ${a.confirmedTime || a.requestedTime}`
-        : `${a.facilityName}${a.declineReason ? " · " + a.declineReason : ""}`,
-      time: a.updatedAt,
-      href: `/Donor/MyAppointments?id=${a.id}`   // opens this appointment directly
-    }));
-
-    return [...chats, ...list].sort((a, b) => new Date(b.time || Date.now()) - new Date(a.time || Date.now()));
-  }
-
-  // ---------- Recipient (needs blood) ----------
-  async function recipientItems() {
-    const [requests, chats] = await Promise.all([get("/api/requests/sent"), chatItems("/Recipient/Requests")]);
-    const list = [];
-
-    // A donor answered my request.
-    (requests || []).filter((r) => r.status === "Accepted" || r.status === "Declined" || r.status === "Completed").slice(0, 10).forEach((r) => list.push({
-      id: `sent-${r.id}-${r.status}`,
-      icon: r.status === "Declined" ? "✕" : "✓",
-      tone: r.status === "Declined" ? "amber" : "green",
-      title: r.status === "Accepted" ? `${r.donorName} accepted your request`
-           : r.status === "Completed" ? `Donation completed by ${r.donorName}`
-           : `${r.donorName} declined your request`,
-      text: r.status === "Accepted" ? `${r.bloodType} · you can now contact the donor` : `${r.bloodType} · request #${r.id}`,
-      time: r.dateValue,
-      href: "/Recipient/Requests"
-    }));
-
-    return [...chats, ...list].sort((a, b) => new Date(b.time || Date.now()) - new Date(a.time || Date.now()));
+  // NotificationsController makes the list. This function only brings it.
+  async function getItems() {
+    const answer = await fetch("/api/notifications");
+    return answer.ok ? answer.json() : [];
   }
 
   // Put the bell next to the profile menu (pages with #profileMenu).
@@ -260,7 +193,7 @@
     bell.setAttribute("aria-label", "Notifications");
     bell.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg>`;
     profile.parentNode.insertBefore(bell, profile);
-    attach(bell, user.role === "Donor" ? donorItems : recipientItems);
+    attach(bell, getItems);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addBell);

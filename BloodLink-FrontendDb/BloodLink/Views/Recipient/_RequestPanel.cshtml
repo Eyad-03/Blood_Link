@@ -1,0 +1,86 @@
+@* The right side of /Recipient/Requests: everything about one request. *@
+@model BloodRequestItem
+@{
+    var r = Model.Request;
+    bool pending = r.Status == BloodRequestStatus.Pending;
+    bool accepted = r.Status == BloodRequestStatus.Accepted;
+    bool declined = r.Status == BloodRequestStatus.Declined;
+    bool completed = r.Status == BloodRequestStatus.Completed;
+    string color = r.Status.ToString().ToLower();        // the CSS class of the status
+    string place = string.Join(", ", new[] { r.Donor.Area, r.Donor.City }.Where(x => !string.IsNullOrEmpty(x)));
+}
+<div class="rq-panel-glow" aria-hidden="true"></div>
+<div class="rq-ph">
+  <a class="rq-back" asp-action="Requests" asp-route-status="@Context.Request.Query["status"]" asp-route-sort="@Context.Request.Query["sort"]" asp-route-search="@Context.Request.Query["search"]" asp-route-page="@Context.Request.Query["page"]">← Back to list</a>
+  <span class="rq-av rq-av-lg">@Format.Initials(r.Donor.FullName)</span>
+  <div class="rq-ph-text">
+    <h2>@r.Donor.FullName</h2>
+    <div class="rq-badges"><span class="blood-tag">@Format.Blood(r.BloodType)</span><span class="priority @r.Priority.ToString().ToLower()">@r.Priority priority</span><span class="rq-pill @color">@r.Status</span></div>
+  </div>
+</div>
+
+<!-- Sent → Accepted (or Declined) → Completed -->
+<div class="rq-progress">
+  <h3>Request progress</h3>
+  <div class="rq-steps">
+    <span class="rq-step @(pending ? "cur" : "done")"><i>@(pending ? "" : "✓")</i>Sent</span>
+    <span class="rq-line @(accepted || completed ? "done" : "")"></span>
+    @if (declined)
+    {
+      <span class="rq-step bad"><i>✕</i>Declined</span>
+    }
+    else
+    {
+      <span class="rq-step @(completed ? "done" : accepted ? "cur" : "")"><i>@(completed ? "✓" : "")</i>Accepted</span>
+    }
+    <span class="rq-line @(completed ? "done" : "")"></span>
+    <span class="rq-step @(completed ? "done" : "")"><i>@(completed ? "✓" : "")</i>Completed</span>
+  </div>
+</div>
+
+<div class="rq-info">
+  <div><small>Request ID</small><b>#@r.Id</b></div>
+  <div><small>Distance</small><b>@(Model.Km == null ? "Not available" : Model.Km + " km away")</b></div>
+  <div><small>Date sent</small><b>@Format.Friendly(r.CreatedAt)</b></div>
+  <div><small>Location</small><b>@place</b></div>
+  <div><small>Blood type</small><b>@Format.Blood(r.BloodType)</b></div>
+  <div><small>Priority</small><b>@r.Priority</b></div>
+  <div><small>Hospital</small><b>@(r.Hospital?.Name ?? "Not chosen")</b></div>
+  <div><small>Status</small><b>@(pending ? "Waiting for response" : accepted ? "Request accepted" : declined ? "Request declined" : completed ? "Donation completed" : r.Status)</b></div>
+</div>
+
+@if (pending)
+{
+  <div class="rq-msg pending">Your request has been sent. The donor has not responded yet. You can wait for their reply or send requests to other available donors.</div>
+}
+@if (accepted)
+{
+  <div class="rq-msg accepted">The donor accepted your request. Contact them to coordinate safely through the hospital. Do not treat acceptance as confirmation that a donation has taken place.</div>
+}
+@if (declined)
+{
+  <div class="rq-msg declined">The donor declined this request. You can return to the donor map and contact another eligible donor.</div>
+}
+@if (completed)
+{
+  <div class="rq-msg completed">This request has been marked as completed. Follow up with the medical facility for official documentation.</div>
+}
+
+<form class="rq-actions" asp-controller="Requests" asp-action="Complete" asp-route-id="@r.Id" method="post">
+  @if (accepted)
+  {
+    <button type="button" class="rq-btn red" data-contact>☎ Contact donor</button>
+  }
+  @if (Model.ShowContact)
+  {
+    <partial name="_ChatButton" model="Model" />
+  }
+  @if (pending || declined)
+  {
+    <a class="rq-btn line" href="/Donor/Search">Find another donor</a>
+  }
+  @if (accepted)
+  {
+    <button class="rq-btn soft push">Mark as completed ✓</button>
+  }
+</form>

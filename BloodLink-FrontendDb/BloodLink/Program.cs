@@ -1,14 +1,21 @@
+using System.Globalization;
+using System.Security.Claims;
 using BloodLink.Data;
 using BloodLink.Helpers;
+using BloodLink.Models.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
+// The same dates and numbers on every computer ("14 Dec 2026", "31.95"), even when Windows is in Arabic.
+// (The Arabic texts of the site come from language.js.)
+CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US", useUserOverride: false);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // MVC: Controllers + Views.
-//   - Page controllers (HomeController, AccountController, ...) return the Views.
-//   - Data controllers (RequestsController, ...) return JSON to the JavaScript pages.
+//   - Page controllers (AccountController, DonorController, ...) return the Views.
+//   - Data controllers (ChatController, HospitalPanelController, ...) return JSON to JavaScript.
 builder.Services.AddControllersWithViews();
 
 // Database (SQL Server). Connection string: appsettings.json → ConnectionStrings:DefaultConnection
@@ -29,6 +36,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         // They get an error number (401 / 403) instead of a redirect.
         options.Events.OnRedirectToLogin = context => RedirectOrError(context, 401);
         options.Events.OnRedirectToAccessDenied = context => RedirectOrError(context, 403);
+
+        // The account was deleted or suspended after the login → the cookie is not good any more.
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var db = context.HttpContext.RequestServices.GetRequiredService<BloodLinkDbContext>();
+            int.TryParse(context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out int id);
+            if (db.Users.Any(u => u.Id == id && u.Status == AccountStatus.Active)) return;
+
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync();
+        };
     });
 builder.Services.AddAuthorization();
 

@@ -1285,8 +1285,8 @@ footer b {
 .rq-main{min-width:0}
 .rq-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .rq-tabs{display:flex;gap:4px;margin-right:auto}
-.rq-tabs button,.rq-sort,.rq-search{height:46px;border:0;border-radius:14px;font:700 14.5px "DM Sans",sans-serif}
-.rq-tabs button{padding:0 13px;background:none;color:#556074;white-space:nowrap;cursor:pointer}.rq-tabs button:hover{background:rgba(255,255,255,.75)}
+.rq-tabs a,.rq-sort,.rq-search{height:46px;border:0;border-radius:14px;font:700 14.5px "DM Sans",sans-serif}
+.rq-tabs a{display:inline-flex;align-items:center;gap:3px;padding:0 13px;background:none;color:#556074;white-space:nowrap}.rq-tabs a:hover{background:rgba(255,255,255,.75)}
 .rq-tabs b{margin-left:3px;color:#c41c38}
 .rq-tabs .active,.rq-tabs .active:hover{background:#d3223f;color:#fff}.rq-tabs .active b{color:#fff}
 .rq-sort{padding:0 10px;background:#fff;color:var(--ink);cursor:pointer}
@@ -1294,7 +1294,7 @@ footer b {
 
 /* the list: one card per request. The colour of the blood type block (--c) comes from the status */
 .rq-list{display:grid;gap:13px}
-.rq-row{--c:#737d91;display:grid;grid-template-columns:104px minmax(0,1fr) 168px 126px;align-items:center;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 10px 26px rgba(110,40,60,.075);cursor:pointer;transition:transform .2s,box-shadow .2s}
+.rq-row{--c:#737d91;position:relative;display:grid;grid-template-columns:104px minmax(0,1fr) 168px 126px;align-items:center;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 10px 26px rgba(110,40,60,.075);cursor:pointer;transition:transform .2s,box-shadow .2s}
 .rq-row.pending{--c:#d3223f}.rq-row.accepted{--c:#128a5e}.rq-row.completed{--c:#3f6fce}
 .rq-row:hover{transform:translateY(-2px);box-shadow:0 16px 32px rgba(110,40,60,.13)}
 .rq-type{align-self:stretch;display:grid;place-items:center;min-height:84px;background:var(--c);color:#fff;font:800 30px/1 Manrope,sans-serif;letter-spacing:-.04em}
@@ -1305,12 +1305,13 @@ footer b {
 .rq-km{align-self:stretch;display:grid;align-content:center;margin:14px 0;padding-left:22px;border-left:2px dashed #eadadd}
 .rq-km b{font:800 23px/1.15 Manrope,sans-serif;letter-spacing:-.03em}.rq-km span{color:#667085;font-size:13.5px}
 .rq-row .rq-btn{margin-right:20px;padding:0}
+.rq-row .rq-btn::after{content:"";position:absolute;inset:0}   /* the whole card opens the details, not only the button */
 .rq-empty{padding:34px 26px;border-radius:22px;background:#fff;box-shadow:0 10px 26px rgba(110,40,60,.075)}
 .rq-empty b{font:800 18px Manrope,sans-serif}.rq-empty p{margin:4px 0 0;color:#667085;font-size:14.5px}.rq-empty .rq-btn{margin-top:16px}
 .rq-pager{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
 .rq-pager-info{color:#667085;font-size:14px}.rq-pager-nav{display:flex;gap:6px}
-.rq-pager-btn{min-width:40px;height:40px;border:1.5px solid #ecdfe1;border-radius:11px;background:#fff;color:var(--ink);font:700 14px "DM Sans",sans-serif;cursor:pointer}
-.rq-pager-btn.active{border-color:#d3223f;background:#d3223f;color:#fff}.rq-pager-btn:disabled{opacity:.45;cursor:default}
+.rq-pager-btn{display:grid;place-items:center;min-width:40px;height:40px;border:1.5px solid #ecdfe1;border-radius:11px;background:#fff;color:var(--ink);font:700 14px "DM Sans",sans-serif;cursor:pointer}
+.rq-pager-btn.active{border-color:#d3223f;background:#d3223f;color:#fff}.rq-pager-btn.off{opacity:.45;pointer-events:none}
 .rq-safe{margin:16px 2px 0;color:#667085;font-size:13.5px;line-height:1.5}
 
 /* summary */
@@ -1359,7 +1360,7 @@ body:has(.rd-pop[open]){overflow:hidden}
 .rd-name>span{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.rd-name strong{font:800 16.5px Manrope,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
 .rd-name .rq-tag{padding:2px 9px}.rd-name em{color:#c41c38;font:800 21px Manrope,sans-serif;white-space:nowrap}
 .rd-name small{color:#667085;font:500 14px "DM Sans",sans-serif}
-.rd-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px 15px}
+.rd-acts:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px 15px}
 .rq-btn.main{border-color:transparent;background:linear-gradient(110deg,#e02c4a,#b81a36) border-box;color:#fff}.rq-btn.main:hover{background:#b51833 border-box}
 .rd-info>.rd-note{margin:12px 0 0;font-size:13.5px}
 
@@ -1372,7 +1373,7 @@ body.dr-lock{overflow:hidden}
 .dr-drawer:not(:empty){animation:drIn .35s cubic-bezier(.22,1,.36,1)}
 @keyframes drIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 .dr-dhead{display:flex;align-items:center;justify-content:space-between}
-.dr-x{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#647084;font-size:19px;line-height:1;cursor:pointer}
+.dr-x{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#647084;font-size:19px;line-height:1;cursor:pointer}
 .dr-x:hover{border-color:#eaaab3;color:var(--red)}
 .dr-who{display:flex;align-items:center;gap:14px}
 .dr-who h2{font:800 21px Manrope,sans-serif;letter-spacing:-.03em;margin:0 0 8px}
@@ -1415,12 +1416,12 @@ body.dr-lock{overflow:hidden}
   .rq-drop.big,.calm .rq-drop.big{right:16px;top:16px;width:62px;height:79px;margin:0;padding-top:20px}.rq-drop.big b,.calm .rq-drop.big b{font-size:19px}
   .rq-kind,.rq-spot h2,.rq-text{padding-right:76px}
   .rq-spot dl{gap:12px 26px}.rq-spot dd{font-size:18px}
-  .rq-acts .rq-btn{flex:1;padding:0 14px}.rq-acts .rq-btn[data-accept]{flex:1 0 100%}
+  .rq-acts .rq-btn{flex:1;padding:0 14px}.rq-acts button.rq-btn:first-of-type:not([data-near]){flex:1 0 100%}
   .rq-tabs{width:100%;flex-wrap:wrap}.rq-sort{flex:1 1 130px}
   .rq-row{grid-template-columns:70px minmax(0,1fr) auto}.rq-type{grid-row:1/3;font-size:23px}
   .rq-who{grid-column:2/-1;padding:14px 16px 10px}.rq-km{display:flex;align-items:baseline;gap:6px;margin:0 0 14px;padding:0 0 0 16px;border:0;align-self:center}.rq-km b{font-size:19px}
   .rq-row .rq-btn{margin:0 14px 14px 0;padding:0 16px}
-  .rq-search{flex:1 1 150px}.rq-tabs button{background:rgba(255,255,255,.6)}
+  .rq-search{flex:1 1 150px}.rq-tabs a{background:rgba(255,255,255,.6)}
   .rq-side{display:block}.rq-nums{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){

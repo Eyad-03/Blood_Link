@@ -1,45 +1,35 @@
 /* ==========================================
    BloodLink - Find Donors (/Donor/Search)
    Left: the list of donors. Right: a Leaflet map (OpenStreetMap, no API key).
+   The server makes the list with the filters (DonorController → Search). This file
+   shows it 5 at a time, puts the pins on the map, and measures the distances from
+   your location (your location never leaves the browser, so the server can't do it).
    Animation on the map: waves around you, and drops of blood that travel from the donors to you.
 ========================================== */
-
-/* Donors come from the backend: GET /api/donors (Controllers/DonorsController.cs) */
-let donors = [];
-let hospitals = [];   // verified hospitals / centers for the request window — GET /api/facilities
-
-async function loadDonors() {
-    try {
-        donors = await Api.get("/api/donors");
-    } catch (err) {
-        donors = [];
-        showToast("Could not load donors: " + err.message, "info");
-    }
-}
-
-async function loadHospitals() {
-    try { hospitals = await Api.get("/api/facilities"); } catch { hospitals = []; }
-}
-
-/* Red-cell compatibility: patient type -> donor types that can give to them */
-const COMPATIBLE_DONORS = {
-    "O-": ["O-"],
-    "O+": ["O+", "O-"],
-    "A-": ["A-", "O-"],
-    "A+": ["A+", "A-", "O+", "O-"],
-    "B-": ["B-", "O-"],
-    "B+": ["B+", "B-", "O+", "O-"],
-    "AB-": ["AB-", "A-", "B-", "O-"],
-    "AB+": ["AB+", "AB-", "A+", "A-", "B+", "B-", "O+", "O-"]
-};
 
 const $ = id => document.getElementById(id);
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DROP = '<svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>';
 const PAGE_SIZE = 5;               // donors per page in the list
 
-let filters = { type: "", city: "", available: false, compatible: true };
-let results = [];                  // donors that match the filters, in the order of the list
+const section = $("mapSection");
+
+/* The donors: read from the data- attributes of the cards (Views/Donor/Search.cshtml) */
+const donors = [...document.querySelectorAll(".fd-card")].map(card => ({
+    card,
+    id: Number(card.dataset.id),
+    name: card.dataset.name,
+    type: card.dataset.type,
+    place: card.dataset.place,
+    lat: Number(card.dataset.lat),
+    lng: Number(card.dataset.lng),
+    distance: Number(card.dataset.km),
+    approximate: card.dataset.approximate === "yes",   // only the city of the donor is known
+    available: card.dataset.available === "yes",
+    availableAgain: card.dataset.again
+}));
+
+let results = [];                  // donors inside the chosen distance, in the order of the list
 let selectedId = null;             // the donor that is open on the map
 let page = 1;
 
@@ -58,7 +48,7 @@ function escapeHTML(value) {
    MY LOCATION
    - Asks for the browser location when the page opens
    - Recalculates every distance from the real position (in the browser)
-   - Falls back to the profile city (server distances) when location is off
+   - Falls back to your city (the distances from the server) when location is off
    Your location never leaves the browser.
 ========================================== */
 
@@ -69,8 +59,8 @@ let userLocation = null;                       // { lat, lng, accuracy } when GP
 let locationMode = "city";                     // "gps" | "city"
 let radiusKm = 0;
 let locationDecided = false;                   // stays false until GPS / city is chosen
-let profileCity = "";
-let cityPoint = [32.5556, 35.85];              // centre of the profile city (Irbid until the profile is loaded)
+const myCity = section.dataset.city;            // the city in your profile (or Irbid)
+const cityPoint = [Number(section.dataset.lat), Number(section.dataset.lng)];   // its centre
 
 /* Great-circle distance in km */
 function distanceKm(lat1, lng1, lat2, lng2) {
@@ -97,28 +87,24 @@ function saveChoice(value) {
     try { localStorage.setItem(LOCATION_CHOICE_KEY, value); } catch { /* private mode */ }
 }
 
-/* GPS → distances from the user; city → the distances the server sent */
+/* GPS → distances from the user; city → the distances from the server */
 function applyDistances() {
     donors.forEach(donor => {
-        if (donor.serverDistance === undefined) donor.serverDistance = donor.distance;
         donor.distance = userLocation
             ? distanceKm(userLocation.lat, userLocation.lng, donor.lat, donor.lng)
-            : donor.serverDistance;
+            : Number(donor.card.dataset.km);
     });
 }
 
 /* Pick the smallest radius that still shows at least 3 matching donors */
 function autoRadius() {
     if (locationMode !== "gps") return 0;
-    return RADIUS_OPTIONS.find(km => km === 0 || donors.filter(d => matches(d) && d.distance <= km).length >= 3);
+    return RADIUS_OPTIONS.find(km => km === 0 || donors.filter(d => d.distance <= km).length >= 3);
 }
-
-function cityName() { return profileCity || "Irbid"; }
 
 function updateLocationUI() {
     if (!locationDecided) return;
     const gps = locationMode === "gps";
-    $("locCityName").textContent = $("locPromptCity").textContent = cityName();
     $("locFallback").hidden = gps || !$("locPrompt").hidden || !$("locHelp").hidden;
     $("radiusBar").hidden = !gps;
     $("radiusBar").querySelectorAll("button").forEach(button => {
@@ -218,14 +204,6 @@ async function requestLocation() {
 
 /* Decide what to do when the page opens */
 async function initLocationFlow() {
-    if (Api.isLoggedIn && Api.isLoggedIn()) {
-        try {
-            const profile = await Api.get("/api/profile");
-            profileCity = profile.location || "";
-            if (profile.cityLat) cityPoint = [profile.cityLat, profile.cityLng];
-        } catch { profileCity = ""; }
-    }
-
     const permission = await locationPermission();
     watchLocationPermission();
 
@@ -361,7 +339,7 @@ function fitToResults() {
 /* The list and the donor card cover a part of the map, so leave room for them. */
 function fitPoints(points) {
     const { x: width, y: height } = donorMap.getSize();
-    const phone = width < 640, list = $("mapSection").classList.contains("big") && !phone ? 370 : 0;
+    const phone = width < 640, list = section.classList.contains("big") && !phone ? 370 : 0;
     donorMap.fitBounds(points, {
         paddingTopLeft: [list + (phone ? 55 : 60), Math.min(150, height * 0.3)],
         paddingBottomRight: [phone ? 60 : 90, phone ? 215 : 60],
@@ -419,7 +397,6 @@ function refreshPins() {
 
 /* ---------- Enlarge map ---------- */
 function setBigMap(big) {
-    const section = $("mapSection");
     section.classList.toggle("big", big);
     document.body.classList.toggle("map-open", big);
     // While the map is big, the rest of the page can't be clicked or reached with Tab.
@@ -431,42 +408,31 @@ function setBigMap(big) {
     donorMap.invalidateSize({ animate: false });
     fitToResults();
 }
-$("mapSize").addEventListener("click", () => setBigMap(!$("mapSection").classList.contains("big")));
+$("mapSize").addEventListener("click", () => setBigMap(!section.classList.contains("big")));
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && $("mapSection").classList.contains("big") && !$("donorModal")) { setBigMap(false); $("mapSize").focus(); }
+    if (event.key === "Escape" && section.classList.contains("big") && $("donorModal").hidden) { setBigMap(false); $("mapSize").focus(); }
 });
 
 /* ==========================================
    THE LIST
 ========================================== */
 
-function matches(donor) {
-    const types = !filters.type ? null : filters.compatible ? COMPATIBLE_DONORS[filters.type] : [filters.type];
-    const city = toEnglish(filters.city.trim()).toLowerCase();   // "إربد" → "irbid" (language.js)
-    return (!types || types.includes(donor.type)) &&
-        (!city || donor.city.toLowerCase().includes(city) || donor.area.toLowerCase().includes(city)) &&
-        (!filters.available || donor.available);
-}
-
 function pageRows() { return results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE); }
 function kmText(donor) { return `${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)} km`; }   // ≈ = only the city is known
 
-/* Something changed (filters, sort, radius, location): build the results again and draw everything */
+/* Something changed (sort, radius, location): build the results again and draw everything */
 function showResults() {
     const inRadius = donor => !radiusKm || donor.distance <= radiusKm;
-    results = donors.filter(d => matches(d) && inRadius(d));
+    results = donors.filter(inRadius);
     results = $("sortBy").value === "name" ? results.sort((a, b) => a.name.localeCompare(b.name)) : nearestOrder(results);
     page = 1;
     selectedId = results.length ? results[0].id : null;
 
     const n = results.length;
-    $("resultTitle").textContent = filters.type
-        ? `${n} donor${n === 1 ? " matches" : "s match"} ${filters.type}`
+    const type = section.dataset.type;                 // the blood type filter
+    $("resultTitle").textContent = type
+        ? `${n} donor${n === 1 ? " matches" : "s match"} ${type}`
         : `${n} donor${n === 1 ? "" : "s"}${locationMode === "gps" ? " near you" : ""}`;
-    $("typePills").querySelectorAll("button").forEach(b => {
-        b.classList.toggle("on", b.dataset.type === filters.type);
-        b.setAttribute("aria-pressed", String(b.dataset.type === filters.type));
-    });
 
     $("emptyState").hidden = n > 0;
     $("emptyText").textContent = radiusKm ? `No one within ${radiusKm} km. Try a bigger distance.` : "Try another blood type or city.";
@@ -480,13 +446,14 @@ function showResults() {
 }
 
 function renderList() {
-    $("donorGrid").innerHTML = pageRows().map(donor => `
-      <button type="button" class="fd-card${donor.id === selectedId ? " on" : ""}${donor.available ? "" : " off"}" data-id="${donor.id}" aria-pressed="${donor.id === selectedId}">
-        <span class="fd-drop">${DROP}<b>${escapeHTML(donor.type)}</b></span>
-        <span class="fd-who"><strong>${escapeHTML(donor.name)}</strong><small>${escapeHTML([donor.area, donor.city].filter(Boolean).join(", "))}</small>
-          <em>${donor.available ? "Available now" : "Not available"}</em></span>
-        <span class="fd-km">${donor.approximate ? "≈ " : ""}${donor.distance.toFixed(1)}<small> km</small></span>
-      </button>`).join("");
+    const rows = pageRows();
+    donors.forEach(donor => {
+        donor.card.hidden = !rows.includes(donor);
+        donor.card.classList.toggle("on", donor.id === selectedId);
+        donor.card.setAttribute("aria-pressed", String(donor.id === selectedId));
+        donor.card.querySelector("[data-km-text]").textContent = (donor.approximate ? "≈ " : "") + donor.distance.toFixed(1);
+    });
+    $("donorGrid").append(...rows.map(donor => donor.card));   // put them in the new order
 
     const pages = Math.ceil(results.length / PAGE_SIZE);
     $("pager").hidden = pages < 2;
@@ -499,7 +466,7 @@ function renderPreview() {
     $("donorPreview").hidden = !donor;
     if (!donor) return;
     $("donorPreview").innerHTML = `<h3>${escapeHTML(donor.name)}, ${escapeHTML(donor.type)}</h3>
-      <p>${kmText(donor)} from ${userLocation ? "you" : escapeHTML(cityName())}, ${donor.available ? "available now" : "not available"}</p>
+      <p>${kmText(donor)} from ${userLocation ? "you" : escapeHTML(myCity)}, ${donor.available ? "available now" : "not available"}</p>
       <button type="button" data-request>Send a request</button>`;
 }
 
@@ -535,53 +502,37 @@ $("donorPreview").addEventListener("click", event => {
     if (event.target.closest("[data-request]")) showModal(donors.find(d => d.id === selectedId));
 });
 
-/* ---------- Search and filters ---------- */
-function applyFilters() {
-    filters.city = $("city").value;
-    filters.compatible = $("compatToggle").checked;
-    filters.available = $("availableToggle").checked;
-    radiusKm = autoRadius();
-    showResults();
-}
-$("typePills").addEventListener("click", event => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    filters.type = filters.type === button.dataset.type ? "" : button.dataset.type;   // press the same type again = all types
-    applyFilters();
-});
-$("searchForm").addEventListener("submit", event => {
-    event.preventDefault();
-    applyFilters();
-    $("mapSection").scrollIntoView({ behavior: "smooth", block: "start" });
-});
-$("compatToggle").addEventListener("change", applyFilters);
-$("availableToggle").addEventListener("change", applyFilters);
+/* ---------- Search and filters: the form loads the page again ---------- */
 $("sortBy").addEventListener("change", showResults);
-$("resetSearch").addEventListener("click", () => {
-    $("searchForm").reset();
-    $("compatToggle").checked = true;
-    $("availableToggle").checked = false;
-    $("sortBy").value = "nearby";
-    filters.type = "";
-    applyFilters();
+$("searchForm").addEventListener("submit", event => {
+    const english = toEnglish($("city").value.trim());         // "إربد" → "Irbid" (language.js)
+    $("cityEn").value = english;
+    $("cityEn").disabled = english === $("city").value.trim();  // a disabled field is not sent
+    rememberBigMap();
+    if (event.submitter && event.submitter.matches(".fd-search")) {   // the "Search" button goes down to the results
+        event.target.action += "#mapSection";
+        event.target.dataset.top = "yes";
+    }
 });
+// The page loads again after a filter or a request. Keep the big map open.
+function rememberBigMap() {
+    if (section.classList.contains("big")) sessionStorage.setItem("bloodlinkBigMap", "yes");
+}
 
 /* ==========================================
-   TOASTS
+   MESSAGES
 ========================================== */
 
 function showToast(message, kind = "info") {
-    const stack = $("toastStack");
-    if (!stack) return;
-
     const toast = document.createElement("div");
     toast.className = `toast ${kind}`;
     toast.setAttribute("role", "status");
-    toast.innerHTML =
-        `<span class="toast-icon">${kind === "success" ? "✓" : kind === "love" ? "♥" : "ⓘ"}</span>` +
-        `<span>${escapeHTML(message)}</span><i class="toast-timer"></i>`;
-    stack.appendChild(toast);
+    toast.innerHTML = `<span class="toast-icon">ⓘ</span><span>${escapeHTML(message)}</span><i class="toast-timer"></i>`;
+    $("toastStack").appendChild(toast);
+    hideLater(toast);
+}
 
+function hideLater(toast) {
     setTimeout(() => {
         toast.classList.add("out");
         toast.addEventListener("animationend", () => toast.remove(), { once: true });
@@ -590,135 +541,57 @@ function showToast(message, kind = "info") {
 }
 
 /* ==========================================
-   CONTACT / DONOR MODAL
+   THE "SEND A REQUEST" WINDOW
+   Views/Donor/_SendRequest.cshtml has the window. Here we write the chosen donor in it.
+   The form then goes to RequestsController → Send.
 ========================================== */
 
+const modal = $("donorModal");
+let lastFocus = null;                          // the button that opened the window
+
 function showModal(donor) {
-    const oldModal = $("donorModal");
-    if (oldModal) oldModal.remove();
+    $("requestDonorId").value = donor.id;
+    $("requestBloodType").value = section.dataset.type || donor.type;
+    $("requestType").textContent = donor.type;
+    $("requestName").textContent = donor.name;
+    $("requestPlace").textContent = `${donor.type} blood type · ${donor.place}`;
+    $("requestStatus").classList.toggle("ok", donor.available);
+    $("requestStatus").textContent = donor.available ? "● Available (self-reported)"
+        : donor.availableAgain ? `○ Resting after a donation · available again ${donor.availableAgain}` : "○ Not currently available";
 
-    const lastFocus = document.activeElement;
-    const modal = document.createElement("div");
-    modal.id = "donorModal";
-    modal.className = "modal-backdrop";
-
-    modal.innerHTML = `
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head">
-        <h3 id="modalTitle">Send a request</h3>
-        <button class="modal-close" type="button" aria-label="Close dialog">×</button>
-      </div>
-
-      <div class="modal-person">
-        <div class="modal-drop" aria-hidden="true">
-          <svg viewBox="0 0 40 50">
-            <defs><clipPath id="dropClip"><path d="M20 2C15 11 4 21 4 32a16 16 0 0 0 32 0C36 21 25 11 20 2Z"/></clipPath></defs>
-            <path class="drop-outline" d="M20 2C15 11 4 21 4 32a16 16 0 0 0 32 0C36 21 25 11 20 2Z"/>
-            <g clip-path="url(#dropClip)">
-              <path class="drop-fill" d="M-20 30 Q-10 26 0 30 T20 30 T40 30 T60 30 V60 H-20 Z"/>
-            </g>
-          </svg>
-          <b>${escapeHTML(donor.type)}</b>
-        </div>
-        <div>
-          <strong>${escapeHTML(donor.name)}</strong>
-          <small>${escapeHTML(donor.type)} blood type · ${escapeHTML(donor.area)}, ${escapeHTML(donor.city)}</small>
-          <small class="modal-status ${donor.available ? "ok" : ""}">${donor.available ? "● Available (self-reported)" : donor.availableAgainOn ? `○ Resting after a donation · available again ${new Date(donor.availableAgainOn + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "○ Not currently available"}</small>
-        </div>
-      </div>
-
-      <p>
-        Send a request first. The donor's phone and email appear on your Requests page after they accept.
-      </p>
-
-      <fieldset class="priority-picker">
-        <legend>How urgent is your request?</legend>
-        <div class="priority-options">
-          <label class="priority-option normal"><input type="radio" name="requestPriority" value="Normal" checked><span><b>Normal</b><small>Within a few days</small></span></label>
-          <label class="priority-option high"><input type="radio" name="requestPriority" value="High"><span><b>High</b><small>Within 24 hours</small></span></label>
-          <label class="priority-option urgent"><input type="radio" name="requestPriority" value="Urgent"><span><b>Urgent</b><small>Needed now</small></span></label>
-        </div>
-        <small class="priority-hint">Only you can set the priority. The donor will see it with your request.</small>
-      </fieldset>
-
-      <label class="request-hospital">
-        <span>Hospital for the donation</span>
-        <select id="requestHospital">
-          <option value="">Choose a hospital</option>
-          ${hospitals.map(h => `<option value="${h.id}">${escapeHTML(h.name)} · ${escapeHTML(h.city)}</option>`).join("")}
-        </select>
-      </label>
-
-      <div class="modal-warning">Contact details are shared only after the donor accepts your request.</div>
-
-      <button class="modal-action" type="button"><span>Send Request</span></button>
-    </section>`;
-
-    document.body.appendChild(modal);
+    lastFocus = document.activeElement;
+    modal.hidden = false;
     document.body.classList.add("modal-open");
-
-    const onKey = event => {
-        if (event.key === "Escape") close();
-        if (event.key === "Tab") {
-            const focusables = modal.querySelectorAll("button, input[name=requestPriority]:checked");
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        }
-    };
-
-    const close = () => {
-        modal.classList.add("closing");
-        document.removeEventListener("keydown", onKey);
-        document.body.classList.remove("modal-open");
-        const done = () => { modal.remove(); if (lastFocus) lastFocus.focus(); };
-        if (REDUCED_MOTION) done();
-        else setTimeout(done, 220);
-    };
-
-    modal.querySelector(".modal-close").addEventListener("click", close);
-
-    const action = modal.querySelector(".modal-action");
-    action.addEventListener("click", async () => {
-        if (action.classList.contains("sent")) return;
-        // Only signed-in recipients ("Need blood" accounts) can send a request.
-        const user = Api.getUser();
-        if (!Api.isLoggedIn() || !user) { showToast("Please sign in to send a request.", "info"); setTimeout(() => Api.goToLogin(), 900); return; }
-        if (user.role !== "Recipient") { showToast("Only \"Need blood\" accounts can send blood requests.", "info"); return; }
-        const priority = modal.querySelector("input[name=requestPriority]:checked")?.value || "Normal";
-        let request;
-        const hospitalId = modal.querySelector("#requestHospital").value;
-        if (!hospitalId) { showToast("Please choose the hospital where the donation will happen.", "info"); modal.querySelector("#requestHospital").focus(); return; }
-        try { request = await saveBloodRequest(donor, priority, hospitalId); }
-        catch (err) { showToast(err.message, "info"); return; }
-        action.classList.add("sent");
-        modal.querySelectorAll("input[name=requestPriority]").forEach(input => { input.disabled = true; });
-        modal.querySelector("#requestHospital").disabled = true;
-        action.querySelector("span").textContent = "Request sent ✓";
-        burstHearts(action);
-        showToast(`${priority} request #${request.id} sent to ${donor.name}`, "love");
-        setTimeout(close, 1100);
-    });
-
-    modal.addEventListener("click", event => { if (event.target === modal) close(); });
-    document.addEventListener("keydown", onKey);
     modal.querySelector(".modal-close").focus();
 }
 
-/* ==========================================
-   SAVE REQUEST
-   POST /api/requests (Controllers/Api/RequestsController.cs).
-   The request then shows on /Recipient/Requests (sender) and /Donor/Requests (donor).
-========================================== */
-
-const PRIORITIES = ["Normal", "High", "Urgent"];
-
-async function saveBloodRequest(donor, priority, hospitalId) {
-    if (!PRIORITIES.includes(priority)) priority = "Normal";
-    const neededType = filters.type || donor.type;
-    return await Api.post("/api/requests", { donorId: donor.id, bloodType: neededType, priority, hospitalId: Number(hospitalId) });
+function closeModal() {
+    modal.classList.add("closing");
+    document.body.classList.remove("modal-open");
+    setTimeout(() => {
+        modal.classList.remove("closing");
+        modal.hidden = true;
+        if (lastFocus) lastFocus.focus();
+    }, REDUCED_MOTION ? 0 : 220);
 }
+
+modal.addEventListener("click", event => {
+    if (event.target === modal || event.target.closest(".modal-close")) closeModal();
+});
+modal.addEventListener("submit", () => {
+    rememberBigMap();
+    modal.querySelector(".modal-action").classList.add("sent");
+});
+document.addEventListener("keydown", event => {
+    if (modal.hidden) return;
+    if (event.key === "Escape") closeModal();
+    if (event.key === "Tab") {                 // Tab stays inside the window
+        const items = modal.querySelectorAll("button, select, a, input[name=priority]:checked");
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+});
 
 /* Little hearts that float up from a button */
 function burstHearts(origin) {
@@ -745,9 +618,16 @@ function burstHearts(origin) {
 ========================================== */
 
 initDonorMap();
-loadHospitals();
-loadDonors().then(() => {
-    applyDistances();
-    showResults();
-    return initLocationFlow();
-});
+showResults();
+if (sessionStorage.getItem("bloodlinkBigMap")) {
+    sessionStorage.removeItem("bloodlinkBigMap");
+    setBigMap(true);
+}
+initLocationFlow();
+
+// The message from the server (after a request was sent)
+const serverMessage = document.querySelector(".toast");
+if (serverMessage) {
+    hideLater(serverMessage);
+    if (serverMessage.classList.contains("love")) burstHearts(serverMessage);
+}

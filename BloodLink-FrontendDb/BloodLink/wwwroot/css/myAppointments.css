@@ -9,10 +9,10 @@ main.page{padding-bottom:64px}   /* space under the box, so it does not touch th
 
 /* status filter */
 .my-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
-.my-filters button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 8px 0 16px;border:1.5px solid #ecdfe1;border-radius:99px;background:#fff;color:#4a556b;font:700 13.5px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
-.my-filters button:hover{border-color:#e9b3bd}
+.my-filters a{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 8px 0 16px;border:1.5px solid #ecdfe1;border-radius:99px;background:#fff;color:#4a556b;font:700 13.5px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
+.my-filters a:hover{border-color:#e9b3bd}
 .my-filters span{min-width:25px;padding:3px 7px;border-radius:99px;background:#f3eef0;font-size:12px;font-weight:800;text-align:center}
-.my-filters [aria-pressed=true]{border-color:#d3223f;background:#d3223f;color:#fff}.my-filters [aria-pressed=true] span{background:#fff;color:#b51833}
+.my-filters [aria-current]{border-color:#d3223f;background:#d3223f;color:#fff}.my-filters [aria-current] span{background:#fff;color:#b51833}
 
 .my-grid{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:22px;align-items:start}
 .my-grid[hidden],.my-empty[hidden],.my-btn[hidden]{display:none}
@@ -48,7 +48,7 @@ main.page{padding-bottom:64px}   /* space under the box, so it does not touch th
 .my-empty svg{width:52px;height:72px;fill:#fbd9df;stroke:#d3223f;stroke-width:2}
 .my-empty h2{margin:14px 0 4px;font:800 22px Manrope,sans-serif;letter-spacing:-.02em}.my-empty p{margin:0 0 22px;color:#667085}
 
-.my-btn:focus-visible,.my-filters button:focus-visible,.my-item:focus-visible{outline:3px solid #d3223f66;outline-offset:2px}
+.my-btn:focus-visible,.my-filters a:focus-visible,.my-item:focus-visible{outline:3px solid #d3223f66;outline-offset:2px}
 
 @media(max-width:1100px){.my-grid{grid-template-columns:290px minmax(0,1fr)}.my-item{display:grid;justify-content:start;gap:9px}.my-top,.my-stages,.my-rows,.my-actions{padding-left:26px;padding-right:26px}}
 /* phone: the list, then the details under it, with the stages from top to bottom */
@@ -57,7 +57,7 @@ main.page{padding-bottom:64px}   /* space under the box, so it does not touch th
 }
 @media(max-width:640px){
   .my-head{display:grid;gap:14px}
-  .my-filters{gap:7px}.my-filters button{padding:0 6px 0 13px;font-size:13px}
+  .my-filters{gap:7px}.my-filters a{padding:0 6px 0 13px;font-size:13px}
   .my-top{display:grid;gap:8px}.my-top,.my-stages,.my-rows,.my-actions{padding-left:20px;padding-right:20px}
   .my-stages{display:grid;gap:16px;padding-top:24px}.my-stages li{display:flex;align-items:center;gap:14px;max-width:none}.my-stages svg{flex:none;margin:0}
   .my-stages li:not(:last-child)::after{top:39px;left:12px;right:auto;width:3px;height:11px}

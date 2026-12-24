@@ -1,0 +1,5 @@
+@* The small message after a button ("Request accepted...").
+   The controller writes it with ShowMessage("..."), and it is shown once on the next page.
+   Put it before the scripts at the end of the page:  <partial name="_Message" /> *@
+<div class="toast @(TempData.Peek("Message") != null ? "show" : "")" id="toast" role="status">@TempData["Message"]</div>
+<script src="/js/page.js" asp-append-version="true"></script>

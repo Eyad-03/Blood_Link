@@ -19,25 +19,8 @@ namespace BloodLink.Controllers
         [HttpGet("/api/chat/unread")]
         public IActionResult Unread()
         {
-            int me = CurrentUserId;
-            var myRequestIds = db.BloodRequests
-                .Where(r => r.DonorId == me || r.RecipientId == me)
-                .Select(r => r.Id)
-                .ToList();
-
             // { "12": 3, "15": 1 }  → request id : number of new messages
-            var result = new Dictionary<string, int>();
-            foreach (int requestId in myRequestIds)
-            {
-                var state = db.ChatReadStates.FirstOrDefault(s => s.BloodRequestId == requestId && s.UserId == me);
-                DateTime lastRead = state == null ? DateTime.MinValue : state.LastReadAt;
-
-                int count = db.ChatMessages.Count(m => m.BloodRequestId == requestId
-                    && m.SenderId != null && m.SenderId != me && m.SentAt > lastRead);
-
-                if (count > 0) result[requestId.ToString()] = count;
-            }
-            return Json(result);
+            return Json(ChatRules.UnreadCounts(db, CurrentUserId));
         }
 
         [HttpGet("/api/chat/{requestId}")]

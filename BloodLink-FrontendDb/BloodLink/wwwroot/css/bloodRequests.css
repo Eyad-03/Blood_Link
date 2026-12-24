@@ -2099,6 +2099,8 @@ body {
 }
 
 .pager-btn {
+    display: grid;
+    place-items: center;
     min-width: 34px;
     height: 34px;
     padding: 0 10px;
@@ -2112,7 +2114,7 @@ body {
     transition: background .2s,color .2s,border-color .2s,transform .2s,box-shadow .2s
 }
 
-    .pager-btn:hover:not(:disabled):not(.active) {
+    .pager-btn:hover:not(.active) {
         border-color: #ee9eae;
         color: var(--red);
         transform: translateY(-2px);
@@ -2127,9 +2129,9 @@ body {
         cursor: default
     }
 
-    .pager-btn:disabled {
+    .pager-btn.off {
         opacity: .4;
-        cursor: not-allowed
+        pointer-events: none
     }
 
     .pager-btn:focus-visible {

@@ -1,5 +1,25 @@
+@model DonorRequestsViewModel
 @{
     Layout = null;
+
+    var donor = Model.Donor;
+    bool resting = donor.AvailableAgainOn != null;                       // resting after a donation
+    string restDay = $"{donor.AvailableAgainOn:d MMM yyyy}";
+    var first = Model.Waiting.FirstOrDefault();                          // the request in the big red card
+    var tabs = new (string Status, string Text, int Count)[]
+    {
+        ("Pending", "Waiting", Model.Waiting.Count),
+        ("Accepted", "Accepted", Model.Count(BloodRequestStatus.Accepted)),
+        ("Completed", "Completed", Model.Count(BloodRequestStatus.Completed)),
+        ("Declined", "Declined", Model.Count(BloodRequestStatus.Declined)),
+        ("All", "All", Model.All.Count)
+    };
+
+    string availability = resting ? $"Resting after your donation · available again on {restDay}"
+        : donor.IsAvailable ? "Available to donate" : "Not available right now";
+    string waitingText = Model.Waiting.Count == 1 ? "1 person is waiting for your answer."
+        : Model.Waiting.Count > 1 ? $"{Model.Waiting.Count} people are waiting for your answer."
+        : Model.All.Count > 0 ? "Everything is answered." : "No one has asked for your help yet.";
 }
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -14,7 +34,7 @@
   <link rel="stylesheet" href="/css/chat.css" asp-append-version="true">
   <partial name="_Language" />
 </head>
-<body class="rq-page">
+<body class="rq-page @(Model.Opened != null ? "dr-lock" : "")">
 <partial name="_CurrentUser" />
   <partial name="_Navbar" />
 
@@ -22,40 +42,178 @@
   <section class="rq-head">
     <div>
       <h1>Requests for me</h1>
-      <p id="waitingText">Loading your requests…</p>
+      <p>@waitingText</p>
     </div>
-    <div class="availability">
+    <!-- the availability switch: it sends the form as soon as it is pressed -->
+    <form class="availability @(donor.IsAvailable ? "" : "unavailable")" asp-controller="Profile" asp-action="SetAvailability" method="post">
       <span class="availability-dot"></span>
-      <div><b id="availabilityText">Available to donate</b><small>Manage your availability</small></div>
-      <label class="switch"><input type="checkbox" id="availabilityToggle" aria-labelledby="availabilityText" checked><span></span></label>
-    </div>
+      <div><b id="availabilityText">@availability</b><small>Manage your availability</small></div>
+      <label class="switch"><input type="checkbox" name="available" value="true" aria-labelledby="availabilityText" checked="@donor.IsAvailable" disabled="@resting" onchange="this.form.requestSubmit()"><span></span></label>
+    </form>
   </section>
 
-  <!-- the big red card: the first request that waits for my answer (see renderSpotlight() in donorRequests.js) -->
-  <section class="rq-spot" id="spotlight" aria-live="polite"></section>
+  <!-- The big red card: the first request that waits for my answer -->
+  @if (first != null)
+  {
+    var r = first.Request;
+    string kind = Model.Sort == "urgent" ? "Most urgent request" : Model.Sort == "newest" ? "Newest request"
+        : first.Km == null ? "Waiting for you" : "Nearest request";
+    <section class="rq-spot">
+      <p class="rq-kind"><span class="rq-tag">@r.Priority</span>@kind · @Format.Friendly(r.CreatedAt)</p>
+      <h2>@r.Recipient.FullName needs @Format.Blood(r.BloodType)</h2>
+      <dl>
+        @if (first.Km != null)
+        {
+          <div><dd>@first.Km km</dd><dt>From you</dt></div>
+        }
+        <div><dd>@Format.Units(r.Units)</dd><dt>Needed</dt></div>
+        @if (r.Hospital != null)
+        {
+          <div><dd>@r.Hospital.Name</dd><dt>Hospital</dt></div>
+        }
+        else
+        {
+          <div><dd>@(r.Location ?? r.Recipient.City ?? "Jordan")</dd><dt>Location</dt></div>
+        }
+      </dl>
+      <!-- One form, two buttons: asp-action says which action of RequestsController answers -->
+      <form class="rq-acts" method="post">
+        <button class="rq-btn" asp-controller="Requests" asp-action="Accept" asp-route-id="@r.Id">Accept request</button>
+        <button class="rq-btn glass" asp-controller="Requests" asp-action="Decline" asp-route-id="@r.Id">Decline</button>
+        <a class="rq-btn glass" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-open="@r.Id">Details</a>
+        <partial name="_NearButton" model="Model.Waiting.Count" />
+      </form>
+      <span class="rq-drop big"><svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>@Format.Blood(r.BloodType)</b></span>
+    </section>
+  }
+  else
+  {
+    <!-- Nobody is waiting: can new requests reach the donor? -->
+    <section class="rq-spot calm">
+      <h2>@(Model.All.Count > 0 ? "You're all caught up" : "No requests yet"), @donor.FullName.Split(' ')[0]</h2>
+      @if (resting)
+      {
+        <p class="rq-text">You donated recently. You can donate again from @restDay.</p>
+        <div class="rq-acts"><partial name="_NearButton" model="0" /></div>
+      }
+      else if (!donor.IsAvailable)
+      {
+        <p class="rq-text">Your availability is off, so new requests won't reach you.</p>
+        <form class="rq-acts" asp-controller="Profile" asp-action="SetAvailability" asp-route-available="true" method="post">
+          <button class="rq-btn">Turn on availability</button>
+          <partial name="_NearButton" model="0" />
+        </form>
+      }
+      else
+      {
+        <p class="rq-text">You are available to donate, so new requests can reach you.</p>
+        <div class="rq-acts"><a class="rq-btn" href="/Donor/Appointments">Book a donation</a><partial name="_NearButton" model="0" /></div>
+      }
+      @if (donor.BloodType != null)
+      {
+        <span class="rq-drop big"><svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>@Format.Blood(donor.BloodType)</b></span>
+      }
+    </section>
+  }
 
   <div class="rq-grid">
     <!-- LEFT: status tabs, sort, search and the list of requests -->
     <section class="rq-main">
-      <div class="rq-toolbar">
-        <div class="rq-tabs" id="statusTabs" role="group" aria-label="Filter by status">
-          <button type="button" data-status="Pending">Waiting <b id="cntPending">0</b></button>
-          <button type="button" data-status="Accepted">Accepted <b id="cntAccepted">0</b></button>
-          <button type="button" data-status="Completed">Completed <b id="cntCompleted">0</b></button>
-          <button type="button" data-status="Declined">Declined <b id="cntDeclined">0</b></button>
-          <button type="button" data-status="All">All <b id="cntAll">0</b></button>
+      <!-- method="get" = the filters go to the address: /Donor/Requests?status=...&sort=...&search=... -->
+      <form class="rq-toolbar" asp-action="Requests" method="get">
+        <div class="rq-tabs" role="group" aria-label="Filter by status">
+          @foreach (var tab in tabs)
+          {
+            <a asp-action="Requests" asp-route-status="@tab.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search"
+               class="@(tab.Status == Model.Status ? "active" : "")" aria-current="@(tab.Status == Model.Status ? "true" : null)">@tab.Text <b>@tab.Count</b></a>
+          }
         </div>
-        <select class="rq-sort" id="sortSelect" aria-label="Sort requests">
-          <option value="nearest">Nearest first</option>
-          <option value="urgent">Urgent first</option>
-          <option value="newest">Newest first</option>
+        <input type="hidden" name="status" value="@Model.Status">
+        <select class="rq-sort" name="sort" aria-label="Sort requests" onchange="this.form.requestSubmit()">
+          <option value="nearest" selected="@(Model.Sort == "nearest")">Nearest first</option>
+          <option value="urgent" selected="@(Model.Sort == "urgent")">Urgent first</option>
+          <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
         </select>
-        <input class="rq-search" type="search" id="searchInput" placeholder="Search name or ID" aria-label="Search name or ID">
+        <input class="rq-search" type="search" name="search" value="@Model.Search" placeholder="Search name or ID" aria-label="Search name or ID">
+      </form>
+
+      <div class="rq-list">
+        @foreach (var item in Model.Rows)
+        {
+          var r = item.Request;
+          bool waiting = r.Status == BloodRequestStatus.Pending;
+          <article class="rq-row @r.Status.ToString().ToLower() @(waiting ? "waiting" : "")">
+            <b class="rq-type">@Format.Blood(r.BloodType)</b>
+            <div class="rq-who">
+              <h3>
+                @r.Recipient.FullName
+                <span class="rq-tag @r.Status.ToString().ToLower()">@(waiting ? "Waiting" : r.Status)</span>
+                @if (waiting && r.Priority != RequestPriority.Normal)
+                {
+                  <span class="rq-tag urgent">@r.Priority</span>
+                }
+                @if (item.ShowContact)
+                {
+                  <span class="chat-badge" data-chat-badge="@r.Id" hidden></span>
+                }
+              </h3>
+              <p>@(r.Hospital?.Name ?? r.Location ?? r.Recipient.City ?? "Jordan"), @Format.Units(r.Units), @Format.Friendly(r.CreatedAt)</p>
+            </div>
+            <div class="rq-km">
+              @if (item.Km == null)
+              {
+                <span>Distance unknown</span>
+              }
+              else
+              {
+                <b>@item.Km km</b><span>from you</span>
+              }
+            </div>
+            <!-- opens the details panel: the same page with ?open=5 -->
+            <a class="rq-btn @(waiting ? "main" : "")" aria-label="@(waiting ? "Answer" : "Details of") @r.Recipient.FullName"
+               asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" asp-route-open="@r.Id">@(waiting ? "Answer" : "Details")</a>
+          </article>
+        }
       </div>
 
-      <div class="rq-list" id="requestList"></div>
-      <div class="rq-empty hidden" id="emptyState"><b id="emptyTitle"></b><p id="emptyText"></p><button type="button" class="rq-btn" id="clearFilters">Show all requests</button></div>
-      <div class="rq-pager hidden" id="pager"></div>
+      @if (Model.Rows.Count == 0)
+      {
+        <div class="rq-empty">
+          @if (!string.IsNullOrWhiteSpace(Model.Search))
+          {
+            <b>No requests match your search</b><p>Try another name or ID.</p>
+          }
+          else if (Model.Status != "All")
+          {
+            <b>Nothing in this list</b><p>Your other requests are still there.</p>
+          }
+          else
+          {
+            <b>No requests yet</b><p>When someone asks for your help, you will see it here.</p>
+          }
+          @if (Model.Status != "All" || !string.IsNullOrWhiteSpace(Model.Search))
+          {
+            <a class="rq-btn" asp-action="Requests" asp-route-sort="@Model.Sort">Show all requests</a>
+          }
+        </div>
+      }
+
+      @if (Model.TotalPages > 1)
+      {
+        int from = (Model.Page - 1) * 5 + 1;
+        <div class="rq-pager">
+          <span class="rq-pager-info">Showing @from–@(from + Model.Rows.Count - 1) of @Model.TotalRows</span>
+          <div class="rq-pager-nav">
+            <a class="rq-pager-btn @(Model.Page == 1 ? "off" : "")" aria-label="Previous page" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">‹</a>
+            @for (int p = 1; p <= Model.TotalPages; p++)
+            {
+              <a class="rq-pager-btn @(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)"
+                 asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+            }
+            <a class="rq-pager-btn @(Model.Page == Model.TotalPages ? "off" : "")" aria-label="Next page" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">›</a>
+          </div>
+        </div>
+      }
       <p class="rq-safe">Stay safe: never share verification codes or financial details, and confirm medical arrangements with a licensed facility.</p>
     </section>
 
@@ -63,36 +221,35 @@
     <aside class="rq-side">
       <h2>Your donor summary</h2>
       <div class="rq-nums">
-        <div><strong id="pendingCount">0</strong><span>Waiting</span></div>
-        <div><strong id="acceptedCount">0</strong><span>Accepted</span></div>
-        <div><strong id="completedCount">0</strong><span>Completed</span></div>
-        <div><strong id="totalCount">0</strong><span>Total</span></div>
+        <div><strong>@Model.Waiting.Count</strong><span>Waiting</span></div>
+        <div><strong>@Model.Count(BloodRequestStatus.Accepted)</strong><span>Accepted</span></div>
+        <div><strong>@Model.Count(BloodRequestStatus.Completed)</strong><span>Completed</span></div>
+        <div><strong>@Model.All.Count</strong><span>Total</span></div>
       </div>
-      <div class="rq-ready" id="readyBox"></div>
+      @if (resting)
+      {
+        // The rest is about 90 days. The bar shows how much of it is over.
+        int left = Math.Max(0, donor.AvailableAgainOn!.Value.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber);
+        int done = Math.Clamp((90 - left) * 100 / 90, 4, 100);
+        <div class="rq-ready rest"><b>@left @(left == 1 ? "day" : "days") of rest left</b><p>Available again on @restDay.</p><div class="rq-rest"><i style="width:@done%"></i></div></div>
+      }
+      else if (!donor.IsAvailable)
+      {
+        <div class="rq-ready paused"><b>Paused</b><p>New requests won't reach you.</p></div>
+      }
+      else
+      {
+        <div class="rq-ready"><b>Ready to donate</b><p>New requests will reach you.</p></div>
+      }
     </aside>
   </div>
 
-  <!-- "Requests near me" pop up: a radar and the waiting requests (filled by renderRadar() in donorRequests.js) -->
-  <dialog class="rd-pop" id="radarPop" aria-labelledby="radarTitle">
-    <div class="rd-box">
-      <div class="rd-side"><div class="rd-area" id="radarArea"></div></div>
-      <div class="rd-info">
-        <button type="button" class="rd-close" id="radarClose" aria-label="Close">×</button>
-        <h2 id="radarTitle" tabindex="-1"></h2>
-        <p id="radarText"></p>
-        <div class="rd-list" id="radarList"></div>
-        <p class="rd-note" id="radarNote"></p>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- the details panel slides in from the right when a request is opened -->
-  <div class="dr-scrim" id="drScrim"></div>
-  <aside class="dr-drawer" id="drDrawer" aria-label="Request details"></aside>
+  <partial name="_Radar" />
+  <partial name="_RequestDetails" />
   <footer><span>© 2026 BloodLink</span><span>Every Second Can Save a Life <b>♥</b></span><span>Demo data</span></footer>
 </main>
 
-<div class="toast" id="toast" role="status"></div>
+<partial name="_Message" />
 <script src="/js/api.js" asp-append-version="true"></script>
 <script src="/js/chat.js" asp-append-version="true"></script>
 <script src="/js/donorRequests.js" asp-append-version="true"></script>

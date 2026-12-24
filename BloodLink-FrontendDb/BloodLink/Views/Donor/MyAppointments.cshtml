@@ -1,5 +1,17 @@
+@model MyAppointmentsViewModel
 @{
     Layout = null;
+
+    // status in the database → the text on the page
+    var names = new Dictionary<string, string>
+    {
+        ["Pending"] = "Awaiting approval",
+        ["Approved"] = "Confirmed",
+        ["Declined"] = "Declined",
+        ["Completed"] = "Completed",
+        ["Cancelled"] = "Cancelled",
+        ["All"] = "All"
+    };
 }
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -24,24 +36,50 @@
     <a class="my-btn main" href="/Donor/Appointments">Book a donation</a>
   </div>
 
-  <!-- status filter: the page opens on "Awaiting approval" (see FILTERS in myAppointments.js) -->
-  <div class="my-filters" id="filters" role="group" aria-label="Filter by status"></div>
-
-  <div class="my-grid" id="myGrid">
-    <div class="my-list" id="myList"></div>
-    <section class="my-detail" id="myDetail" aria-label="Appointment details"></section>
+  <!-- status filter: the page opens on "Awaiting approval" -->
+  <div class="my-filters" role="group" aria-label="Filter by status">
+    @foreach (var (status, text) in names)
+    {
+      int count = status == "All" ? Model.All.Count : Model.All.Count(a => a.Status.ToString() == status);
+      <a asp-action="MyAppointments" asp-route-status="@status" aria-current="@(status == Model.Status ? "true" : null)">@text<span>@count</span></a>
+    }
   </div>
 
-  <!-- shown when the chosen status has no appointments -->
-  <div class="my-empty" id="myEmpty" hidden>
-    <svg viewBox="0 0 26 36" aria-hidden="true"><path d="M13 2C10 9 2 15 2 23a11 11 0 0 0 22 0C24 15 16 9 13 2Z"/></svg>
-    <h2 id="emptyTitle"></h2><p id="emptyText"></p>
-    <button type="button" class="my-btn" id="showAll">Show all appointments</button>
-  </div>
+  @if (Model.Selected != null)
+  {
+    <div class="my-grid">
+      <div class="my-list">
+        @foreach (var a in Model.List)
+        {
+          <a class="my-item" asp-action="MyAppointments" asp-route-status="@Model.Status" asp-route-id="@a.Id" aria-current="@(a == Model.Selected ? "true" : null)">
+            <span><b>@a.Organization.Name</b><small>@Format.ShortDay(a.ConfirmedDate ?? a.RequestedDate), @Format.Hour(a.ConfirmedTime ?? a.RequestedTime)</small></span>
+            <span class="my-pill @a.Status.ToString().ToLower()">@names[a.Status.ToString()]</span></a>
+        }
+      </div>
+      <section class="my-detail" aria-label="Appointment details">
+        <partial name="_AppointmentDetails" model="Model.Selected" />
+      </section>
+    </div>
+  }
+  else
+  {
+    <!-- the chosen status has no appointments -->
+    <div class="my-empty">
+      <svg viewBox="0 0 26 36" aria-hidden="true"><path d="M13 2C10 9 2 15 2 23a11 11 0 0 0 22 0C24 15 16 9 13 2Z"/></svg>
+      @if (Model.All.Count == 0)
+      {
+        <h2>No appointments yet</h2><p>Book your first donation. The center's reply will appear here.</p>
+      }
+      else
+      {
+        <h2>@(Model.Status == "Pending" ? "Nothing is awaiting approval" : $"No {names.GetValueOrDefault(Model.Status, "").ToLower()} appointments")</h2>
+        <p>Choose another status above to see your other appointments.</p>
+        <a class="my-btn" asp-action="MyAppointments" asp-route-status="All">Show all appointments</a>
+      }
+    </div>
+  }
 </main>
 
-<div class="toast" id="toast" role="status"></div>
-<script src="/js/api.js" asp-append-version="true"></script>
-<script src="/js/myAppointments.js" asp-append-version="true"></script>
+<partial name="_Message" />
 </body>
 </html>

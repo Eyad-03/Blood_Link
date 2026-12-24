@@ -1,0 +1,111 @@
+@* The right side of /Donor/MyAppointments: everything about one visit. *@
+@model DonationAppointment
+@{
+    var place = Model.Organization;
+    bool pending = Model.Status == AppointmentStatus.Pending;
+    bool approved = Model.Status == AppointmentStatus.Approved;
+    bool declined = Model.Status == AppointmentStatus.Declined;
+    bool completed = Model.Status == AppointmentStatus.Completed;
+    bool cancelled = Model.Status == AppointmentStatus.Cancelled;
+    bool byHospital = Model.CancelledBy == "hospital";
+
+    // The time the center confirmed, or the one the donor asked for.
+    var day = Model.ConfirmedDate ?? Model.RequestedDate;
+    var time = Model.ConfirmedTime ?? Model.RequestedTime;
+    int daysLeft = day.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber;
+
+    string title = pending ? "Waiting for the center" : approved ? "Confirmed appointment" : declined ? "Declined request"
+        : completed ? "Donation completed" : "Cancelled";
+    string dayText = $"{Format.ShortDay(day)}, {Format.Hour(time)}";
+
+    // The drops: which stages did this visit pass?  State: "done", "stop" (✕) or "" (not yet)
+    var stages = new List<(string Title, string Text, string State)>();
+    stages.Add(("Request sent", $"You asked for {Format.Hour(Model.RequestedTime)}", "done"));
+    if (pending) stages.Add(("Center is reviewing", "Waiting for its answer", ""));
+    if (approved || completed) stages.Add(("Center reviewed", "Accepted", "done"));
+    if (pending) stages.Add(("Confirmed", "", ""));
+    if (approved || completed || (cancelled && Model.ConfirmedDate != null)) stages.Add(("Confirmed", dayText, "done"));
+    if (pending) stages.Add(("Donated", "", ""));
+    if (approved) stages.Add(("Donated", "After your visit", ""));
+    if (completed) stages.Add(("Donated", "Thank you", "done"));
+    if (declined) stages.Add(("Declined", "By the center", "stop"));
+    if (cancelled) stages.Add(("Cancelled", byHospital ? "By the center" : "By you", "stop"));
+}
+<header class="my-top @Model.Status.ToString().ToLower()">
+  <div><p>@title</p><h2>@Format.LongDay(day), @Format.Hour(time)</h2><p>@place.Name, @place.City</p></div>
+  @if (approved && daysLeft >= 0)
+  {
+    <strong>@(daysLeft == 0 ? "Today" : daysLeft == 1 ? "Tomorrow" : $"In {daysLeft} days")</strong>
+  }
+</header>
+
+<ol class="my-stages">
+  @foreach (var stage in stages)
+  {
+    <li class="@stage.State">
+      <svg viewBox="0 0 26 36" aria-hidden="true">
+        <path class="shape" d="M13 2C10 9 2 15 2 23a11 11 0 0 0 22 0C24 15 16 9 13 2Z"/>
+        @if (stage.State == "done") { <path class="mark" d="m8 23 3.5 3.5L18 20"/> }
+        @if (stage.State == "stop") { <path class="mark" d="m9 19.5 8 8m0-8-8 8"/> }
+      </svg>
+      <div><b>@stage.Title</b><small>@stage.Text</small></div>
+    </li>
+  }
+</ol>
+
+<dl class="my-rows">
+  @if (pending)
+  {
+    <div><dt>What's next</dt><dd>@(daysLeft < 0 ? "This day has passed without an answer. You can cancel the request and book a new time." : "The center will accept this time, suggest another one, or decline.")</dd></div>
+  }
+  @if (!string.IsNullOrEmpty(Model.HospitalNote))
+  {
+    <div><dt>Note from the center</dt><dd>@Model.HospitalNote</dd></div>
+  }
+  @if (declined || (cancelled && byHospital))
+  {
+    <div><dt>Reason from the center</dt><dd>@(string.IsNullOrEmpty(Model.DeclineReason) ? "No reason was given." : Model.DeclineReason)</dd></div>
+  }
+  @if (completed)
+  {
+    <div><dt>Next donation</dt><dd>You can donate again from @Format.ShortDay(day.AddDays(90))</dd></div>
+  }
+  <div><dt>Place</dt><dd>@place.Name, @place.City. Open @Format.Hour(place.OpenTime) – @Format.Hour(place.CloseTime)</dd></div>
+  <div><dt>Health check</dt>
+    @if (Model.EligibilityState == EligibilityState.Review)
+    {
+      <dd>Sent for hospital review:
+        @foreach (string answer in (Model.EligibilityFlags ?? "").Split('\n'))
+        {
+          <br><span>@answer</span>
+        }
+      </dd>
+    }
+    else
+    {
+      <dd>Looks eligible</dd>
+    }
+  </div>
+  @if (!string.IsNullOrEmpty(Model.Notes))
+  {
+    <div><dt>Your note</dt><dd>@Model.Notes</dd></div>
+  }
+  <div><dt>Request number</dt><dd>@Model.Id</dd></div>
+</dl>
+
+@if (pending || approved)
+{
+  <!-- confirm() asks "are you sure?". Pressing Cancel there stops the form. -->
+  <form class="my-actions" asp-action="CancelAppointment" asp-route-id="@Model.Id" method="post"
+        data-question="Cancel your @(approved ? "appointment" : "request") at @place.Name?" onsubmit="return confirm(this.dataset.question)">
+    @if (approved)
+    {
+      <a class="my-btn main" asp-action="CalendarFile" asp-route-id="@Model.Id" download>Add to calendar</a>
+    }
+    <button class="my-btn">@(approved ? "Cancel appointment" : "Cancel request")</button>
+  </form>
+}
+@if (declined || cancelled)
+{
+  <div class="my-actions"><a class="my-btn main" asp-action="Appointments" asp-route-place="@Model.OrganizationId">@(declined ? "Book another time" : "Book again")</a></div>
+}
