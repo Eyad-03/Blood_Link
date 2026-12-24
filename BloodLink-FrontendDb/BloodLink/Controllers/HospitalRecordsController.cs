@@ -11,9 +11,9 @@ namespace BloodLink.Controllers
     {
         public HospitalRecordsController(BloodLinkDbContext db) : base(db) { }
 
-        // GET: /HospitalRecords?status=Verified&search=lina&page=2
-        // The page opens on the records that wait for Verify.
-        public IActionResult Index(string status = "Pending", string? search = null, int page = 1)
+        // GET: /HospitalRecords?status=Pending&search=lina&page=2
+        // The page opens on the verified records.
+        public IActionResult Index(string status = "Verified", string? search = null, int page = 1)
         {
             return ShowPage(status, search, page, new NewRecordViewModel());
         }
@@ -34,7 +34,7 @@ namespace BloodLink.Controllers
             var type = Format.ParseBlood(newRecord.BloodType);
             if (type == null) ModelState.AddModelError("NewRecord.BloodType", "Please choose a blood type.");
             if (newRecord.Date > Today) ModelState.AddModelError("NewRecord.Date", "The donation date can't be in the future.");
-            if (!ModelState.IsValid) return ShowPage("Pending", null, 1, newRecord);
+            if (!ModelState.IsValid) return ShowPage("Verified", null, 1, newRecord);
 
             // If the donor has a BloodLink account with this email, link it
             // (the donation counts on their profile and starts the 3-month rest).
@@ -60,7 +60,7 @@ namespace BloodLink.Controllers
             db.SaveChanges();
 
             ShowSuccess($"Donation record {record.Id} saved.");
-            return RedirectToAction("Index", new { status = "Verified" });   // the new record is already verified
+            return RedirectToAction("Index");   // the new record is already verified
         }
 
         // POST: /HospitalRecords/Verify/5   (for the records that still wait, e.g. the old ones)
@@ -86,7 +86,7 @@ namespace BloodLink.Controllers
             if (record.Status != DonationRecordStatus.Verified)
             {
                 ShowMessage("Verify this record first, then you can print it.");
-                return RedirectToAction("Index");
+                return RedirectToAction("Index", new { status = "Pending" });
             }
             return View(record);
         }

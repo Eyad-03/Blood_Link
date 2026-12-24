@@ -73,7 +73,7 @@ namespace BloodLink.Controllers
             int records = db.DonationRecords.Count(r => r.OrganizationId == id && r.Status != DonationRecordStatus.Verified);
             if (records > 0)
                 Add($"records-{records}", "✓", "blue", records == 1 ? "1 donation record to verify" : records + " donation records to verify",
-                    "Check them in Donation verification", "/HospitalRecords");
+                    "Check them in Donation verification", "/HospitalRecords?status=Pending");
 
             int halls = db.HallBookings.Count(b => b.RequestedById == CurrentUserId && b.Status == HallBookingStatus.Approved);
             if (halls > 0)

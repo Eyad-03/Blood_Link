@@ -9,8 +9,8 @@
     int foundVerified = Model.Found.Count(r => r.Status == DonationRecordStatus.Verified);
     var tabs = new (string Status, string Text, int Count)[]
     {
-        ("Pending", "Pending", Model.Found.Count - foundVerified),
         ("Verified", "Verified", foundVerified),
+        ("Pending", "Pending", Model.Found.Count - foundVerified),
         ("All", "All", Model.Found.Count)
     };
 }

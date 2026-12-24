@@ -11,7 +11,7 @@ namespace BloodLink.Models.ViewModels
         public List<DonationRecord> All { get; set; } = new();    // for the numbers
         public List<DonationRecord> Found { get; set; } = new();  // after the search (for the numbers on the tabs)
         public List<DonationRecord> Rows { get; set; } = new();   // the chosen tab and page
-        public string Status { get; set; } = "Pending";           // the tab: Pending, Verified or All
+        public string Status { get; set; } = "Verified";          // the tab: Verified, Pending or All
         public string? Search { get; set; }
 
         public int Page { get; set; } = 1;
