@@ -7,7 +7,6 @@ if (!$("pager")) {
     pagerBox.className = "pager hidden";
     $("requestList").after(pagerBox);
 }
-Api.requireLogin(["Recipient"]);
 
 /* Requests come from the server: GET /api/requests/sent (Controllers/Api/RequestsController.cs) */
 let requests = [];

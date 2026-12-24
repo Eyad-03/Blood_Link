@@ -18,6 +18,7 @@
   <partial name="_Language" />
 </head>
 <body>
+<partial name="_CurrentUser" />
 
 <div class="page-loader" id="pageLoader" aria-hidden="true">
   <div class="loader-heart"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.9 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.4.7-1.3 2.2-2.4 4.3-2.4 3.8 0 5.8 4.1 4.3 7.4C19.5 16.4 12 21 12 21z"/></svg></div>
@@ -52,7 +53,7 @@
   <div class="side-account">
     <span class="side-avatar" id="sideInitials" aria-hidden="true">BA</span>
     <div><b id="sideName">BloodLink Admin</b><small>Full access</small></div>
-    <button class="logout" id="logoutButton" type="button" data-logout aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
+    <button class="logout" id="logoutButton" type="submit" form="logoutForm" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
   </div>
 </aside>
 <div class="sidebar-backdrop" aria-hidden="true"></div>

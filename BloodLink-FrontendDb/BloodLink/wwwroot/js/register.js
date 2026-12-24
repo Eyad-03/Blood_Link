@@ -10,10 +10,8 @@
 (() => {
   'use strict';
 
-  /* ---------- Config: connect your backend here ---------- */
+  /* ---------- Config ---------- */
   const CONFIG = {
-    registerEndpoint: '/api/auth/register', // backend: Controllers/Api/AuthController.cs
-    loginUrl: '/Account/Login',  // "Continue to sign in" target
     termsUrl: '',                  // e.g. '/Home/Terms'
     privacyUrl: '',                // e.g. '/Home/Privacy'
     beatMs: 1600                   // keep in sync with --beat in register.css
@@ -232,24 +230,24 @@
   })();
 
   /* ================= 4. Form ================= */
+  // (the form is sent to AccountController.Register)
   const form = $('#registerForm');
-  if (!form) return;
+  if (!form) { showSuccess(); return; }   // the account was created: the page shows "Welcome"
 
   const els = {
     roleOptions: $('#roleOptions'),
-    roleInputs: $$('input[name="role"]'),
+    roleInputs: $$('input[name="Role"]'),
     fullName: $('#fullName'), email: $('#email'),
     password: $('#password'), confirm: $('#confirmPassword'),
     consent: $('#consent'),
-    typePicker: $('#typePicker'), typeInputs: $$('input[name="requiredBloodType"]'),
+    typePicker: $('#typePicker'), typeInputs: $$('input[name="RequiredBloodType"]'),
     requestCity: $('#requestCity'),
     institutionName: $('#institutionName'), institutionCity: $('#institutionCity'),
     button: $('#submitButton'), message: $('#formMessage'),
     strength: $('#strength'), strengthText: $('#strengthText'), rules: $('#passwordRules'),
     caps: $('#capsHint'),
     progressBar: $('#progressBar'), progressText: $('#progressText'),
-    liquid: $('#liquid'), core: $('#core'), fillValue: $('#fillValue'),
-    stage: $('#formStage'), success: $('#successView')
+    liquid: $('#liquid'), core: $('#core'), fillValue: $('#fillValue')
   };
   const panels = { requester: $('#requesterFields'), hospital: $('#hospitalFields') };
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -531,7 +529,7 @@
   }
 
   function clearMessage() {
-    if (els.message.textContent) { els.message.textContent = ''; els.message.className = 'form-message'; }
+    els.message.textContent = '';
   }
   function setLoading(on) {
     button.classList.toggle('loading', on);
@@ -539,80 +537,11 @@
     $('.button-label', button).textContent = on ? 'Creating account…' : 'Create account';
   }
 
-  async function signUp(payload) {
-    if (!CONFIG.registerEndpoint) {
-      await new Promise((r) => setTimeout(r, 1600));
-      return { demo: true };
-    }
-    const res = await fetch(CONFIG.registerEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify(payload)
-    });
-    let data = {};
-    try { data = await res.json(); } catch (_) {}
-    if (!res.ok) {
-      const err = new Error(data.message || (res.status === 409 ? 'An account with this email already exists.' : 'Something went wrong. Please try again.'));
-      err.field = data.field || (res.status === 409 ? 'email' : null);
-      throw err;
-    }
-    return data;
-  }
-
-  /* ---- success ---- */
-  const COLORS = ['#ef4444', '#b91c1c', '#fca5a5', '#f87171', '#16a34a', '#fecaca'];
-  function burst() {
-    const host = $('#burst');
-    if (!host || reduceMotion) return;
-    host.innerHTML = '';
-    for (let i = 0; i < 22; i++) {
-      const a = (Math.PI * 2 * i) / 22 + Math.random() * 0.3;
-      const d = 70 + Math.random() * 70;
-      const p = document.createElement('i');
-      p.style.setProperty('--x', (Math.cos(a) * d).toFixed(1) + 'px');
-      p.style.setProperty('--y', (Math.sin(a) * d).toFixed(1) + 'px');
-      p.style.setProperty('--r', ((a * 180) / Math.PI + 90).toFixed(0) + 'deg');
-      p.style.setProperty('--c', COLORS[i % COLORS.length]);
-      p.style.setProperty('--dl', (0.55 + Math.random() * 0.15).toFixed(2) + 's');
-      host.appendChild(p);
-    }
-  }
-  const SUCCESS_TEXT = {
-    donor: 'Thank you for choosing to help. You can complete your donor profile after signing in.',
-    requester: 'You can create and submit a blood request after signing in.',
-    hospital: 'Sign in and upload your institution documents. BloodLink will review them and then activate your hospital portal.'
-  };
-  function showSuccess(result, r, name) {
-    updateProgress(100);
-    if (els.core && !reduceMotion) restart(els.core, 'splash');
-    network.burst();
-    card.stop();
-    card.show({ title: 'Welcome to the community', meta: 'Your account is ready', badge: '✓' }, 1e9);
-
-    const first = name.split(/\s+/)[0];
-    $('#successTitle').textContent = `Welcome to BloodLink, ${first}!`;
-    $('#successText').textContent = SUCCESS_TEXT[r] || SUCCESS_TEXT.donor;
-    $('#successNote').textContent = result.demo ? 'Demo mode: set registerEndpoint in register.js to create real accounts.' : 'Taking you to your account…';
-    const cta = $('.success-cta', els.success);
-    if (cta) cta.href = result.redirect || CONFIG.loginUrl;
-
-    const reveal = () => {
-      els.stage.hidden = true;
-      els.success.hidden = false;
-      burst();
-      els.success.focus({ preventScroll: true });
-      els.success.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-    };
-    if (reduceMotion) reveal();
-    else { els.stage.classList.add('leaving'); setTimeout(reveal, 450); }
-  }
-
-  /* ---- submit ---- */
+  /* ---- submit: a quick check in the browser, then the browser sends the form.
+     AccountController.Register checks everything again. ---- */
   let busy = false;
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (busy) return;
+  form.addEventListener('submit', (e) => {
+    if (busy) { e.preventDefault(); return; }
     clearMessage();
     let first = null;
     ORDER.filter(active).forEach((k) => {
@@ -620,73 +549,49 @@
       if (!validate(k, { show: true, shake: true }) && !first) first = k;
     });
     if (first) {
+      e.preventDefault();
       const target = F[first].focus();
       target?.focus({ preventScroll: true });
       F[first].wrap().scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
       return;
     }
-
-    const r = role();
-    const name = els.fullName.value.trim();
-    const payload = { role: r, fullName: name, email: els.email.value.trim(), password: els.password.value };
-    if (r === 'requester') Object.assign(payload, { requiredBloodType: pickedType(), requestCity: els.requestCity.value });
-    if (r === 'hospital') Object.assign(payload, { institutionName: els.institutionName.value.trim(), institutionCity: els.institutionCity.value });
-
     busy = true;
     setLoading(true);
-    try {
-      const result = await signUp(payload);
-      setLoading(false);
-      // The server signs the new user in: keep the token, then open their page
-      // (hospital → /Hospital, where the verification window asks for the documents).
-      if (!result.demo && result.token && window.Api) {
-        Api.saveLogin(result.token, result.user);
-        const label = $('.success-cta .button-label', els.success);
-        if (label) label.textContent = 'Continue to my account';
-        setTimeout(() => { window.location.href = result.redirect || '/'; }, 2200);
-      }
-      showSuccess(result, r, name);
-    } catch (err) {
-      setLoading(false);
-      busy = false;
-      if (err.field && F[err.field]) {
-        const f = F[err.field];
-        f.error.textContent = err.message;
-        f.wrap().classList.add('invalid');
-        f.wrap().classList.remove('valid');
-        if (!reduceMotion) restart(f.wrap(), 'shake');
-        f.focus()?.focus();
-      } else {
-        els.message.className = 'form-message error';
-        els.message.textContent = err.message || 'Unable to create your account right now.';
-      }
-    }
   });
+  // The user came back with the browser's Back button → the button must work again.
+  window.addEventListener('pageshow', () => { busy = false; setLoading(false); });
 
   /* ---- init ---- */
   applyRole(true);
   updateStrength();
   updateProgress();
+
+  // The server found errors: red border around those boxes, and go to the first one.
+  const wrong = ORDER.filter((k) => active(k) && F[k].error.textContent);
+  wrong.forEach((k) => { touched.add(k); F[k].wrap().classList.remove('valid'); F[k].wrap().classList.add('invalid'); });
+  if (wrong.length) F[wrong[0]].wrap().scrollIntoView({ block: 'center' });
+
+  /* ================= 5. "Welcome" after the sign-up ================= */
+  function showSuccess() {
+    // fill the drop, send a wave of signals and throw some confetti
+    $('#liquid').style.transform = 'translateY(0)';
+    $('#fillValue').textContent = '100%';
+    $('#core').classList.add('is-full');
+    network.burst();
+
+    const host = $('#burst'), colors = ['#ef4444', '#b91c1c', '#fca5a5', '#f87171', '#16a34a', '#fecaca'];
+    for (let i = 0; i < 22 && !reduceMotion; i++) {
+      const a = (Math.PI * 2 * i) / 22 + Math.random() * 0.3;
+      const d = 70 + Math.random() * 70;
+      const p = document.createElement('i');
+      p.style.setProperty('--x', (Math.cos(a) * d).toFixed(1) + 'px');
+      p.style.setProperty('--y', (Math.sin(a) * d).toFixed(1) + 'px');
+      p.style.setProperty('--r', ((a * 180) / Math.PI + 90).toFixed(0) + 'deg');
+      p.style.setProperty('--c', colors[i % colors.length]);
+      p.style.setProperty('--dl', (0.55 + Math.random() * 0.15).toFixed(2) + 's');
+      host.appendChild(p);
+    }
+    // Open the user's first page (AccountController.MyPage).
+    setTimeout(() => { window.location.href = $('#successLink').href; }, 2600);
+  }
 })();
-
-
-function navigateToDonor()
-{
-  window.location.href = "/Donor/Donate"
-}
-
-
-function navigateToNeed()
-{
-  window.location.href = "/Donor/Search"
-}
-
-function navigateToHospital()
-{
-  window.location.href = "/Hospital"
-}
-
-
-
-
-

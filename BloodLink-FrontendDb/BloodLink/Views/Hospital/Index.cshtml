@@ -20,6 +20,7 @@
   <partial name="_Language" />
 </head>
 <body>
+<partial name="_CurrentUser" />
 
 <!-- Heartbeat intro loader -->
 <div class="page-loader" id="pageLoader" aria-hidden="true">
@@ -53,7 +54,7 @@
   <div class="side-account">
     <span class="side-avatar" id="sideInitials" aria-hidden="true">AH</span>
     <div><b id="sideName">Al Hayat Hospital</b><small>Medical center</small></div>
-    <button class="logout" id="logoutButton" type="button" data-logout aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
+    <button class="logout" id="logoutButton" type="submit" form="logoutForm" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
   </div>
 </aside>
 <div class="sidebar-backdrop" aria-hidden="true"></div>
@@ -499,7 +500,7 @@
       <p class="onb-hint" id="onbCount">0 of 3 documents uploaded · PDF, JPG or PNG · up to 10 MB each</p>
       <p class="onb-error" id="onbError" hidden></p>
       <div class="onb-actions">
-        <button class="secondary-button" type="button" data-logout>Sign out</button>
+        <button class="secondary-button" type="submit" form="logoutForm">Sign out</button>
         <button class="primary-button" type="button" id="onbSubmit" disabled>Send for review <span>→</span></button>
       </div>
     </div>
@@ -513,7 +514,7 @@
       </div>
       <ul class="onb-sent" id="onbSent"></ul>
       <div class="onb-actions">
-        <button class="secondary-button" type="button" data-logout>Sign out</button>
+        <button class="secondary-button" type="submit" form="logoutForm">Sign out</button>
         <button class="primary-button" type="button" id="onbRefresh">Check status</button>
       </div>
     </div>

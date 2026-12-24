@@ -8,7 +8,6 @@
    ===================================================================== */
 const $=id=>document.getElementById(id);
 const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-Api.requireLogin(["Admin"]);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=v=>{if(!v)return"—";const d=new Date(v.length===10?v+"T12:00:00":v);return isNaN(d)?esc(v):d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})};
 function timeAgo(iso){const m=Math.round((Date.now()-new Date(iso))/6e4);if(m<1)return"just now";if(m<60)return`${m}m ago`;const h=Math.round(m/60);if(h<24)return`${h}h ago`;const d=Math.round(h/24);return d<30?`${d}d ago`:fmtDate(iso)}
@@ -469,7 +468,7 @@ $("notificationButton").addEventListener("click",e=>{e.stopPropagation();$("noti
 document.addEventListener("click",e=>{if(!$("notifMenu").hidden&&(!$("notifMenu").contains(e.target)||e.target.closest("[data-open]")))closeNotifications()});
 // Esc key → close.
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNotifications()});
-// "Sign out" is handled by api.js (the button has data-logout).
+// "Sign out" sends the hidden form of Views/Shared/_CurrentUser.cshtml.
 
 function renderAll(){renderOverview();renderUsers();renderAccounts();renderBookings();renderReports()}
 

@@ -3,7 +3,7 @@
    Donor, "needs blood" and profile pages load it with <partial name="_Navbar" />.
    The other pages load it after their own header:  <script src="/js/nav.js"></script>
 
-   The signed-in user (saved by login.js / api.js in localStorage) decides
+   The signed-in user (window.currentUser, see _CurrentUser.cshtml) decides
    which links appear. To add or change a link, edit the NAV object below.
    ===================================================================== */
 (function () {
@@ -99,9 +99,7 @@
   };
 
   // ---------- 2. Who is signed in? ----------
-  let user = null;
-  try { user = JSON.parse(localStorage.getItem("bloodlinkUser") || "null"); } catch { user = null; }
-  if (!localStorage.getItem("bloodlinkToken")) user = null;
+  const user = window.currentUser || null;   // written by _CurrentUser.cshtml
   const role = user && NAV[user.role] ? user.role : "Guest";
   const nav = NAV[role];
   // The first page of the signed-in user. If the role is unknown (e.g. an old copy of this file

@@ -1,0 +1,20 @@
+@* Put it right after <body> on every page:  <partial name="_CurrentUser" />
+   1. Tells the JavaScript files who is signed in (window.currentUser, or null for a guest).
+   2. The hidden "Sign out" form. Any button can send it:  <button type="submit" form="logoutForm">Sign out</button> *@
+@using System.Security.Claims
+@if (User.Identity!.IsAuthenticated)
+{
+  <script>
+    window.currentUser = @Json.Serialize(new
+    {
+        name = User.Identity.Name,
+        email = User.FindFirstValue(ClaimTypes.Email),
+        role = User.FindFirstValue(ClaimTypes.Role)
+    });
+  </script>
+  <form id="logoutForm" asp-controller="Account" asp-action="Logout" method="post" hidden></form>
+}
+else
+{
+  <script>window.currentUser = null;</script>
+}

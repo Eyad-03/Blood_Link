@@ -4,15 +4,14 @@
    2. Living donor network (canvas) pulsing with the heartbeat
    3. Rotating "match" notification
    4. Form: validation, password toggle, caps-lock hint,
-      remember me, ripple + magnetic button, loading/success
+      remember me, ripple + magnetic button
+      (the form itself is sent to AccountController.Login)
    ========================================================== */
 (() => {
   'use strict';
 
-  /* ---------- Config: connect your backend here ---------- */
+  /* ---------- Config ---------- */
   const CONFIG = {
-    loginEndpoint: '/api/auth/login', // backend: Controllers/Api/AuthController.cs
-    redirectTo: '/',   // where to go after a successful sign-in
     resetUrl: '',                    // e.g. '/Account/ForgotPassword'
     beatMs: 1600                     // keep in sync with --beat in login.css
   };
@@ -267,7 +266,7 @@
       const input = fields[name].input;
       input.addEventListener('input', () => {
         validate(name, { show: touched.has(name) });
-        if (message.textContent) { message.textContent = ''; message.className = 'form-message'; }
+        if (message.textContent) { message.textContent = ''; }
       });
       input.addEventListener('blur', () => {
         if (fields[name].value()) { touched.add(name); validate(name); }
@@ -295,7 +294,7 @@
     /* remember me */
     try {
       const saved = localStorage.getItem(STORE_KEY);
-      if (saved) { email.value = saved; remember.checked = true; validate('email', { show: false }); }
+      if (saved && !email.value) { email.value = saved; remember.checked = true; validate('email', { show: false }); }
     } catch (_) {}
     if (finePointer) (email.value ? password : email).focus({ preventScroll: true });
 
@@ -325,70 +324,32 @@
       button.addEventListener('pointerleave', () => { button.style.setProperty('--tx', '0px'); button.style.setProperty('--ty', '0px'); });
     }
 
-    function setState(state) {
-      button.classList.toggle('loading', state === 'loading');
-      button.classList.toggle('success', state === 'success');
-      button.setAttribute('aria-busy', String(state === 'loading'));
-      label.textContent = state === 'loading' ? 'Signing in…' : state === 'success' ? 'Signed in' : 'Sign in';
+    function setLoading(on) {
+      button.classList.toggle('loading', on);
+      button.setAttribute('aria-busy', String(on));
+      label.textContent = on ? 'Signing in…' : 'Sign in';
     }
 
-    async function signIn(payload) {
-      if (!CONFIG.loginEndpoint) {
-        await new Promise((r) => setTimeout(r, 1500));
-        return { demo: true };
-      }
-      const res = await fetch(CONFIG.loginEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify(payload)
-      });
-      let data = {};
-      try { data = await res.json(); } catch (_) {}
-      if (!res.ok) {
-        throw new Error(data.message || (res.status === 401 ? 'Incorrect email or password.' : 'Something went wrong. Please try again.'));
-      }
-      return data;
-    }
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (busy) return;
+    // Quick check in the browser. When everything is fine the browser sends the form
+    // to AccountController.Login, and the server checks it again.
+    form.addEventListener('submit', (e) => {
+      if (busy) { e.preventDefault(); return; }
       touched.add('email'); touched.add('password');
       const okEmail = validate('email', { shake: true });
       const okPass = validate('password', { shake: true });
-      if (!okEmail || !okPass) { (okEmail ? password : email).focus(); return; }
+      if (!okEmail || !okPass) { e.preventDefault(); (okEmail ? password : email).focus(); return; }
 
-      busy = true;
-      message.textContent = ''; message.className = 'form-message';
-      setState('loading');
       try {
-        const result = await signIn({ email: email.value.trim(), password: password.value, remember: remember.checked });
-        try {
-          remember.checked ? localStorage.setItem(STORE_KEY, email.value.trim()) : localStorage.removeItem(STORE_KEY);
-        } catch (_) {}
-        setState('success');
-        // Keep the JWT token so every page can call the API (see api.js).
-        if (!result.demo && window.Api) Api.saveLogin(result.token, result.user);
-        if (result.demo) {
-          message.textContent = 'Demo mode: set loginEndpoint in login.js to sign in for real.';
-          setTimeout(() => { setState('idle'); busy = false; }, 2400);
-        } else {
-          message.textContent = 'Welcome back! Taking you in…';
-          // Go back to the page that asked for a login (?returnUrl=...) or to the user's home page.
-          const returnUrl = new URLSearchParams(location.search).get('returnUrl');
-          const target = returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : (result.redirect || CONFIG.redirectTo);
-          setTimeout(() => { window.location.href = target; }, 900);
-        }
-      } catch (err) {
-        setState('idle');
-        busy = false;
-        message.className = 'form-message error';
-        message.textContent = err.message || 'Unable to sign in right now.';
-        const wrap = password.closest('.input-wrap');
-        if (!reduceMotion) { wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake'); }
-        password.select();
-      }
+        remember.checked ? localStorage.setItem(STORE_KEY, email.value.trim()) : localStorage.removeItem(STORE_KEY);
+      } catch (_) {}
+      busy = true;
+      setLoading(true);
     });
+    // The user came back with the browser's Back button → the button must work again.
+    window.addEventListener('pageshow', () => { busy = false; setLoading(false); });
+
+    // The server found an error: red border around the box.
+    Object.values(fields).forEach((f) => { if (f.error.textContent) f.input.closest('.input-wrap').classList.add('invalid'); });
+    if (message.textContent.trim()) password.closest('.input-wrap').classList.add('shake');
   })();
 })();

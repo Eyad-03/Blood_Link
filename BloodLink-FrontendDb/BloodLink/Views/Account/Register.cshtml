@@ -1,5 +1,14 @@
+@model BloodLink.Models.ViewModels.RegisterViewModel
+@inject IConfiguration Config
 @{
     Layout = null;
+    string googleClientId = Config["Google:ClientId"] ?? "";   // empty = no Google button
+
+    // After a successful sign-up AccountController saves the name here → we show "Welcome" instead of the form.
+    string? newUserName = TempData["NewUserName"] as string;
+
+    string[] bloodTypes = { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Not sure" };
+    string[] cities = { "Irbid", "Amman", "Zarqa", "Aqaba", "Salt", "Madaba", "Jerash", "Ajloun", "Mafraq", "Karak", "Tafilah", "Ma'an" };
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -16,6 +25,7 @@
   <partial name="_Language" />
 </head>
 <body>
+<partial name="_CurrentUser" />
   <partial name="_LanguageButton" model='"corner"' />
   <main class="page-shell">
     <!-- ================= Visual panel ================= -->
@@ -120,6 +130,8 @@
       </div>
 
       <div class="form-content" id="formContent">
+        @if (newUserName == null)
+        {
         <div class="form-stage" id="formStage">
           <div class="form-heading">
             <span class="welcome-label reveal" style="--i:0"><span class="label-dot"></span>JOIN THE COMMUNITY</span>
@@ -131,32 +143,33 @@
             </div>
           </div>
 
-          <form id="registerForm" novalidate>
+          <form id="registerForm" asp-action="Register" method="post" novalidate>
+            <input type="hidden" name="credential" id="googleCredential" />
             <!-- Account type -->
             <fieldset class="field-group role-field reveal" style="--i:4">
               <legend>Account type <span class="required-mark">*</span></legend>
               <div class="role-options" id="roleOptions">
                 <span class="role-indicator" aria-hidden="true"></span>
-                <label class="role-option selected" for="roleDonor">
-                  <input type="radio" id="roleDonor" name="role" value="donor" checked required>
+                <label class="role-option" for="roleDonor">
+                  <input type="radio" id="roleDonor" asp-for="Role" value="donor">
                   <span class="role-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.2-8 11-8 11Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8v7m-3.5-3.5h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
                   <span class="role-copy"><strong>Blood Donor</strong><small>I want to donate blood</small></span>
                   <span class="role-radio"></span>
                 </label>
                 <label class="role-option" for="roleRequester">
-                  <input type="radio" id="roleRequester" name="role" value="requester">
+                  <input type="radio" id="roleRequester" asp-for="Role" value="requester">
                   <span class="role-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5c-2.8 4.1-6.5 7.7-6.5 11.4a6.5 6.5 0 0 0 13 0c0-3.7-3.7-7.3-6.5-11.4Z" stroke="currentColor" stroke-width="1.8"/><path d="M9 14.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
                   <span class="role-copy"><strong>Need Blood</strong><small>I'm looking for a donor</small></span>
                   <span class="role-radio"></span>
                 </label>
                 <label class="role-option" for="roleHospital">
-                  <input type="radio" id="roleHospital" name="role" value="hospital">
+                  <input type="radio" id="roleHospital" asp-for="Role" value="hospital">
                   <span class="role-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M9 7h6m-3-3v6M8 13h2m4 0h2M8 17h2m4 0h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                   <span class="role-copy"><strong>Hospital / Center</strong><small>We coordinate donations</small></span>
                   <span class="role-radio"></span>
                 </label>
               </div>
-              <small class="field-error" id="roleError"></small>
+              <span class="field-error" id="roleError" asp-validation-for="Role"></span>
             </fieldset>
 
             <!-- Requester details -->
@@ -167,28 +180,27 @@
                   <fieldset class="field-group nested-field">
                     <legend>Required blood type</legend>
                     <div class="type-picker" id="typePicker">
-                      <label><input type="radio" name="requiredBloodType" value="A+" disabled><span>A+</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="A-" disabled><span>A−</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="B+" disabled><span>B+</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="B-" disabled><span>B−</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="AB+" disabled><span>AB+</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="AB-" disabled><span>AB−</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="O+" disabled><span>O+</span></label>
-                      <label><input type="radio" name="requiredBloodType" value="O-" disabled><span>O−</span></label>
-                      <label class="type-unsure"><input type="radio" name="requiredBloodType" value="Not sure" disabled><span>Not sure</span></label>
+                      @foreach (string type in bloodTypes)
+                      {
+                        <label class="@(type == "Not sure" ? "type-unsure" : "")"><input type="radio" name="RequiredBloodType" value="@type" checked="@(Model.RequiredBloodType == type)"><span>@type.Replace("-", "−")</span></label>
+                      }
                     </div>
-                    <small class="field-error" id="bloodTypeError"></small>
+                    <span class="field-error" id="bloodTypeError" asp-validation-for="RequiredBloodType"></span>
                   </fieldset>
                   <div class="field-group nested-field">
                     <label for="requestCity">Request city</label>
                     <div class="select-wrap">
                       <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
-                      <select id="requestCity" name="requestCity" disabled>
-                        <option value="">Select city</option><option>Irbid</option><option>Amman</option><option>Zarqa</option><option>Aqaba</option><option>Salt</option><option>Madaba</option><option>Jerash</option><option>Ajloun</option><option>Mafraq</option><option>Karak</option><option>Tafilah</option><option>Ma'an</option><option>Other</option>
+                      <select id="requestCity" asp-for="RequestCity">
+                        <option value="">Select city</option>
+                        @foreach (string city in cities)
+                        {
+                          <option value="@city">@city</option>
+                        }
                       </select>
                       <svg class="select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </div>
-                    <small class="field-error" id="requestCityError"></small>
+                    <span class="field-error" id="requestCityError" asp-validation-for="RequestCity"></span>
                   </div>
                   <p class="role-hint">You can create and submit a blood request after signing in.</p>
                 </div>
@@ -204,21 +216,25 @@
                     <label for="institutionName">Hospital / blood center name</label>
                     <div class="input-wrap">
                       <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M9 7h6m-3-3v6M8 13h2m4 0h2m-6 4h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                      <input id="institutionName" name="institutionName" type="text" placeholder="Enter institution name" autocomplete="organization" disabled>
+                      <input id="institutionName" asp-for="InstitutionName" type="text" placeholder="Enter institution name" autocomplete="organization">
                       <svg class="valid-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 12.5 3.2 3.2L17 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
                     </div>
-                    <small class="field-error" id="institutionError"></small>
+                    <span class="field-error" id="institutionError" asp-validation-for="InstitutionName"></span>
                   </div>
                   <div class="field-group nested-field">
                     <label for="institutionCity">Institution city</label>
                     <div class="select-wrap">
                       <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
-                      <select id="institutionCity" name="institutionCity" disabled>
-                        <option value="">Select city</option><option>Irbid</option><option>Amman</option><option>Zarqa</option><option>Aqaba</option><option>Salt</option><option>Madaba</option><option>Jerash</option><option>Ajloun</option><option>Mafraq</option><option>Karak</option><option>Tafilah</option><option>Ma'an</option><option>Other</option>
+                      <select id="institutionCity" asp-for="InstitutionCity">
+                        <option value="">Select city</option>
+                        @foreach (string city in cities)
+                        {
+                          <option value="@city">@city</option>
+                        }
                       </select>
                       <svg class="select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </div>
-                    <small class="field-error" id="institutionCityError"></small>
+                    <span class="field-error" id="institutionCityError" asp-validation-for="InstitutionCity"></span>
                   </div>
                   <p class="role-hint"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5.5c0 4.6-3 7.7-7 9.5-4-1.8-7-4.9-7-9.5V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Institution accounts should be verified by BloodLink administration before receiving institutional permissions.</p>
                 </div>
@@ -230,27 +246,27 @@
               <label for="fullName">Full name</label>
               <div class="input-wrap">
                 <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.5-3.5 3.1-5.5 7-5.5s6.5 2 7 5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                <input id="fullName" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" minlength="2" required aria-describedby="nameError" />
+                <input id="fullName" asp-for="FullName" type="text" placeholder="Enter your full name" autocomplete="name" minlength="2" required aria-describedby="nameError" />
                 <svg class="valid-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 12.5 3.2 3.2L17 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
               </div>
-              <small class="field-error" id="nameError"></small>
+              <span class="field-error" id="nameError" asp-validation-for="FullName"></span>
             </div>
 
             <div class="field-group reveal" style="--i:6">
               <label for="email">Email address</label>
               <div class="input-wrap">
                 <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <input id="email" name="email" type="email" placeholder="you@@example.com" autocomplete="email" inputmode="email" required aria-describedby="emailError" />
+                <input id="email" asp-for="Email" type="email" placeholder="you&#64;example.com" autocomplete="email" inputmode="email" required aria-describedby="emailError" />
                 <svg class="valid-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 12.5 3.2 3.2L17 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
               </div>
-              <small class="field-error" id="emailError"></small>
+              <span class="field-error" id="emailError" asp-validation-for="Email"></span>
             </div>
 
             <div class="field-group reveal" style="--i:7">
               <label for="password">Create password</label>
               <div class="input-wrap">
                 <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                <input id="password" name="password" type="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required aria-describedby="strengthText passwordError capsHint" />
+                <input id="password" asp-for="Password" type="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required aria-describedby="strengthText passwordError capsHint" />
                 <button type="button" class="password-toggle" data-target="password" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.4 6.2-9.5 6.2S2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7"/><circle class="pupil" cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" pathLength="1"/></svg></button>
               </div>
               <div class="password-strength" id="strength" data-score="0">
@@ -264,27 +280,27 @@
                 <li data-rule="symbol"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 8.5 2.6 2.6L12 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>A symbol</li>
               </ul>
               <small class="caps-hint" id="capsHint" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4 4 12h4.5v7h7v-7H20L12 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Caps Lock is on</small>
-              <small class="field-error" id="passwordError"></small>
+              <span class="field-error" id="passwordError" asp-validation-for="Password"></span>
             </div>
 
             <div class="field-group reveal" style="--i:8">
               <label for="confirmPassword">Confirm password</label>
               <div class="input-wrap">
                 <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Re-enter your password" autocomplete="new-password" required aria-describedby="confirmError" />
+                <input id="confirmPassword" asp-for="ConfirmPassword" type="password" placeholder="Re-enter your password" autocomplete="new-password" required aria-describedby="confirmError" />
                 <svg class="valid-mark with-toggle" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 12.5 3.2 3.2L17 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
                 <button type="button" class="password-toggle" data-target="confirmPassword" aria-label="Show confirm password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.4 6.2-9.5 6.2S2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7"/><circle class="pupil" cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" pathLength="1"/></svg></button>
               </div>
-              <small class="field-error" id="confirmError"></small>
+              <span class="field-error" id="confirmError" asp-validation-for="ConfirmPassword"></span>
             </div>
 
             <div class="reveal" style="--i:9">
               <label class="consent-row">
-                <input id="consent" type="checkbox" aria-describedby="consentError" />
+                <input id="consent" asp-for="Agree" aria-describedby="consentError" />
                 <span class="custom-check"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></span>
                 <span>I agree to the <a href="#" id="termsLink">Terms of Service</a> and <a href="#" id="privacyLink">Privacy Policy</a>.</span>
               </label>
-              <small class="field-error consent-error" id="consentError"></small>
+              <span class="field-error consent-error" id="consentError" asp-validation-for="Agree"></span>
             </div>
 
             <div class="reveal" style="--i:10">
@@ -295,33 +311,52 @@
                 <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </div>
-            <div class="form-message" id="formMessage" role="status" aria-live="polite"></div>
+            <!-- errors of the whole form -->
+            <div class="form-message error" id="formMessage" role="status" aria-live="polite"><div asp-validation-summary="ModelOnly"></div></div>
           </form>
-          <!-- "Continue with Google" — shown only when Google:ClientId is set (js/google-auth.js) -->
-          <div class="google-area" id="googleArea" data-mode="register" hidden>
-            <div class="google-or"><span></span><small>or</small><span></span></div>
-            <div class="google-button" id="googleButton"></div>
-          </div>
+          <!-- "Continue with Google": google-auth.js draws the button and sends the form to data-action -->
+          @if (googleClientId != "")
+          {
+            <div class="google-area" id="googleArea" data-client-id="@googleClientId" data-action="@Url.Action("GoogleRegister")" data-text="signup_with" hidden>
+              <div class="google-or"><span></span><small>or</small><span></span></div>
+              <div class="google-button" id="googleButton"></div>
+            </div>
+          }
 
           <p class="signup-prompt reveal" style="--i:11">Already have an account? <a href="/Account/Login">Sign in <span>↗</span></a></p>
         </div>
 
-        <!-- success state -->
-        <div class="success-view" id="successView" hidden tabindex="-1">
+        }
+        else
+        {
+        <!-- the account was created. register.js opens the user's page after 2 seconds -->
+        <div class="success-view" id="successView" tabindex="-1">
           <div class="success-badge" aria-hidden="true">
             <span class="ring"></span><span class="ring"></span>
             <svg viewBox="0 0 52 52" fill="none"><circle class="success-circle" cx="26" cy="26" r="24" stroke="currentColor" stroke-width="2.5" pathLength="1"/><path class="success-check" d="m15 27 7.5 7.5L38 19" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
             <span class="burst" id="burst"></span>
           </div>
           <span class="welcome-label"><span class="label-dot"></span>YOU'RE IN</span>
-          <h2 id="successTitle">Welcome to BloodLink!</h2>
-          <p id="successText">Your account has been created. Thank you for being part of a community that cares.</p>
-          <a class="submit-button success-cta" href="/Account/Login">
+          <h2>Welcome to BloodLink, @newUserName.Split(' ')[0]!</h2>
+          @if (User.IsInRole("Hospital"))
+          {
+            <p>Upload your institution documents. BloodLink will review them and then activate your hospital portal.</p>
+          }
+          else if (User.IsInRole("Recipient"))
+          {
+            <p>You can now create and submit a blood request.</p>
+          }
+          else
+          {
+            <p>Thank you for choosing to help. You can now complete your donor profile.</p>
+          }
+          <a class="submit-button success-cta" id="successLink" asp-action="MyPage">
             <span class="button-label">Continue to my account</span>
             <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
-          <small class="success-note" id="successNote"></small>
+          <small class="success-note">Taking you to your account…</small>
         </div>
+        }
 
         <div class="form-bottom reveal" style="--i:12"><span>© 2026 BloodLink</span><span><i></i> People first. Always.</span></div>
       </div>

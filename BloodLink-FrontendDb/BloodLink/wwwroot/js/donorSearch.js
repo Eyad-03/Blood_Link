@@ -684,7 +684,7 @@ function showModal(donor) {
         if (action.classList.contains("sent")) return;
         // Only signed-in recipients ("Need blood" accounts) can send a request.
         const user = Api.getUser();
-        if (!Api.isLoggedIn() || !user) { showToast("Please sign in to send a request.", "info"); setTimeout(() => Api.requireLogin(), 900); return; }
+        if (!Api.isLoggedIn() || !user) { showToast("Please sign in to send a request.", "info"); setTimeout(() => Api.goToLogin(), 900); return; }
         if (user.role !== "Recipient") { showToast("Only \"Need blood\" accounts can send blood requests.", "info"); return; }
         const priority = modal.querySelector("input[name=requestPriority]:checked")?.value || "Normal";
         let request;

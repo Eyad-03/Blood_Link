@@ -2,7 +2,6 @@ const $=id=>document.getElementById(id);
 const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const BLOOD_TYPES=["O+","O-","A+","A-","B+","B-","AB+","AB-"];
 /* Data comes from the server (Controllers/Api/HospitalApiController.cs) — see loadDashboard() at the bottom. */
-Api.requireLogin(["Hospital"]);
 let donors=[];      // GET /api/hospital/donors
 const read=(key,fallback)=>{try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch{return fallback}};
 const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
@@ -182,7 +181,7 @@ $("menuButton").addEventListener("click",()=>{
  const opened=$("sidebar").classList.toggle("open");
  $("menuButton").setAttribute("aria-expanded",String(opened));
 });
-// "Sign out" is handled by api.js (the button has data-logout).
+// "Sign out" sends the hidden form of Views/Shared/_CurrentUser.cshtml.
 $("chartRange").addEventListener("change",()=>{
  if(!requestChart)return;const v=$("chartRange").value;
  const labels=v==="7"?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:v==="12"?["Nov","Dec","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct"]:["May","Jun","Jul","Aug","Sep","Oct"];

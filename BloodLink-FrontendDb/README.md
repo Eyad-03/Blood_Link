@@ -1,6 +1,6 @@
 # BloodLink — ASP.NET Core MVC (.NET 10)
 
-موقع BloodLink: الواجهات (Views) + قاعدة البيانات (SQL Server) + الـ Backend بـ **ASP.NET MVC فقط** وتسجيل الدخول بـ **JWT**.
+موقع BloodLink: الواجهات (Views) + قاعدة البيانات (SQL Server) + الـ Backend بـ **ASP.NET MVC فقط** وتسجيل الدخول بـ **Cookies**.
 
 ## التشغيل في Visual Studio
 
@@ -24,18 +24,19 @@
 BloodLink/
   Models/
     Entities/        جداول قاعدة البيانات (User, BloodRequest, ...)
-    Forms/           البيانات اللي بتبعتها الصفحات (LoginForm, RegisterForm, ...)
+    ViewModels/      بيانات كل صفحة تحولت للطريقة التقليدية (LoginViewModel, RegisterViewModel)
+    Forms/           البيانات اللي بيبعثها الجافاسكربت (لسا ما تحولت)
   Views/             الصفحات (.cshtml)
   Controllers/
     HomeController, AccountController, DonorController, ...   ← بترجّع الصفحات (View)
     BaseController   ← الأب لكل controllers البيانات (db + CurrentUser + Error)
-    AuthController, ProfileController, RequestsController,   ← بترجّع بيانات JSON
+    ProfileController, RequestsController,                   ← بترجّع بيانات JSON
     ChatController, DonorsController, AppointmentsController,     للجافاسكربت
     HospitalPanelController, OnboardingController,
     AdminPanelController, AdsController, HallsController,
     ReportsController, ChatbotController
   Data/              BloodLinkDbContext + Migrations + بيانات تجريبية
-  Helpers/           JwtHelper (إنشاء التوكن), Format, DonationRules, EmailSender, UploadStorage
+  Helpers/           Format, DonationRules, EmailSender, UploadStorage
   wwwroot/           css + js + images
   Program.cs
 Database/BloodLink.sql   سكربت SQL كامل لإنشاء الداتابيس (اختياري)
@@ -44,14 +45,14 @@ Database/BloodLink.sql   سكربت SQL كامل لإنشاء الداتابيس
 كل الـ controllers هي **MVC Controller عادي** (`: Controller`) — ما في `[ApiController]` ولا `ControllerBase`.
 controllers الصفحات بترجّع `View()`، و controllers البيانات بترجّع `Json(...)`.
 
-## كيف بيشتغل الـ JWT
+## كيف بيشتغل تسجيل الدخول (الطريقة التقليدية)
 
-1. صفحة الـ Login بتبعت الإيميل والباسورد لـ `POST /api/auth/login` (`AuthController.Login`).
-2. السيرفر بيتأكد من الباسورد وبيعمل **token** (`Helpers/JwtHelper.cs`) وبيرجعه.
-3. `wwwroot/js/api.js` بيحفظ التوكن في `localStorage` وبيبعته مع كل طلب:
-   `Authorization: Bearer <token>`
-4. `Program.cs` (`AddJwtBearer`) بيقرأ التوكن، فـ `[Authorize]` و `[Authorize(Roles = "Admin")]` بيشتغلوا.
-5. `CurrentUserId` في `BaseController` بيجيب رقم المستخدم من التوكن.
+1. المستخدم بيعبي الفورم في `Views/Account/Login.cshtml` وبيضغط Sign in.
+2. المتصفح بيبعث الفورم لـ `POST /Account/Login`، والـ MVC بيعبي `LoginViewModel` وبيفحص الشروط (`ModelState`).
+3. في غلط؟ `return View(form)` ← نفس الصفحة مع الأخطاء.
+4. كله صح؟ `SignIn(...)` بيعمل **Cookie** مشفّر فيه رقم المستخدم واسمه ودوره، وبعدها `RedirectToAction`.
+5. المتصفح بيبعث الـ Cookie لحاله مع كل طلب، فـ `[Authorize]` و `[Authorize(Roles = "Admin")]` بيشتغلوا.
+6. الإعدادات في `Program.cs` (`AddCookie`): صفحة الدخول، ومدة الـ Cookie (7 أيام).
 
 ## الدفع (Payment)
 
@@ -63,6 +64,6 @@ controllers الصفحات بترجّع `View()`، و controllers البيانا
 
 ## إعدادات اختيارية (appsettings.json)
 
-- `Jwt:Key` — غيّره لنص طويل وسري.
+- `Google:ClientId` — زر "Continue with Google". فاضي = الزر مخفي.
 - `Email` — عشان المستشفى يبعت إيميلات للمتبرعين (Gmail: استخدم App Password).
 - `Ollama` — للمساعد (Chatbot). إذا Ollama مش شغّال، المساعد بيقول إنه offline وباقي الموقع بيشتغل عادي.

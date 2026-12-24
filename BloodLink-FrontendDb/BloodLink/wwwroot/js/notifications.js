@@ -174,14 +174,12 @@
   // =====================================================================
   //   Donor and Recipient: add the bell to the top bar and fill it.
   // =====================================================================
-  let user = null;
-  try { user = JSON.parse(localStorage.getItem("bloodlinkUser") || "null"); } catch { }
-  const token = localStorage.getItem("bloodlinkToken");
-  if (!user || !token || (user.role !== "Donor" && user.role !== "Recipient")) return;
+  const user = window.currentUser;
+  if (!user || (user.role !== "Donor" && user.role !== "Recipient")) return;
 
   // Small GET helper (api.js may not be loaded yet when this file runs).
   async function get(url) {
-    const res = await fetch(url, { headers: { Accept: "application/json", Authorization: "Bearer " + token } });
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     return res.json();
   }

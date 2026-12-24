@@ -7,7 +7,6 @@
    /Donor/MyAppointments?id=12 opens appointment 12 (used by the notifications).
    ===================================================================== */
 const $ = id => document.getElementById(id);
-Api.requireLogin(["Donor"]);
 const WAIT_DAYS = 90;   // rest after a donation (the server uses the same rule)
 
 let all = [];             // my appointments, newest request first

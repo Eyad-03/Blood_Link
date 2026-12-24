@@ -14,7 +14,7 @@ namespace BloodLink.Helpers
     //      The browser also gets a table / bar chart ("blocks") so the user can see and download the data.
     // So the numbers always come from the database. The model never invents them.
     //
-    // SECURITY: the hospital id and the role come from the logged-in user (the JWT), NEVER from the model.
+    // SECURITY: the hospital id and the role come from the signed-in user (the cookie), NEVER from the model.
     // A hospital tool can only read its own hospital. Admin tools exist only for the Admin role.
     public class AssistantTools
     {

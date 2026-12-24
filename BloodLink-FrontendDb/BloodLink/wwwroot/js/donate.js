@@ -11,7 +11,6 @@
    ===================================================================== */
 document.addEventListener("DOMContentLoaded", () => {
     const $ = id => document.getElementById(id);
-    Api.requireLogin(["Donor"]);
 
     const form = $("donorForm");
     const gpsButton = $("useLocation");

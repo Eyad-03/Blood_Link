@@ -3,7 +3,6 @@
 
   /* ---------- helpers ---------- */
   var $ = function (id) { return document.getElementById(id); };
-  Api.requireLogin();
 
   // The donations part (card, sidebar link, hero chips) is only for donors.
   // For other roles (e.g. Recipient) the class "not-donor" hides everything marked data-donor-only (profile.css).

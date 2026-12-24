@@ -7,7 +7,6 @@
      GET /api/facilities, GET /api/profile, POST /api/appointments
    ===================================================================== */
 const $ = id => document.getElementById(id);
-Api.requireLogin(["Donor"]);
 const DRAFT_KEY = "bloodlinkDonorProfileDraft";
 const MIN_WEIGHT = 50, MIN_AGE = 18, MAX_AGE = 65, BOOK_AHEAD_DAYS = 60;
 const WAIT_DAYS = 90;   // ~3 months rest after a donation (the server uses the same rule)

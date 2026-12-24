@@ -1,5 +1,4 @@
 const $ = id => document.getElementById(id);
-Api.requireLogin(["Donor"]);
 
 /* Requests come from the server: GET /api/requests/received (Controllers/RequestsController.cs) */
 let requests = [];

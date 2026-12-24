@@ -20,7 +20,6 @@
    ===================================================================== */
 const $ = id => document.getElementById(id);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-Api.requireLogin(["ConferenceSupervisor"]);
 
 /* ---------------- Small helpers ---------------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -588,7 +587,7 @@ $("clearBookingFilter").addEventListener("click", () => { statusFilter = ""; ren
 $("bookingSearch").addEventListener("input", renderRequests);
 $("venueSearch").addEventListener("input", renderVenues);
 $("menuButton").addEventListener("click", () => { const o = $("sidebar").classList.toggle("open"); $("menuButton").setAttribute("aria-expanded", String(o)); });
-// "Sign out" is handled by api.js (the button has data-logout).
+// "Sign out" sends the hidden form of Views/Shared/_CurrentUser.cshtml.
 
 function renderAll() { renderOverview(); renderRequests(); renderSchedule(); renderVenues(); renderHalls(); }
 

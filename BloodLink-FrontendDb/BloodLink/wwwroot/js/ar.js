@@ -2147,7 +2147,7 @@ window.AR = {
   "Sign in and upload your institution documents. BloodLink will review them and then activate your hospital portal.": "سجّل الدخول وارفع مستندات مؤسستك. سيراجعها فريق BloodLink ثم يفعّل بوابة المستشفى.",
   "Welcome to the community": "أهلًا بك في المجتمع",
   "Your account is ready": "حسابك جاهز",
-  "Welcome to BloodLink, {0}!": "أهلًا بك في BloodLink، {0}!",
+  "Welcome to BloodLink, {0}!": "أهلًا بك يا {0} في BloodLink!",
   "Taking you to your account…": "جارٍ نقلك إلى حسابك…",
   "Unable to create your account right now.": "تعذر إنشاء حسابك حاليًا.",
 
@@ -2578,4 +2578,7 @@ window.AR = {
   "Please write a message.": "اكتب رسالة.",
   "The message is too long.": "الرسالة طويلة جدًا.",
   "{0#} of {1#} donations. {2#} more and we will email you a certificate.": "{0} من {1} تبرعات. بقي {2} وسنرسل لك شهادة بالبريد الإلكتروني.",
+  "Upload your institution documents. BloodLink will review them and then activate your hospital portal.": "ارفع وثائق مؤسستك، وسيراجعها فريق BloodLink ثم يفعّل بوابة المستشفى.",
+  "You can now create and submit a blood request.": "يمكنك الآن إنشاء طلب دم وإرساله.",
+  "Thank you for choosing to help. You can now complete your donor profile.": "شكرًا لاختيارك المساعدة. يمكنك الآن إكمال ملفك كمتبرع.",
 };

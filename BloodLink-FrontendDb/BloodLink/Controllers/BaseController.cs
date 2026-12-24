@@ -8,7 +8,7 @@ namespace BloodLink.Controllers
     // Every controller that sends data to the JavaScript pages inherits from this class.
     // It is a normal MVC Controller. It gives:
     //   db              → the database
-    //   CurrentUserId   → the id of the signed-in user (read from the JWT token)
+    //   CurrentUserId   → the id of the signed-in user (read from the sign-in cookie)
     //   CurrentUser()   → the signed-in user from the database
     //   Error(...)      → an error answer: { "message": "..." } with a status code
     public abstract class BaseController : Controller
@@ -20,7 +20,7 @@ namespace BloodLink.Controllers
             this.db = db;
         }
 
-        // The user id saved inside the JWT token (0 when nobody is signed in).
+        // The user id saved inside the sign-in cookie (0 when nobody is signed in).
         protected int CurrentUserId
         {
             get
