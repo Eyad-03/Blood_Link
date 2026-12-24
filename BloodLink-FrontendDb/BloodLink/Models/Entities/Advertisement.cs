@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BloodLink.Models.Entities
 {
-    // Paid ad posted by a hospital and shown on the public Ads page (ads-data.js).
+    // Paid ad posted by a hospital and shown on the public Ads page (/Home/Ads).
     // Status (Scheduled / Active / Expired / Stopped) is calculated from the dates and IsCancelled.
     public class Advertisement
     {

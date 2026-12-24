@@ -1,5 +1,7 @@
+@model HomeViewModel
 @{
     Layout = null;
+    bool signedIn = User.Identity!.IsAuthenticated;
 }
 <!doctype html>
 <html lang="en">
@@ -33,12 +35,33 @@
       <a href="#venues" data-target="venues">Venues</a>
       <a href="/Home/Ads">Announcements</a>
       <a href="#about" data-target="about">About us</a>
-      <div class="nav-mobile-actions"><partial name="_LanguageButton" /><a href="/Account/Login" class="login-link">Log in</a><a href="/Account/Register" class="nav-cta">Sign up <span>→</span></a></div>
+      <div class="nav-mobile-actions">
+        <partial name="_LanguageButton" model='""' />
+        @if (signedIn)
+        {
+          <button type="submit" form="logoutForm" class="login-link">Sign out</button>
+          <a href="/Account/MyPage" class="nav-cta">My dashboard <span>→</span></a>
+        }
+        else
+        {
+          <a href="/Account/Login" class="login-link">Log in</a>
+          <a href="/Account/Register" class="nav-cta">Sign up <span>→</span></a>
+        }
+      </div>
     </nav>
-    <!-- Not signed in: "Log in" + "Sign up".  Signed in: nav.js replaces both with "My dashboard". -->
-    <div class="nav-actions"><partial name="_LanguageButton" /><a href="/Account/Login" class="login-link nav-login">Log in</a><a href="/Account/Register" class="nav-cta" data-magnetic>Sign up <span>→</span></a></div>
+    <div class="nav-actions">
+      <partial name="_LanguageButton" model='""' />
+      @if (signedIn)
+      {
+        <a href="/Account/MyPage" class="nav-cta" data-magnetic>My dashboard <span>→</span></a>
+      }
+      else
+      {
+        <a href="/Account/Login" class="login-link nav-login">Log in</a>
+        <a href="/Account/Register" class="nav-cta" data-magnetic>Sign up <span>→</span></a>
+      }
+    </div>
   </header>
-  <script src="/js/nav.js" asp-append-version="true"></script>
 
   <main id="main">
     <!-- ================= HERO ================= -->
@@ -328,33 +351,56 @@
             <p class="lead">Blood drives, free screening days and consultation campaigns from verified hospitals.</p>
           </div>
           <div class="news-head-side">
-            <span class="news-count" id="newsCount" hidden></span>
+            @if (Model.EventsCount > 0)
+            {
+              <span class="news-count">@Model.EventsCount upcoming</span>
+            }
             <a class="button button-secondary" href="/Home/Ads">View all announcements <span aria-hidden="true">→</span></a>
           </div>
         </div>
 
-        <div class="news-grid reveal-section" id="newsGrid">
-          <a class="news-card" href="/Home/Ads" data-spotlight>
-            <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3.2-6 7.3-6 11a6 6 0 0 0 12 0c0-3.7-4-7.8-6-11Z"/></svg></span></div>
-            <span class="news-cat">Blood drives</span>
-            <h3>Donation campaigns</h3>
-            <p>Hospitals and blood banks announce donation days and where they're held.</p>
-            <div class="news-foot"><span>See upcoming dates</span><span class="go" aria-hidden="true">↗</span></div>
-          </a>
-          <a class="news-card" href="/Home/Ads" data-spotlight>
-            <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 4 10 2-5h5"/></svg></span></div>
-            <span class="news-cat">Free screenings</span>
-            <h3>Check-up days</h3>
-            <p>Screening campaigns open to the public, often free of charge.</p>
-            <div class="news-foot"><span>Browse screenings</span><span class="go" aria-hidden="true">↗</span></div>
-          </a>
-          <a class="news-card" href="/Home/Ads" data-spotlight>
-            <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></svg></span></div>
-            <span class="news-cat">Consultation days</span>
-            <h3>Meet a specialist</h3>
-            <p>Specialist consultations by department, with booking details for each.</p>
-            <div class="news-foot"><span>Find a department</span><span class="go" aria-hidden="true">↗</span></div>
-          </a>
+        <div class="news-grid reveal-section">
+          @foreach (var ad in Model.Events)
+          {
+            <a class="news-card" href="/Home/Ads?open=@ad.Id" data-spotlight>
+              <div class="news-top">
+                <span class="news-date"><b>@ad.EventDate.Day</b><span>@ad.EventDate.ToString("MMM")</span></span>
+                @if (ad.Badge != null)
+                {
+                  <span class="news-badge">@ad.Badge</span>
+                }
+              </div>
+              <span class="news-cat">@ad.Category@(ad.Plan == AdPlan.Basic ? "" : " · Sponsored")</span>
+              <h3>@ad.Title</h3>
+              <p>@ad.Organization.Name · @ad.Department</p>
+              <div class="news-foot"><span>@AdRules.Times(ad)</span><span class="go" aria-hidden="true">↗</span></div>
+            </a>
+          }
+          @if (Model.Events.Count == 0)
+          {
+            <!-- No events now: 3 cards about the kinds of events -->
+              <a class="news-card" href="/Home/Ads" data-spotlight>
+                <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3.2-6 7.3-6 11a6 6 0 0 0 12 0c0-3.7-4-7.8-6-11Z"/></svg></span></div>
+                <span class="news-cat">Blood drives</span>
+                <h3>Donation campaigns</h3>
+                <p>Hospitals and blood banks announce donation days and where they're held.</p>
+                <div class="news-foot"><span>See upcoming dates</span><span class="go" aria-hidden="true">↗</span></div>
+              </a>
+              <a class="news-card" href="/Home/Ads" data-spotlight>
+                <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 4 10 2-5h5"/></svg></span></div>
+                <span class="news-cat">Free screenings</span>
+                <h3>Check-up days</h3>
+                <p>Screening campaigns open to the public, often free of charge.</p>
+                <div class="news-foot"><span>Browse screenings</span><span class="go" aria-hidden="true">↗</span></div>
+              </a>
+              <a class="news-card" href="/Home/Ads" data-spotlight>
+                <div class="news-top"><span class="news-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></svg></span></div>
+                <span class="news-cat">Consultation days</span>
+                <h3>Meet a specialist</h3>
+                <p>Specialist consultations by department, with booking details for each.</p>
+                <div class="news-foot"><span>Find a department</span><span class="go" aria-hidden="true">↗</span></div>
+              </a>
+          }
         </div>
         <p class="news-note">Sponsored listings are marked. Always confirm details with the hospital before visiting.</p>
       </div>
@@ -405,8 +451,6 @@
     <small class="copyright">© 2026 BloodLink. Demo project.</small>
   </footer>
 
-  <script src="/js/api.js" asp-append-version="true" defer></script>
-  <script src="/js/ads-data.js" asp-append-version="true" defer></script>
   <script src="/js/home.js" asp-append-version="true" defer></script>
 </body>
 </html>

@@ -1,5 +1,25 @@
+@model ReportViewModel
 @{
     Layout = null;
+    var sent = Model.Sent;   // the saved report (null = show the form)
+
+    // The categories and their drawings
+    var categories = new Dictionary<string, string>
+    {
+        ["Technical issue"] = "<rect x='7' y='7' width='10' height='13' rx='5'/><path d='M12 11v9M7 13H3M21 13h-4M7 17l-3 2M17 17l3 2M9 7l-2-3M15 7l2-3'/>",
+        ["Donor complaint"] = "<circle cx='12' cy='8' r='4'/><path d='M4 21c1-4 4-6 8-6s7 2 8 6'/>",
+        ["Inappropriate content"] = "<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>",
+        ["Booking issue"] = "<rect x='3.5' y='5' width='17' height='15' rx='3'/><path d='M3.5 10h17M8 3v4M16 3v4'/>",
+        ["Hospital issue"] = "<path d='M4 21V8l8-5 8 5v13'/><path d='M9 21v-6h6v6M10 10h4M12 8v4'/>",
+        ["Data correction"] = "<path d='M4 20h4L19 9l-4-4L4 16z'/><path d='M13.5 6.5l4 4'/>",
+    };
+    // The urgency: the value, the colour in report.css, and a short explanation
+    var priorities = new[]
+    {
+        (Value: ReportPriority.Low, Color: "low", Text: "It can wait"),
+        (Value: ReportPriority.Medium, Color: "mid", Text: "It affects my use"),
+        (Value: ReportPriority.High, Color: "high", Text: "Safety or fraud")
+    };
 }
 <!doctype html>
 <html lang="en">
@@ -17,9 +37,9 @@
 <partial name="_CurrentUser" />
   <partial name="_LanguageButton" model='"corner"' />
 
-<div class="rp-page" id="page">
+<div class="rp-page @(sent != null ? "is-sent" : "")">
 
-  <!-- Left: headline + live specimen ticket -->
+  <!-- Left: the title and a ticket. report.js writes on the ticket while the visitor fills the form. -->
   <aside class="rp-side">
     <a class="rp-brand" href="/">
       <span class="rp-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0013 0C18.5 9.7 12 2.5 12 2.5z"/></svg></span>
@@ -32,31 +52,31 @@
     </div>
 
     <div class="rp-stage">
-      <article class="rp-ticket" id="ticket" data-prio="medium" aria-label="Live preview of your report">
+      <article class="rp-ticket @(sent != null ? "sent" : "")" id="ticket" data-prio="@((sent?.Priority ?? Model.Priority).ToString().ToLower())" aria-label="Live preview of your report">
         <header class="tk-cap">
           <svg class="tk-cap-art" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="ridge" cx="20" cy="20" r="14.5"/><circle class="hub" cx="20" cy="20" r="8"/></svg>
-          <span id="tkPrio">Medium priority</span>
+          <span id="tkPrio">@(sent?.Priority ?? Model.Priority) priority</span>
         </header>
         <div class="tk-body">
-          <div class="tk-id"><small>Reference</small><b id="tkId">RP-0000</b></div>
+          <div class="tk-id"><small>Reference</small><b id="tkId">RP-@(sent?.Id.ToString() ?? "NEW")</b></div>
           <dl class="tk-fields">
-            <div><dt>From</dt><dd id="tkFrom" data-empty="Your name and role"></dd></div>
-            <div><dt>Category</dt><dd id="tkCat" data-empty="Pick a category"></dd></div>
-            <div><dt>About</dt><dd id="tkAbout" data-empty="What it concerns"></dd></div>
+            <div><dt>From</dt><dd id="tkFrom" data-empty="Your name and role">@(sent == null ? "" : sent.FromName + ", " + sent.ReporterRole)</dd></div>
+            <div><dt>Category</dt><dd id="tkCat" data-empty="Pick a category">@sent?.Category</dd></div>
+            <div><dt>About</dt><dd id="tkAbout" data-empty="What it concerns">@sent?.Related</dd></div>
           </dl>
-          <h3 class="tk-title" id="tkTitle" data-empty="Your title appears here"></h3>
-          <p class="tk-text" id="tkText" data-empty="What you write below shows up on this ticket as you type."></p>
+          <h3 class="tk-title" id="tkTitle" data-empty="Your title appears here">@sent?.Title</h3>
+          <p class="tk-text" id="tkText" data-empty="What you write below shows up on this ticket as you type.">@sent?.Body</p>
         </div>
         <footer class="tk-foot">
           <svg class="tk-code" id="tkCode" aria-hidden="true" preserveAspectRatio="none"></svg>
-          <span class="tk-status" id="tkStatus">Not sent yet</span>
+          <span class="tk-status">@(sent == null ? "Not sent yet" : "Received " + sent.CreatedAt.ToLocalTime().ToString("d MMM yyyy 'at' h:mm tt"))</span>
         </footer>
         <div class="tk-stamp" aria-hidden="true">Received</div>
       </article>
     </div>
   </aside>
 
-  <!-- Right: the form -->
+  <!-- Right: the form, or "Report sent" -->
   <main class="rp-main">
     <div class="rp-inner">
       <a class="rp-back" href="/">
@@ -64,135 +84,132 @@
         Back to home
       </a>
 
-      <form id="reportForm" class="rp-form" novalidate>
-
-        <section class="rp-sec">
-          <h2>About you</h2>
-          <div class="row2">
-            <div class="fld" data-field="from">
-              <label class="lbl" for="from">Your name</label>
-              <input class="inp" id="from" name="from" maxlength="60" autocomplete="name" placeholder="Hala Mahmoud" aria-describedby="err-from">
-              <p class="fld-err" id="err-from" hidden></p>
-            </div>
-            <div class="fld" data-field="email">
-              <label class="lbl" for="email">Email <span class="opt">for our reply</span></label>
-              <input class="inp" id="email" name="email" type="email" maxlength="80" autocomplete="email" placeholder="you@@example.com" aria-describedby="err-email">
-              <p class="fld-err" id="err-email" hidden></p>
-            </div>
+      @if (sent != null)
+      {
+        <section class="rp-done" role="status">
+          <div class="done-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <h2>Report sent</h2>
+          <p>The administrators will review it. Keep your reference number in case you need to follow up.</p>
+          <div class="done-ref">
+            <span id="doneId">RP-@sent.Id</span>
+            <button type="button" id="copyId"><span>Copy reference</span></button>
           </div>
-          <fieldset class="fld grp" data-field="role">
-            <legend class="lbl">I am a</legend>
-            <div class="seg">
-              <label><input class="sr" type="radio" name="role" value="Donor"><span>Donor</span></label>
-              <label><input class="sr" type="radio" name="role" value="Hospital"><span>Hospital</span></label>
-              <label><input class="sr" type="radio" name="role" value="Organization"><span>Organization</span></label>
-              <label><input class="sr" type="radio" name="role" value="Other"><span>Other</span></label>
-            </div>
-            <p class="fld-err" id="err-role" hidden></p>
-          </fieldset>
-        </section>
-
-        <section class="rp-sec">
-          <h2>What happened</h2>
-          <fieldset class="fld grp" data-field="category">
-            <legend class="lbl">Closest category</legend>
-            <div class="cat-grid">
-              <label class="cat"><input class="sr" type="radio" name="category" value="Technical issue"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M7 13H3M21 13h-4M7 17l-3 2M17 17l3 2M9 7l-2-3M15 7l2-3"/></svg></span><span class="cat-name">Technical issue</span></label>
-              <label class="cat"><input class="sr" type="radio" name="category" value="Donor complaint"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span class="cat-name">Donor complaint</span></label>
-              <label class="cat"><input class="sr" type="radio" name="category" value="Inappropriate content"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span><span class="cat-name">Inappropriate content</span></label>
-              <label class="cat"><input class="sr" type="radio" name="category" value="Booking issue"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="cat-name">Booking issue</span></label>
-              <label class="cat"><input class="sr" type="radio" name="category" value="Hospital issue"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg></span><span class="cat-name">Hospital issue</span></label>
-              <label class="cat"><input class="sr" type="radio" name="category" value="Data correction"><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="cat-name">Data correction</span></label>
-            </div>
-            <p class="fld-err" id="err-category" hidden></p>
-          </fieldset>
-
-          <div class="fld" data-field="related">
-            <label class="lbl" for="related">What is it about? <span class="opt">a hospital, hall, page or profile</span></label>
-            <input class="inp" id="related" name="related" maxlength="80" placeholder="Zaha Cultural Center" aria-describedby="err-related">
-            <p class="fld-err" id="err-related" hidden></p>
-          </div>
-
-          <div class="fld" data-field="title">
-            <label class="lbl" for="title">Title</label>
-            <input class="inp" id="title" name="title" maxlength="90" placeholder="The hall page shows the wrong capacity" aria-describedby="err-title">
-            <p class="fld-err" id="err-title" hidden></p>
-          </div>
-
-          <div class="fld" data-field="body">
-            <label class="lbl" for="body">Details</label>
-            <textarea class="inp" id="body" name="body" rows="6" maxlength="1000" placeholder="What happened, when, and what you expected to see." aria-describedby="err-body"></textarea>
-            <div class="body-foot">
-              <p class="fld-err" id="err-body" hidden></p>
-              <span class="count"><span id="descCount">0</span>/1000</span>
-            </div>
+          <div class="done-actions">
+            <a class="btn-primary" href="/">Back to home</a>
+            <a class="btn-ghost" href="/Home/Report">Send another report</a>
           </div>
         </section>
+      }
+      else
+      {
+        <form id="reportForm" class="rp-form" asp-action="Report" method="post" enctype="multipart/form-data">
 
-        <section class="rp-sec">
-          <h2>How urgent is it?</h2>
-          <fieldset class="fld grp" data-field="priority">
-            <legend class="sr">Urgency</legend>
-            <div class="caps">
-              <label class="cap-opt" style="--c:var(--low)">
-                <input class="sr" type="radio" name="priority" value="low">
-                <svg class="cap-art" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="ridge" cx="20" cy="20" r="14.5"/><circle class="hub" cx="20" cy="20" r="8"/></svg>
-                <span class="cap-txt"><b>Low</b><small>It can wait</small></span>
-              </label>
-              <label class="cap-opt" style="--c:var(--mid)">
-                <input class="sr" type="radio" name="priority" value="medium" checked>
-                <svg class="cap-art" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="ridge" cx="20" cy="20" r="14.5"/><circle class="hub" cx="20" cy="20" r="8"/></svg>
-                <span class="cap-txt"><b>Medium</b><small>It affects my use</small></span>
-              </label>
-              <label class="cap-opt" style="--c:var(--high)">
-                <input class="sr" type="radio" name="priority" value="high">
-                <svg class="cap-art" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="ridge" cx="20" cy="20" r="14.5"/><circle class="hub" cx="20" cy="20" r="8"/></svg>
-                <span class="cap-txt"><b>High</b><small>Safety or fraud</small></span>
-              </label>
+          <section class="rp-sec">
+            <h2>About you</h2>
+            <div class="row2">
+              <div class="fld">
+                <label class="lbl" asp-for="Name">Your name</label>
+                <input class="inp" asp-for="Name" required maxlength="60" autocomplete="name" placeholder="Hala Mahmoud" aria-describedby="err-from">
+                <span class="fld-err" id="err-from" asp-validation-for="Name"></span>
+              </div>
+              <div class="fld">
+                <label class="lbl" asp-for="Email">Email <span class="opt">for our reply</span></label>
+                <input class="inp" asp-for="Email" type="email" required maxlength="80" pattern="@(@"[^\s@]+@[^\s@]+\.[^\s@]+")" autocomplete="email" placeholder="@("you@example.com")" aria-describedby="err-email">
+                <span class="fld-err" id="err-email" asp-validation-for="Email"></span>
+              </div>
             </div>
-          </fieldset>
-        </section>
+            <fieldset class="fld grp">
+              <legend class="lbl">I am a</legend>
+              <div class="seg">
+                @foreach (string role in ReportViewModel.Roles)
+                {
+                  <label><input class="sr" type="radio" name="Role" value="@role" checked="@(role == Model.Role)" required><span>@role</span></label>
+                }
+              </div>
+              <span class="fld-err" asp-validation-for="Role"></span>
+            </fieldset>
+          </section>
 
-        <section class="rp-sec">
-          <h2>Attachments <span class="opt">optional</span></h2>
-          <label class="drop" id="dropzone" for="fileInput">
-            <input class="sr" id="fileInput" type="file" multiple accept="image/*,.pdf,.mp4,.doc,.docx">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-            <span><b>Choose files</b> or drop them here</span>
-            <small>Screenshots, PDF, video or Word. Up to 5 files. Max 10 MB per file.</small>
-          </label>
-          <ul class="chips" id="fileList"></ul>
-          <p class="file-msg" id="fileMsg" role="status"></p>
-        </section>
+          <section class="rp-sec">
+            <h2>What happened</h2>
+            <fieldset class="fld grp">
+              <legend class="lbl">Closest category</legend>
+              <div class="cat-grid">
+                @foreach (var (name, drawing) in categories)
+                {
+                  <label class="cat"><input class="sr" type="radio" name="Category" value="@name" checked="@(name == Model.Category)" required><span class="cat-ic"><svg viewBox="0 0 24 24" aria-hidden="true">@Html.Raw(drawing)</svg></span><span class="cat-name">@name</span></label>
+                }
+              </div>
+              <span class="fld-err" asp-validation-for="Category"></span>
+            </fieldset>
 
-        <div class="rp-submit">
-          <p class="rp-form-error" id="formError" role="alert" hidden>Check the highlighted fields and try again.</p>
-          <div class="rp-submit-row">
-            <button class="btn-primary" type="submit">Send report</button>
-            <p>Only BloodLink administrators can read your report.</p>
+            <div class="fld">
+              <label class="lbl" asp-for="Related">What is it about? <span class="opt">a hospital, hall, page or profile</span></label>
+              <input class="inp" asp-for="Related" required maxlength="80" placeholder="Zaha Cultural Center" aria-describedby="err-related">
+              <span class="fld-err" id="err-related" asp-validation-for="Related"></span>
+            </div>
+
+            <div class="fld">
+              <label class="lbl" asp-for="Title">Title</label>
+              <input class="inp" asp-for="Title" required maxlength="90" placeholder="The hall page shows the wrong capacity" aria-describedby="err-title">
+              <span class="fld-err" id="err-title" asp-validation-for="Title"></span>
+            </div>
+
+            <div class="fld">
+              <label class="lbl" asp-for="Body">Details</label>
+              <textarea class="inp" asp-for="Body" rows="6" required minlength="20" maxlength="1000" placeholder="What happened, when, and what you expected to see." aria-describedby="err-body"></textarea>
+              <div class="body-foot">
+                <span class="fld-err" id="err-body" asp-validation-for="Body"></span>
+                <span class="count"><span id="descCount">0</span>/1000</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="rp-sec">
+            <h2>How urgent is it?</h2>
+            <fieldset class="fld grp">
+              <legend class="sr">Urgency</legend>
+              <div class="caps">
+                @foreach (var p in priorities)
+                {
+                  <label class="cap-opt" style="--c:var(--@p.Color)">
+                    <input class="sr" type="radio" name="Priority" value="@p.Value" checked="@(p.Value == Model.Priority)">
+                    <svg class="cap-art" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="ridge" cx="20" cy="20" r="14.5"/><circle class="hub" cx="20" cy="20" r="8"/></svg>
+                    <span class="cap-txt"><b>@p.Value</b><small>@p.Text</small></span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          </section>
+
+          <section class="rp-sec">
+            <h2>Attachments <span class="opt">optional</span></h2>
+            <label class="drop" id="dropzone" for="Files">
+              <input class="sr" asp-for="Files" type="file" multiple accept="@string.Join(",", UploadStorage.ReportTypes.Keys)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+              <span><b>Choose files</b> or drop them here</span>
+              <small>Screenshots, PDF, video or Word. Up to 5 files. Max 10 MB per file.</small>
+            </label>
+            <ul class="chips" id="fileList"></ul>
+            <span class="file-msg" id="fileMsg" role="status" asp-validation-for="Files"></span>
+          </section>
+
+          <div class="rp-submit">
+            @if (!ViewData.ModelState.IsValid)
+            {
+              <p class="rp-form-error" role="alert">Check the highlighted fields and try again. If you attached files, choose them again.</p>
+            }
+            <div class="rp-submit-row">
+              <button class="btn-primary" type="submit">Send report</button>
+              <p>Only BloodLink administrators can read your report.</p>
+            </div>
           </div>
-        </div>
-      </form>
-
-      <!-- Confirmation -->
-      <section class="rp-done" id="done" tabindex="-1" hidden aria-live="polite">
-        <div class="done-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h2>Report sent</h2>
-        <p>The administrators will review it. Keep your reference number in case you need to follow up.</p>
-        <div class="done-ref">
-          <span id="doneId">RP-0000</span>
-          <button type="button" id="copyId"><span>Copy reference</span></button>
-        </div>
-        <div class="done-actions">
-          <a class="btn-primary" href="/">Back to home</a>
-          <button class="btn-ghost" type="button" id="again">Send another report</button>
-        </div>
-      </section>
+        </form>
+      }
     </div>
   </main>
 </div>
 
-<script src="/js/api.js" asp-append-version="true"></script>
 <script src="/js/report.js" asp-append-version="true"></script>
 </body>
 </html>

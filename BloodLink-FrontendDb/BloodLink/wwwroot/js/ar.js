@@ -1276,7 +1276,7 @@ window.AR = {
   "All caught up": "لا جديد",
   "No new notifications.": "لا توجد إشعارات جديدة.",
 
-  /* ---------- js/ads-data.js ---------- */
+  /* ---------- Advertisements ---------- */
   "Basic": "أساسية",
   "Listed on the public ads page": "تظهر في صفحة الإعلانات العامة",
   "Standard placement": "ترتيب عادي",
@@ -1384,7 +1384,7 @@ window.AR = {
   "How can I help{0}?": "كيف أستطيع مساعدتك{0}؟",
   "Reading your data…": "جارٍ قراءة بياناتك…",
 
-  /* ---------- js/bloodRequests.js ---------- */
+  /* ---------- Blood requests ---------- */
   "Recipient": "محتاج للدم",
   "Waiting for response": "بانتظار الرد",
   "Request accepted": "تم قبول الطلب",
@@ -1446,7 +1446,7 @@ window.AR = {
   "Conversation": "المحادثة",
   "{0}Chat": "{0}المحادثة",
 
-  /* ---------- js/conference.js ---------- */
+  /* ---------- Conference pages ---------- */
   "in {0} days": "بعد {0 يوم}",
   "{0} days ago": "قبل {0 يوم}",
   "{0} new request{1} to review, {2} paid booking{3} to complete and {4} new venue{5} to check.": "لديك {0 طلب} جديد للمراجعة، و{2 حجز} مدفوع للإكمال، و{4 قاعة} جديدة للفحص.",
@@ -1734,7 +1734,7 @@ window.AR = {
   "Signing you in with Google…": "جارٍ تسجيل دخولك عبر Google…",
   "Welcome! Taking you in…": "أهلًا بك! جارٍ الدخول…",
 
-  /* ---------- js/hall-bookings.js ---------- */
+  /* ---------- Hall bookings ---------- */
   "Waiting for the conference supervisor to review the request.": "بانتظار أن يراجع مشرف القاعات الطلب.",
   "Approved — pay now to confirm the booking.": "تم القبول. ادفع الآن لتأكيد الحجز.",
   "Paid and confirmed. Keep the receipt for reference.": "مدفوع ومؤكد. احتفظ بالإيصال كمرجع.",
@@ -1781,7 +1781,7 @@ window.AR = {
   "See details": "عرض التفاصيل",
   "upcoming": "قادم",
 
-  /* ---------- js/hospital-halls.js ---------- */
+  /* ---------- Halls (hospital) ---------- */
   "♙ {0} people": "♙ {0 شخص}",
   "per event / day": "لكل فعالية / يوم",
   "Book": "احجز",
@@ -1795,7 +1795,7 @@ window.AR = {
   "{0} is larger than 10 MB.": "حجم {0} أكبر من 10 ميغابايت.",
   "Request sent for {0}. You can pay here once it is approved.": "تم إرسال الطلب لـ {0}. يمكنك الدفع من هنا بعد الموافقة.",
 
-  /* ---------- js/hospital-onboarding.js ---------- */
+  /* ---------- Hospital onboarding ---------- */
   "Your request is under review": "طلبك قيد المراجعة",
   "Please update your documents": "يرجى تحديث مستنداتك",
   "Thank you, {0}. BloodLink is checking your documents.": "شكرًا {0}. يراجع فريق BloodLink مستنداتك.",
@@ -1807,7 +1807,7 @@ window.AR = {
   "Only PDF, JPG or PNG files are allowed.": "يُسمح فقط بملفات PDF أو JPG أو PNG.",
   "Uploading": "جارٍ الرفع",
 
-  /* ---------- js/hospital.js ---------- */
+  /* ---------- Hospital pages ---------- */
   "Verified": "موثق",
   "Print": "طباعة",
   "No donation records found.": "لم يتم العثور على سجلات تبرع.",
@@ -1988,7 +1988,7 @@ window.AR = {
   "Welcome back! Taking you in…": "أهلًا بعودتك! جارٍ الدخول…",
   "Unable to sign in right now.": "تعذر تسجيل الدخول حاليًا.",
 
-  /* ---------- js/myAppointments.js ---------- */
+  /* ---------- My appointments ---------- */
   "Awaiting approval": "بانتظار الموافقة",
   "No appointments yet": "لا توجد مواعيد بعد",
   "Nothing is awaiting approval": "لا شيء بانتظار الموافقة",
@@ -2179,7 +2179,7 @@ window.AR = {
   "Request {0} for “{1}” was sent to the conference supervisor.": "تم إرسال الطلب {0} لـ \"{1}\" إلى مشرف القاعات.",
   "They will review the details and documents and contact you at {0}.": "سيراجع التفاصيل والمستندات ويتواصل معك على {0}.",
 
-  /* ---------- cs/AdminPanelController.cs ---------- */
+  /* ---------- Messages: admin ---------- */
   "Document not found.": "لم يتم العثور على المستند.",
   "This document was not uploaded yet.": "لم يُرفع هذا المستند بعد.",
   "Account not found.": "لم يتم العثور على الحساب.",
@@ -2198,18 +2198,18 @@ window.AR = {
   "Marked report {0} as read": "تعليم البلاغ {0} كمقروء",
   "Marked report {0} as unread": "تعليم البلاغ {0} كغير مقروء",
 
-  /* ---------- cs/AdsController.cs ---------- */
+  /* ---------- Messages: advertisements ---------- */
   "Ad not found.": "لم يتم العثور على الإعلان.",
   "Hospital not found.": "لم يتم العثور على المستشفى.",
 
-  /* ---------- cs/AppointmentsController.cs ---------- */
+  /* ---------- Messages: appointments ---------- */
   "Centers are closed on Fridays.": "المراكز مغلقة أيام الجمعة.",
   "You are not eligible to donate right now.": "لست مؤهلًا للتبرع الآن.",
   "You donated recently. You can book from {0}.": "تبرعت مؤخرًا. يمكنك الحجز من {0}.",
   "Appointment not found.": "لم يتم العثور على الموعد.",
   "This appointment can't be cancelled.": "لا يمكن إلغاء هذا الموعد.",
 
-  /* ---------- cs/AuthController.cs ---------- */
+  /* ---------- Messages: login and register ---------- */
   "Please fill in the form.": "يرجى تعبئة النموذج.",
   "Please fill in your name and email.": "يرجى تعبئة اسمك وبريدك الإلكتروني.",
   "Password must be at least 8 characters.": "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
@@ -2230,7 +2230,7 @@ window.AR = {
   "You can chat only while the request is accepted.": "يمكنك المحادثة فقط بعد قبول الطلب.",
   "Write a message first.": "اكتب رسالة أولًا.",
 
-  /* ---------- cs/ConferencePanelController.cs ---------- */
+  /* ---------- Messages: conference ---------- */
   "Hall not found.": "لم يتم العثور على القاعة.",
   "Conference supervisor connected \"{0}\" to Stripe": "ربط مشرف القاعات \"{0}\" مع Stripe",
   "Booking not found.": "لم يتم العثور على الحجز.",
@@ -2250,7 +2250,7 @@ window.AR = {
   "Conference supervisor added the venue \"{0}\"": "أضاف مشرف القاعات القاعة \"{0}\"",
   "Conference supervisor rejected the venue \"{0}\"": "رفض مشرف القاعات القاعة \"{0}\"",
 
-  /* ---------- cs/HallsController.cs ---------- */
+  /* ---------- Messages: halls ---------- */
   "Affordable": "سعر مناسب",
   "This page is out of date. Press Ctrl + Shift + R and try again.": "هذه الصفحة قديمة. اضغط Ctrl + Shift + R وحاول مجددًا.",
   "Please choose an event date from tomorrow onwards.": "يرجى اختيار تاريخ للفعالية ابتداءً من الغد.",
@@ -2261,7 +2261,7 @@ window.AR = {
   "You don't have access to this file.": "لا تملك صلاحية الوصول إلى هذا الملف.",
   "This document was not uploaded (only its name was saved).": "لم يُرفع هذا المستند (حُفظ اسمه فقط).",
 
-  /* ---------- cs/HospitalPanelController.cs ---------- */
+  /* ---------- Messages: hospital ---------- */
   "Hospital name is required.": "اسم المستشفى مطلوب.",
   "Please fill in all the donation details.": "يرجى تعبئة كل بيانات التبرع.",
   "Please enter a valid donor email.": "يرجى إدخال بريد صحيح للمتبرع.",
@@ -2301,7 +2301,7 @@ window.AR = {
   "You need {0} donations to get a certificate.": "تحتاج إلى {0 تبرع} للحصول على شهادة.",
   "Create your certificate first.": "أنشئ شهادتك أولًا.",
 
-  /* ---------- cs/ReportsController.cs ---------- */
+  /* ---------- Messages: reports ---------- */
   "{0}: only images, PDF, Word or MP4 files are allowed.": "{0}: يُسمح فقط بالصور أو ملفات PDF أو Word أو MP4.",
   "In review": "قيد المراجعة",
 
@@ -2317,7 +2317,7 @@ window.AR = {
   "Donation marked as completed. This conversation is now read-only.": "تم تعليم التبرع كمكتمل. أصبحت هذه المحادثة للقراءة فقط.",
   "Unknown status.": "حالة غير معروفة.",
 
-  /* ---------- cs/VenueRequestsController.cs ---------- */
+  /* ---------- Messages: list your venue ---------- */
   "Please enter the venue name and the entity that owns it.": "يرجى إدخال اسم القاعة والجهة المالكة لها.",
   "Please enter the governorate and the address of the venue.": "يرجى إدخال محافظة القاعة وعنوانها.",
   "Capacity must be between 10 and 10,000 people.": "يجب أن تكون السعة بين 10 و10,000 شخص.",
@@ -2344,11 +2344,11 @@ window.AR = {
 
   /* ---------- Extra ---------- */
   "{0} donors match {1}": "{0 متبرع} بفصيلة مناسبة لـ {1}",
-  "{0} donor matches {1}": "متبرع واحد بفصيلة مناسبة لـ {1}",
+  "{0#} donor matches {1}": "متبرع واحد بفصيلة مناسبة لـ {1}",
   "{0} donors near you": "{0 متبرع} بالقرب منك",
-  "{0} donor near you": "متبرع واحد بالقرب منك",
+  "{0#} donor near you": "متبرع واحد بالقرب منك",
   "{0} donors": "{0 متبرع}",
-  "{0} donor": "متبرع واحد",
+  "{0#} donor": "متبرع واحد",
   "1 person is waiting for your answer.": "شخص واحد بانتظار ردك.",
   "{0} people are waiting for your answer.": "{0 شخص} بانتظار ردك.",
   "{0} km away": "على بعد {0} كم",
@@ -2357,7 +2357,7 @@ window.AR = {
   "{0} days left": "بقي {0 يوم}",
   "1 day": "يوم واحد",
   "{0} hours": "{0 ساعة}",
-  "{0} unit": "وحدة واحدة",
+  "{0#} unit": "وحدة واحدة",
   "{0} years old": "{0 سنة}",
   "of {0}": "من {0}",
   "Your name and role": "اسمك ودورك",
@@ -2655,4 +2655,10 @@ window.AR = {
   "{0#}% of every booking": "{0}% من كل حجز",
   "is paid to your venue and {0#}% is kept by BloodLink as a service fee.": "تُدفع لقاعتك، وتحتفظ BloodLink بنسبة {0}% كرسوم خدمة.",
   "Representative ID": "هوية المفوّض",
+  "Check the highlighted fields and try again. If you attached files, choose them again.": "راجع الحقول المحددة وحاول مرة أخرى. إذا أرفقت ملفات، اخترها من جديد.",
+  "Received {0} at {1}": "تم الاستلام {0} الساعة {1}",
+  "{0}, Donor": "{0}، متبرع",
+  "{0}, Hospital": "{0}، مستشفى",
+  "{0}, Organization": "{0}، مؤسسة",
+  "{0}, Other": "{0}، غير ذلك",
 };

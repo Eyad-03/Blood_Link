@@ -19,7 +19,7 @@
    ===================================================================== */
 (function () {
   // Only for signed-in hospital and admin users.
-  const user = window.Api && Api.getUser ? Api.getUser() : null;
+  const user = window.currentUser;   // written by _CurrentUser.cshtml
   if (!user || (user.role !== "Hospital" && user.role !== "Admin")) return;
   const isAdmin = user.role === "Admin";
 

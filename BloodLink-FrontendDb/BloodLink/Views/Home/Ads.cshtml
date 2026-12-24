@@ -1,5 +1,8 @@
+@model EventsViewModel
 @{
     Layout = null;
+    bool noFilters = Model.Rows.Count == Model.Total;
+    var ad = Model.Opened;   // the event in the details window (null = the window is closed)
 }
 <!doctype html>
 <html lang="en">
@@ -23,45 +26,152 @@
     <p>Free consultations, screenings and blood drives from verified hospitals.</p>
   </section>
 
-  <!-- The turning cards. ads.js fills them; the arrows, the dots and dragging turn them. -->
-  <section class="cf" id="carousel" aria-roledescription="carousel" aria-label="Upcoming events" hidden>
-    <div class="cf-stage" id="cfStage"></div>
-    <div class="cf-controls" id="cfControls">
-      <button type="button" class="cf-arrow prev" id="cfPrev" aria-label="Previous event"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-      <div class="cf-dots" id="cfDots"></div>
-      <button type="button" class="cf-arrow next" id="cfNext" aria-label="Next event"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    </div>
-  </section>
+  <!-- The turning cards. ads.js turns them: the arrows, the dots and dragging. -->
+  @if (Model.Cards.Count > 0)
+  {
+    <section class="cf" id="carousel" aria-roledescription="carousel" aria-label="Upcoming events">
+      <div class="cf-stage" id="cfStage">
+        @foreach (var a in Model.Cards)
+        {
+          var look = EventLook.For(a.Category);
+          <article class="cf-card" style="@look.Style" data-id="@a.Id" data-place="hidden">
+            <svg class="cf-drawing" viewBox="0 0 24 24" aria-hidden="true"><path d="@look.Drawing"/></svg>
+            <div class="cf-top">
+              <div class="cf-date"><b>@a.EventDate.Day</b><span>@a.EventDate.ToString("MMM")<br>@a.EventDate.ToString("ddd")</span></div>
+              <div class="cf-tags">
+                @if (AdRules.Star(a) != "")
+                {
+                  <span>@AdRules.Star(a)</span>
+                }
+                @if (a.Badge != null)
+                {
+                  <em>@a.Badge</em>
+                }
+              </div>
+            </div>
+            <div>
+              <h3>@a.Title</h3>
+              <p>@a.Organization.Name, @a.Department</p>
+              <div class="cf-more"><div>
+                <div class="cf-facts">
+                  <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>@AdRules.Times(a)</span>
+                  <span><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><i>@a.Location</i></span>
+                </div>
+                <a class="cf-open" href="/Home/Ads?open=@a.Id">View details <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              </div></div>
+            </div>
+          </article>
+        }
+      </div>
+      @if (Model.Cards.Count > 1)
+      {
+        <div class="cf-controls">
+          <button type="button" class="cf-arrow prev" id="cfPrev" aria-label="Previous event"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+          <div class="cf-dots" id="cfDots">
+            @foreach (var a in Model.Cards)
+            {
+              <button type="button" aria-label="Show @a.Title"></button>
+            }
+          </div>
+          <button type="button" class="cf-arrow next" id="cfNext" aria-label="Next event"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      }
+    </section>
+  }
 
-  <!-- All the events in one list, with search and filters -->
+  <!-- All the events in one list. The search and the filters are a normal form: they load the page again. -->
   <section class="ev-list">
-    <div class="ev-tools">
-      <h2 id="resultsLine" aria-live="polite">Loading events…</h2>
+    <form class="ev-tools" id="eventFilters" asp-action="Ads" method="get">
+      <h2>@(noFilters && Model.Total > 1 ? $"All {Model.Total} events" : Model.Rows.Count == 1 ? "1 event" : $"{Model.Rows.Count} events")</h2>
       <label class="ev-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="adSearch" type="search" placeholder="Search a department, hospital or offer" aria-label="Search events" autocomplete="off">
+        <input name="search" type="search" value="@Model.Search" placeholder="Search a department, hospital or offer" aria-label="Search events" autocomplete="off">
       </label>
-      <select id="deptFilter" aria-label="Filter by department"><option value="all">All departments</option></select>
-      <select id="typeFilter" aria-label="Filter by type"><option value="all">All types</option></select>
-      <select id="sortBy" aria-label="Sort"><option value="soon">Soonest first</option><option value="new">Newest first</option><option value="popular">Most viewed</option></select>
-    </div>
-    <div id="adList"></div>
-    <div class="ev-empty" id="emptyState" hidden>
-      <b id="emptyTitle"></b><p id="emptyText"></p>
-      <button id="clearFilters" type="button">Clear filters</button>
-    </div>
+      <input type="hidden" name="english" disabled>
+      <select name="department" aria-label="Filter by department" onchange="this.form.requestSubmit()">
+        <option value="">All departments</option>
+        @foreach (string d in Model.Departments)
+        {
+          <option value="@d" selected="@(d == Model.Department)">@d</option>
+        }
+      </select>
+      <select name="type" aria-label="Filter by type" onchange="this.form.requestSubmit()">
+        <option value="">All types</option>
+        @foreach (string t in Model.Types)
+        {
+          <option value="@t" selected="@(t == Model.Type)">@t</option>
+        }
+      </select>
+      <select name="sort" aria-label="Sort" onchange="this.form.requestSubmit()">
+        <option value="soon">Soonest first</option>
+        <option value="new" selected="@(Model.Sort == "new")">Newest first</option>
+        <option value="popular" selected="@(Model.Sort == "popular")">Most viewed</option>
+      </select>
+    </form>
+
+    @foreach (var a in Model.Rows)
+    {
+      var look = EventLook.For(a.Category);
+      <a class="ev-row" style="@look.Style" asp-action="Ads" asp-route-search="@Model.Search" asp-route-department="@Model.Department"
+         asp-route-type="@Model.Type" asp-route-sort="@Model.Sort" asp-route-open="@a.Id">
+        <span class="ev-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="@look.Drawing"/></svg></span>
+        <span class="ev-title"><b>@a.Title</b><small>@a.Organization.Name<i>@AdRules.Star(a)</i></small></span>
+        <span class="ev-when">@a.EventDate.ToString("ddd d MMM")<small>@AdRules.Times(a)</small></span>
+        <span class="ev-where">@a.Department<small>@a.Location</small></span>
+        <span class="ev-badge">@a.Badge</span>
+        <span class="ev-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+    }
+
+    @if (Model.Total == 0)
+    {
+      <div class="ev-empty"><b>No events right now</b><p>New events from hospitals will appear here.</p></div>
+    }
+    else if (Model.Rows.Count == 0)
+    {
+      <div class="ev-empty"><b>No events match your search</b><p>Try another department or clear the filters.</p><a href="/Home/Ads">Clear filters</a></div>
+    }
   </section>
 
   <p class="ev-note">Events are sponsored listings by hospitals. Always confirm the details with the hospital before visiting.</p>
 </main>
 
-<dialog class="ad-dialog" id="adDialog" aria-labelledby="dlgTitle">
-  <div id="dlgBody"></div>
-</dialog>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- The details window: /Home/Ads?open=5 -->
+@if (ad != null)
+{
+  var look = EventLook.For(ad.Category);
+  string when = Format.DaysLeft(ad.EventDate);   // "today" / "tomorrow" / "in 3 days"
+  <dialog class="ad-dialog" id="adDialog" aria-labelledby="dlgTitle" style="@look.Style">
+    <header class="dlg-hero">
+      <svg class="cf-drawing" viewBox="0 0 24 24" aria-hidden="true"><path d="@look.Drawing"/></svg>
+      <button class="dlg-close" type="button" data-close aria-label="Close">×</button>
+      <div class="dlg-tags">
+        @if (ad.Badge != null)
+        {
+          <em>@ad.Badge</em>
+        }
+        <span>@ad.Category</span>
+        @if (AdRules.Star(ad) != "")
+        {
+          <span>@AdRules.Star(ad)</span>
+        }
+      </div>
+      <h2 id="dlgTitle">@ad.Title</h2>
+      <p>@ad.Organization.Name, @ad.Department</p>
+    </header>
+    <div class="dlg-content">
+      <p class="dlg-desc">@ad.Description</p>
+      <ul class="dlg-facts">
+        <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><div><b>@ad.EventDate.ToString("dddd, d MMMM yyyy")</b><small>@(char.ToUpper(when[0]) + when.Substring(1)), @AdRules.Times(ad)</small></div></li>
+        <li><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><div><b>@ad.Location</b><small>@ad.Organization.Name</small></div></li>
+        <li><svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.3a10 10 0 005.2 5.2l1.3-2 4 1.5v3a2 2 0 01-2.2 2A16 16 0 014.5 5.7a2 2 0 012-2.2z"/></svg><div><b>@ad.Phone</b><small>@(ad.BookingRequired ? "Booking by phone is required, places may be limited" : "Contact number")</small></div></li>
+      </ul>
+      <p class="dlg-legal">Sponsored listing by @ad.Organization.Name. Please confirm the details with the hospital before visiting.</p>
+    </div>
+  </dialog>
+}
 
-<script src="/js/api.js" asp-append-version="true"></script>
-<script src="/js/ads-data.js" asp-append-version="true"></script>
+<partial name="_Message" />
 <script src="/js/ads.js" asp-append-version="true"></script>
 </body>
 </html>

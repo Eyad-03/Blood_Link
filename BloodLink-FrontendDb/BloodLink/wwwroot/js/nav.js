@@ -1,8 +1,6 @@
 /* =====================================================================
    BloodLink — the moving parts of the navbar
-   The links and the profile menu are written by Views/Shared/_Navbar.cshtml.
-   The home page, the dashboards, Ads and Hall have their own header:
-   sections 3 to 5 put the user's name and links there.
+   The links, the name and the profile menu are written by Views/Shared/_Navbar.cshtml.
    ===================================================================== */
 (function () {
   // ---------- 1. The red box behind the open page ----------
@@ -44,33 +42,4 @@
       if (e.key === "Escape" && !dropdown.hidden) { setOpen(false); toggle.focus(); }
     });
   }
-
-  const user = window.currentUser || null;   // written by _CurrentUser.cshtml
-  const home = "/Account/MyPage";            // opens the first page of the user's role (AccountController)
-  const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-
-  // ---------- 3. Dashboards (hospital / admin): show the real name ----------
-  const userInfo = document.querySelector(".topbar .user-info b");
-  if (userInfo && user) {
-    userInfo.textContent = user.name;
-    const avatar = document.querySelector(".topbar .user-avatar");
-    if (avatar) avatar.textContent = initials(user.name);
-  }
-
-  // ---------- 4. Home page buttons ----------
-  if (user) {
-    const dashboard = `<a href="${home}" class="nav-cta" data-magnetic>My dashboard <span>→</span></a>`;
-    const actions = document.querySelector(".navbar .nav-actions");
-    if (actions) actions.innerHTML = dashboard;
-    const mobile = document.querySelector(".navbar .nav-mobile-actions");
-    if (mobile) mobile.innerHTML = `<a href="/" class="login-link" data-logout>Sign out</a>` + dashboard;
-  }
-
-  // ---------- 5. Small public headers (Ads, Hall): add Home + the user's dashboard ----------
-  document.querySelectorAll("[data-extra-nav]").forEach((el) => {
-    const cls = el.dataset.extraNav;   // the CSS class the links of that page use
-    let html = `<a class="${cls}" href="/">Home</a>`;
-    html += user ? `<a class="${cls}" href="${home}">My dashboard</a>` : `<a class="${cls}" href="/Account/Login">Log in</a>`;
-    el.insertAdjacentHTML("afterbegin", html);
-  });
 })();

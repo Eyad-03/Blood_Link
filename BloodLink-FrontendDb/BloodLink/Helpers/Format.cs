@@ -4,7 +4,7 @@ using BloodLink.Models.Entities;
 
 namespace BloodLink.Helpers
 {
-    // Small helpers that turn database values into the text the JavaScript pages expect.
+    // Small helpers that turn database values into the text that the pages show.
     public static class Format
     {
         // BloodType.APositive -> "A+"   (null -> "")

@@ -32,6 +32,19 @@ namespace BloodLink.Helpers
             "Free consultation day", "Health screening", "Discounted service", "Awareness campaign", "Blood donation drive", "New service / clinic"
         };
 
+        // "10:00 AM – 5:00 PM"
+        public static string Times(Advertisement ad)
+        {
+            if (ad.EndTime == null) return Format.Hour(ad.StartTime);
+            return Format.Hour(ad.StartTime) + " – " + Format.Hour(ad.EndTime);
+        }
+
+        // "★ Premium" or "★ Featured". The basic plan has no star.
+        public static string Star(Advertisement ad)
+        {
+            return ad.Plan == AdPlan.Basic ? "" : "★ " + ad.Plan;
+        }
+
         public static PlanInfo PlanOf(AdPlan plan)
         {
             return Plans.First(p => p.Plan == plan);

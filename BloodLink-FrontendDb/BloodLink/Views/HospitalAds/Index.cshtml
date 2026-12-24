@@ -58,7 +58,7 @@
   <div class="ad-builder" id="adBuilder">
     <section class="panel ad-form-panel">
       <div class="panel-heading"><div><span class="section-kicker">NEW ADVERTISEMENT</span><h2>Ad details</h2><p>What patients will see on the public ads page.</p></div></div>
-      <form id="adForm" class="donation-form ad-form" asp-action="Create" method="post" data-hospital="@Model.HospitalName">
+      <form id="adForm" class="donation-form ad-form" asp-action="Create" method="post">
         <label class="record-wide">Ad title<input asp-for="NewAd.Title" required maxlength="70" placeholder="e.g. Free orthopedic consultation day"><span class="field-error" asp-validation-for="NewAd.Title"></span></label>
         <label>Department<select asp-for="NewAd.Department" asp-items="new SelectList(AdRules.Departments)" required><option value="">Select department</option></select><span class="field-error" asp-validation-for="NewAd.Department"></span></label>
         <label>Ad type<select asp-for="NewAd.Category" asp-items="new SelectList(AdRules.Categories)" required><option value="">Select ad type</option></select><span class="field-error" asp-validation-for="NewAd.Category"></span></label>
@@ -78,7 +78,23 @@
     <aside class="ad-side">
       <section class="panel ad-preview-panel">
         <div class="panel-heading"><div><span class="section-kicker">LIVE PREVIEW</span><h2>How users see it</h2></div></div>
-        <div id="adPreview"></div>
+        <div id="adPreview">
+          <article class="ad-card is-preview">
+            <div class="ad-card-top">
+              <div class="ad-date"><small id="cardWeekday"></small><b id="cardDay"></b><small id="cardMonth"></small></div>
+              <div class="ad-tags"><span class="ad-cat" id="cardType"></span><span class="ad-featured" id="cardPlan"></span></div>
+              <span class="ad-badge" id="cardBadge"></span>
+            </div>
+            <h3 id="cardTitle"></h3>
+            <p class="ad-hospital"><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg><span>@Model.HospitalName · <span id="cardDepartment"></span></span></p>
+            <p class="ad-desc" id="cardDescription"></p>
+            <ul class="ad-facts">
+              <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="cardTime"></span></li>
+              <li><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span id="cardLocation"></span></li>
+            </ul>
+            <div class="ad-card-foot"><span class="sponsored">Sponsored</span><span class="booking-chip" id="cardBooking">Booking required</span><span class="ad-more">Details <span>→</span></span></div>
+          </article>
+        </div>
       </section>
       <section class="panel ad-summary-panel">
         <div class="panel-heading"><div><span class="section-kicker">ORDER SUMMARY</span><h2 id="summaryPlan">@plan.Plan plan · @plan.Days days</h2><p id="summaryRun">—</p></div></div>
@@ -128,7 +144,7 @@
                 }
                 else
                 {
-                  <a class="record-action print" href="/Home/Ads#@a.Id" target="_blank" rel="noopener">View</a>
+                  <a class="record-action print" href="/Home/Ads?open=@a.Id" target="_blank" rel="noopener">View</a>
                 }
                 @if (status == "Active" || status == "Scheduled")
                 {
@@ -168,12 +184,11 @@
             ? $"\"{ad.Title}\" is now live on the public ads page until {Format.Day(ad.EndDate)}."
             : $"\"{ad.Title}\" is scheduled to go live on {Format.Day(ad.StartDate)}.",
         Receipt = "RC-" + ad.Id,
-        PublicLink = "/Home/Ads#" + ad.Id
+        PublicLink = "/Home/Ads?open=" + ad.Id
     }' />
   }
 }
 @section Scripts {
-  <script src="/js/ads-data.js" asp-append-version="true"></script>
   <script src="/js/hospital-ads.js" asp-append-version="true"></script>
   <script src="/js/stripe-pay.js" asp-append-version="true"></script>
   <script src="/js/pay-window.js" asp-append-version="true"></script>

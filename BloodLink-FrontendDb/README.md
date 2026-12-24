@@ -24,12 +24,13 @@
 BloodLink/
   Models/
     Entities/        جداول قاعدة البيانات (User, BloodRequest, ...)
-    ViewModels/      بيانات كل صفحة تحولت للطريقة التقليدية (LoginViewModel, DonorRequestsViewModel, ...)
-    Forms/           البيانات اللي بيبعثها الجافاسكربت (لسا ما تحولت)
+    ViewModels/      بيانات كل صفحة (LoginViewModel, HomeViewModel, DonorRequestsViewModel, ...)
+    Forms/           رسائل المحادثة والمساعد (الجافاسكربت بيبعثها بدون ما تتحمّل الصفحة)
   Views/             الصفحات (.cshtml)
   Controllers/
-    AccountController, DonorController, RecipientController, ← بترجّع الصفحات (View)
-    ProfileController, HomeController, ...
+    HomeController       ← الصفحات العامة: الرئيسية، الفعاليات الصحية (Ads)، والإبلاغ عن مشكلة (Report)
+    AccountController, DonorController, RecipientController, ← الدخول والتسجيل، صفحات المتبرع وطالب الدم
+    ProfileController
     HospitalController, HospitalRecordsController,           ← لوحة المستشفى: controller لكل صفحة
     HospitalAppointmentsController, HospitalDonorsController,
     HospitalRequestsController, HospitalAdsController, HallBookingsController
@@ -47,10 +48,9 @@ BloodLink/
     BaseController       ← الأب لكل controllers (db + CurrentUser + ShowMessage + GoBack)
     ChatController, NotificationsController,                 ← بترجّع بيانات JSON
     HospitalNotificationsController, PaymentsController,       للجافاسكربت
-    ConferenceNotificationsController, AdsController,
-    ReportsController, ChatbotController
+    ConferenceNotificationsController, AssistantController
   Data/              BloodLinkDbContext + Migrations + بيانات تجريبية
-  Helpers/           Format, DonationRules, HospitalExchange, BookingList, AdRules, EmailSender, UploadStorage
+  Helpers/           Format, DonationRules, HospitalExchange, BookingList, AdRules, EventLook, EmailSender, UploadStorage
   wwwroot/           css + js + images
   Program.cs
 Database/BloodLink.sql   سكربت SQL كامل لإنشاء الداتابيس (اختياري)
@@ -68,16 +68,27 @@ controllers الصفحات بترجّع `View()`، و controllers البيانا
 5. المتصفح بيبعث الـ Cookie لحاله مع كل طلب، فـ `[Authorize]` و `[Authorize(Roles = "Admin")]` بيشتغلوا.
 6. الإعدادات في `Program.cs` (`AddCookie`): صفحة الدخول، ومدة الـ Cookie (7 أيام).
 
+## وين في جافاسكربت بينادي على السيرفر؟
+
+كل الصفحات والأزرار والفلاتر **فورم أو رابط عادي**. الجافاسكربت بينادي على السيرفر بس بالأشياء اللي لازم تشتغل بدون تحميل الصفحة:
+
+| شو | الملف | الـ Controller |
+|----|-------|----------------|
+| المحادثة | `chat.js` | `ChatController` |
+| محادثة طلبات الدم بين المستشفيات، والمستشفيات اللي بتقدر تساعد | `hospital-requests.js` | `HospitalRequestsController` |
+| جرس الإشعارات | `notifications.js` | `NotificationsController`, `HospitalNotificationsController`, `ConferenceNotificationsController` |
+| الدفع بالبطاقة | `stripe-pay.js` | `PaymentsController` |
+| المساعد (Chatbot) | `assistant.js` | `AssistantController` |
+
 ## الدفع (Payment)
 
-مش موجود لسا. الإعلانات (Ads) بتنحفظ بـ `AwaitingPayment = true` (مخفية لحد ما تندفع)،
-وحجز القاعات بيضل `Approved` لحد الدفع. الصفحات بتنادي على:
-- `POST /api/payments/ad/{id}` → لما ينجح الدفع: `ad.AwaitingPayment = false`
-- `POST /api/payments/hall-booking/{id}` → لما ينجح الدفع: `booking.Status = HallBookingStatus.Paid`
-- `GET /api/payments/config`
+الدفع بالبطاقة عن طريق **Stripe** (`PaymentsController` + `Helpers/StripeApi.cs`):
+- الإعلان بينحفظ بـ `AwaitingPayment = true` (مخفي)، ولما ينجح الدفع بيصير `false` وبيظهر بالموقع.
+- حجز القاعة بيضل `Approved`، ولما ينجح الدفع بيصير `Paid`.
 
 ## إعدادات اختيارية (appsettings.json)
 
 - `Google:ClientId` — زر "Continue with Google". فاضي = الزر مخفي.
+- `Stripe:SecretKey` — مفتاح الدفع (حطه بـ User Secrets، مش بالملف). فاضي = الدفع ما بيشتغل وباقي الموقع عادي.
 - `Email` — عشان المستشفى يبعت إيميلات للمتبرعين (Gmail: استخدم App Password).
 - `Ollama` — للمساعد (Chatbot). إذا Ollama مش شغّال، المساعد بيقول إنه offline وباقي الموقع بيشتغل عادي.

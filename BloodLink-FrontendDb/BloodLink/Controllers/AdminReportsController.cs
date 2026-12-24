@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
-    // "Reports": the messages of the page "Report an issue" (ReportsController saves them).
+    // "Reports": the messages of the page "Report an issue" (HomeController → Report saves them).
     // The admin reads them and marks them as read. In the database "Resolved" = read.
     public class AdminReportsController : AdminBaseController
     {

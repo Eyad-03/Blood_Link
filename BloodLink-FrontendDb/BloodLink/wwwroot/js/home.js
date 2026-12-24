@@ -5,7 +5,6 @@
  *                journey vein, compatibility explorer, FAQ, pointer FX
  * 3. Cells       red blood cells drifting through the urgent section
  * 4. CTA         rising hearts in the final call to action
- * 5. News        live announcements preview (falls back to topic cards)
  *
  * All motion respects prefers-reduced-motion, and every animation loop
  * pauses when its section is off screen or the tab is hidden.
@@ -919,82 +918,8 @@
     }
   }
 
-  /* =============================================================
-     5. ANNOUNCEMENTS — live preview from the announcements store
-     Uses window.BloodLinkAds (ads-data.js). If it is missing or
-     there are no upcoming listings, the static topic cards stay.
-     ============================================================= */
-  function initAnnouncements() {
-    const grid = $('#newsGrid');
-    const countEl = $('#newsCount');
-    const A = window.BloodLinkAds;
-    if (!grid || !A || typeof A.load !== 'function') return;
-
-    const escape = typeof A.esc === 'function' ? A.esc
-      : (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const fallback = grid.innerHTML;
-    const rank = { premium: 0, featured: 1, basic: 2 };
-    const fmtTime = (t) => (t && typeof A.formatTime === 'function' ? A.formatTime(t) : t || '');
-
-    function upcoming() {
-      try {
-        const today = typeof A.today === 'function' ? A.today() : new Date().toISOString().slice(0, 10);
-        return A.load()
-          .filter((a) => a && a.eventDate && a.eventDate >= today && (typeof A.status !== 'function' || A.status(a) === 'Active'))
-          .sort((x, y) => (rank[x.plan] ?? 2) - (rank[y.plan] ?? 2)
-            || x.eventDate.localeCompare(y.eventDate)
-            || String(x.startTime || '').localeCompare(String(y.startTime || '')));
-      } catch (e) { return []; }
-    }
-
-    function card(a) {
-      const d = new Date(a.eventDate + 'T12:00:00');
-      const day = isNaN(d) ? '' : d.getDate();
-      const mon = isNaN(d) ? '' : d.toLocaleDateString('en', { month: 'short' });
-      const time = [fmtTime(a.startTime), fmtTime(a.endTime)].filter(Boolean).join(' – ');
-      const sponsored = a.plan && a.plan !== 'basic' ? ' · Sponsored' : '';
-      return '<a class="news-card" href="/Home/Ads#' + encodeURIComponent(a.id) + '" data-spotlight>'
-        + '<div class="news-top"><span class="news-date"><b>' + day + '</b><span>' + escape(mon) + '</span></span>'
-        + (a.badge ? '<span class="news-badge">' + escape(a.badge) + '</span>' : '') + '</div>'
-        + '<span class="news-cat">' + escape(a.category || 'Announcement') + sponsored + '</span>'
-        + '<h3>' + escape(a.title) + '</h3>'
-        + '<p>' + escape(a.hospital) + (a.department ? ' · ' + escape(a.department) : '') + '</p>'
-        + '<div class="news-foot"><span>' + escape(time || 'See details') + '</span><span class="go" aria-hidden="true">↗</span></div>'
-        + '</a>';
-    }
-
-    function bindSpotlight() {
-      if (!finePointer) return;
-      $$('[data-spotlight]', grid).forEach((el) => {
-        el.addEventListener('pointermove', (e) => {
-          const r = el.getBoundingClientRect();
-          el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-          el.style.setProperty('--my', (e.clientY - r.top) + 'px');
-        });
-      });
-    }
-
-    function render() {
-      const list = upcoming();
-      if (!list.length) {
-        grid.innerHTML = fallback;
-        if (countEl) countEl.hidden = true;
-      } else {
-        grid.innerHTML = list.slice(0, 3).map(card).join('');
-        if (countEl) { countEl.textContent = list.length + ' upcoming'; countEl.hidden = false; }
-      }
-      bindSpotlight();
-    }
-
-    render();
-    // Load the ads from the server, then show them (ads-data.js fires "bloodlink:ads").
-    window.addEventListener('bloodlink:ads', render);
-    if (typeof A.fetchPublic === 'function') A.fetchPublic();
-  }
-
   initHero();
   initPage();
   initCells();
   initCta();
-  initAnnouncements();
 })();

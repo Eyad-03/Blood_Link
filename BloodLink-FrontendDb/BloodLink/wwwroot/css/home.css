@@ -87,6 +87,7 @@ button{font:inherit;color:inherit}
 .nav-links>a:hover::after,.nav-links>a.active::after{transform:scaleX(1);transform-origin:left}
 .login-link{font-size:14px;font-weight:600;color:var(--muted);transition:color .2s}
 .login-link:hover{color:var(--red)}
+button.login-link{padding:0;border:0;background:none;cursor:pointer}   /* "Sign out" */
 .nav-actions{gap:22px}
 /* "Log in" button next to "Sign up" (only when not signed in) */
 .nav-login{padding:11px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
