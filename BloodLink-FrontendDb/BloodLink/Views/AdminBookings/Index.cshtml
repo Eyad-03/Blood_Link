@@ -1,0 +1,29 @@
+@* The table and the window are in Views/Shared, because the conference supervisor uses them too. *@
+@model BookingsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Hall bookings";
+    ViewData["Section"] = "bookings";
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">VENUES</span><h1>Hall bookings</h1><p>View only — follow every request, its details and its status. The conference supervisor approves or rejects them.</p></div>
+    <form asp-action="Index" method="get">
+      <input type="hidden" name="status" value="@Model.Status">
+      <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search request, organization, venue…" aria-label="Search">
+    </form>
+  </div>
+  <partial name="_BookingsTable" />
+</section>
+
+@section Windows {
+  @if (Model.Selected != null)
+  {
+    <partial name="_BookingWindow" />
+  }
+  @if (Model.Document != null)
+  {
+    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, open = Model.Selected!.Id })!;
+    <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
+  }
+}

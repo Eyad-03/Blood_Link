@@ -5,7 +5,7 @@
      - Donor and "Needs blood" (Recipient) pages: _Navbar.cshtml loads this file,
        and we add the bell next to the profile menu.
      - Hospital dashboard: the bell is already in _HospitalLayout.cshtml
-     - Conference dashboard: it calls Notifications.attach(bellButton, () => [ ...items ]);
+     - Conference dashboard: the bell is already in _ConferenceLayout.cshtml
 
    One notification (item) looks like this:
      {
@@ -172,14 +172,15 @@
   window.Notifications = { attach };
 
   // =====================================================================
-  //   Donor, Recipient and Hospital: fill the bell of the top bar.
+  //   Donor, Recipient, Hospital and Conference: fill the bell of the top bar.
   // =====================================================================
   const user = window.currentUser;
 
-  // The hospital: HospitalNotificationsController makes the list.
-  const hospitalBell = document.getElementById("notificationButton");
-  if (user?.role === "Hospital" && hospitalBell) {
-    attach(hospitalBell, async () => (await fetch("/HospitalNotifications")).json());
+  // The dashboards: HospitalNotificationsController / ConferenceNotificationsController make the list.
+  const dashboardBell = document.getElementById("notificationButton");
+  if (dashboardBell && (user?.role === "Hospital" || user?.role === "ConferenceSupervisor")) {
+    const address = user.role === "Hospital" ? "/HospitalNotifications" : "/ConferenceNotifications";
+    attach(dashboardBell, async () => (await fetch(address)).json());
     return;
   }
 

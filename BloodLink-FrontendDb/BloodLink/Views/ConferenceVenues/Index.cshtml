@@ -1,0 +1,52 @@
+@model ConferenceVenuesViewModel
+@{
+    Layout = "_ConferenceLayout";
+    ViewData["Title"] = "New venue requests";
+    ViewData["Section"] = "venues";
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">VENUES</span><h1>New venue requests</h1><p>Hall owners ask to add their halls to the site. Approving a request creates the hall on the booking page right away.</p></div>
+    <form asp-action="Index" method="get">
+      <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search venue, owner, city…" aria-label="Search">
+    </form>
+  </div>
+  <section class="panel table-panel">
+    <div class="panel-heading"><div><span class="section-kicker">REQUESTS</span><h2>Requests to add a hall</h2></div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>REQUEST</th><th>VENUE</th><th>OWNER</th><th>CITY</th><th>CAPACITY</th><th>PRICE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @foreach (var v in Model.Rows)
+        {
+          bool pending = v.Status == VenueRequestStatus.Pending;
+          <tr>
+            <td><span class="request-id">VR-@v.Id</span><small class="cell-subtext">@Format.Ago(v.CreatedAt)</small></td>
+            <td><div class="org-cell"><partial name="_Avatar" model="v.Name" /><div><b>@v.Name</b><small>@v.EntityType</small></div></div></td>
+            <td>@v.OwnerName<small class="cell-subtext">@v.ContactName</small></td>
+            <td>@v.Governorate</td>
+            <td>@v.Capacity people</td>
+            <td><b>@v.Price.ToString("#,0.##")</b> JOD</td>
+            <td><partial name="_VenuePill" model="v.Status" /></td>
+            <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@v.Id">@(pending ? "Review" : "View")</a></td>
+          </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+          <tr><td colspan="8" class="empty-records">No venue requests yet.</td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+</section>
+
+@section Windows {
+  @if (Model.Selected != null)
+  {
+    <partial name="_VenueWindow" />
+  }
+  @if (Model.Document != null)
+  {
+    string back = Url.Action("Index", new { search = Model.Search, open = Model.Selected!.Id })!;
+    <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
+  }
+}

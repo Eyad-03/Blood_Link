@@ -1,0 +1,51 @@
+@model List<Hall>
+@{
+    Layout = "_ConferenceLayout";
+    ViewData["Title"] = "Halls";
+    ViewData["Section"] = "halls";
+
+    decimal percent = ViewBag.HallSharePercent;
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    bool IsPaid(HallBooking b) => b.Status == HallBookingStatus.Paid || b.Status == HallBookingStatus.Completed;
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">VENUES</span><h1>Halls</h1><p>Every venue with its requests and income.</p></div>
+  </div>
+  <section class="panel table-panel"><div class="table-wrap"><table>
+    <thead><tr><th>HALL</th><th>CITY</th><th>CAPACITY</th><th>PRICE</th><th>REQUESTS</th><th>NEW</th><th>UPCOMING</th><th>PAID</th><th>STRIPE (@percent.ToString("0.##")%)</th></tr></thead>
+    <tbody>
+      @foreach (var h in Model)
+      {
+        <tr>
+          <td><div class="org-cell"><partial name="_Avatar" model="h.Name" /><div><b>@h.Name</b><small>@(h.IsActive ? "Open for booking" : "Not active")</small></div></div></td>
+          <td>@h.Governorate</td>
+          <td>@h.Capacity people</td>
+          <td><b>@h.Price.ToString("#,0.##")</b> JOD</td>
+          <td>@h.Bookings.Count</td>
+          <td>@h.Bookings.Count(b => b.Status == HallBookingStatus.PendingApproval)</td>
+          <td>@h.Bookings.Count(b => b.EventDate >= today && (IsPaid(b) || b.Status == HallBookingStatus.Approved))</td>
+          <td><b>@h.Bookings.Where(IsPaid).Sum(b => b.Price).ToString("#,0.##")</b> JOD</td>
+          <td>
+            @if (string.IsNullOrEmpty(h.StripeAccountId))
+            {
+              <form asp-action="ConnectStripe" asp-route-id="@h.Id" method="post"><button class="record-action verify">Connect to Stripe</button></form>
+            }
+            else
+            {
+              <span class="status-pill approved">Connected</span>
+              @if (h.Iban?.Length > 8)
+              {
+                <small class="cell-subtext">@h.BankName · <span translate="no">@h.Iban[..4] •••• @h.Iban[^4..]</span></small>
+              }
+            }
+          </td>
+        </tr>
+      }
+      @if (Model.Count == 0)
+      {
+        <tr><td colspan="9" class="empty-records">No halls yet.</td></tr>
+      }
+    </tbody>
+  </table></div></section>
+</section>

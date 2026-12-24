@@ -1,0 +1,56 @@
+@* The 5 boxes (statuses) and the table of the hall bookings.
+   Used by the admin (view only) and the conference supervisor. asp-action="Index" = the Index of the open page. *@
+@model BookingsViewModel
+@{
+    bool supervisor = User.IsInRole("ConferenceSupervisor");
+    int step = 0;
+}
+<div class="pipeline">
+  @foreach (var stage in BookingStage.All)
+  {
+    int count = Model.All.Count(b => b.Status == stage.Status);
+    double part = Model.All.Count == 0 ? 0 : (double)count / Model.All.Count;   // the line under the box
+    bool active = Model.Status == stage.Status;
+    step++;
+    <!-- Press a box → only this status. Press it again → all. -->
+    <a class="stage @(active ? "active" : "")" style="--c:@stage.Color;--p:@part.ToString("0.000")"
+       asp-action="Index" asp-route-status="@(active ? null : stage.Status)" asp-route-search="@Model.Search">
+      <div class="stage-top"><span class="stage-ic"><partial name="_Icon" model="stage.Icon" /></span><span class="stage-step">0@(step)</span></div>
+      <b>@count</b><small>@stage.Text · @stage.Hint</small>
+    </a>
+  }
+</div>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div><span class="section-kicker">REQUESTS</span><h2>@(Model.Status == null ? "All requests" : BookingStage.Of(Model.Status.Value).Text + " requests")</h2></div>
+    @if (Model.Status != null)
+    {
+      <a class="record-action" asp-action="Index" asp-route-search="@Model.Search">Show all ×</a>
+    }
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>REQUEST</th><th>ORGANIZATION</th><th>VENUE</th><th>EVENT DATE</th><th>ATTENDEES</th><th>FEE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+    <tbody>
+      @foreach (var b in Model.Rows)
+      {
+        // The supervisor must answer new bookings and complete paid ones.
+        bool review = supervisor && (b.Status == HallBookingStatus.PendingApproval || b.Status == HallBookingStatus.Paid);
+        <tr>
+          <td><span class="request-id">@b.Id</span><small class="cell-subtext">@Format.Ago(b.CreatedAt)</small></td>
+          <td><div class="org-cell"><partial name="_Avatar" model="b.OrganizationName" /><div><b>@b.OrganizationName</b><small>@b.ContactName</small></div></div></td>
+          <td>@b.Hall.Name<small class="cell-subtext">@b.Hall.Governorate</small></td>
+          <td>@Format.Day(b.EventDate)<small class="cell-subtext">@b.EventTime</small></td>
+          <td>@b.Attendees</td>
+          <td><b>@b.Price.ToString("#,0.##")</b> JOD</td>
+          <td><partial name="_BookingPill" model="b.Status" /></td>
+          <td><a class="record-action @(review ? "verify" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@b.Id">@(review ? "Review" : "View")</a></td>
+        </tr>
+      }
+      @if (Model.Rows.Count == 0)
+      {
+        <tr><td colspan="8" class="empty-records">No booking requests here.</td></tr>
+      }
+    </tbody>
+  </table></div>
+</section>

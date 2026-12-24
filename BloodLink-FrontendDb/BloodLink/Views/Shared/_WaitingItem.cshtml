@@ -1,0 +1,7 @@
+@* One line that waits for the admin (Overview and the bell). Red time = waiting for more than 2 days. *@
+@model WaitingItem
+<a class="queue-item" href="@Model.Href">
+  <span class="q-icon @Model.Kind"><partial name="_Icon" model="Model.Kind" /></span>
+  <div><b>@Model.Title</b><small>@Model.Text</small></div>
+  <span class="q-age @(Model.Time < DateTime.UtcNow.AddHours(-48) ? "late" : "")">@Format.Ago(Model.Time)</span>
+</a>

@@ -1,0 +1,107 @@
+@* The window of one hospital / center (on the side of the page).
+   One form with several buttons. Every button sends it to its own action. *@
+@model AdminAccountsViewModel
+@{
+    var o = Model.Selected!;
+    bool pending = o.Status == OrganizationStatus.Pending;
+    var docs = o.Documents.OrderBy(d => d.Id).ToList();
+    int isChecked = docs.Count(d => d.IsChecked);
+    int missing = docs.Count(d => d.FileSizeBytes == null);
+}
+<dialog class="drawer" data-open aria-labelledby="drawerTitle">
+  <form method="post">
+    <a class="drawer-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <div class="drawer-body">
+      <header class="drawer-head">
+        <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
+        <div class="org-cell"><partial name="_Avatar" model="o.Name" /><div><h2 id="drawerTitle">@o.Name</h2><p><span>@Format.OrgType(o.Type)</span> · <span>@o.City</span> · registered @Format.Ago(o.RegisteredAt)</p></div></div>
+        <partial name="_AccountPill" model="o.Status.ToString()" />
+      </header>
+
+      <section class="drawer-section">
+        <h3>Organization details</h3>
+        <div class="info-grid">
+          <div><span>License no.</span><b>@(o.LicenseNumber ?? "—")</b></div>
+          <div><span>Account ID</span><b>@o.Id</b></div>
+          <div><span>Contact person</span><b>@(o.ContactPerson ?? "—")</b></div>
+          <div><span>Phone</span><b>@(o.Phone ?? "—")</b></div>
+          <div class="wide"><span>Email</span><b>@(o.Email ?? "—")</b></div>
+          <div class="wide"><span>Address</span><b>@(o.Address ?? "—")</b></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Submitted documents <small><span>@isChecked/3 checked</span>@if (missing > 0) {<text> · <span>@missing missing</span></text>}</small></h3>
+        <div class="doc-list">
+          @foreach (var d in docs)
+          {
+            bool uploaded = d.FileSizeBytes != null;
+            <div class="doc-row @(d.IsChecked ? "checked" : "")">
+              <span class="doc-ic"><partial name="_Icon" model='uploaded ? "doc" : "x"' /></span>
+              <div>
+                <b>@d.Name</b>
+                @if (uploaded)
+                {
+                  <small><span translate="no">@d.FileName</span> · @UploadStorage.SizeText(d.FileSizeBytes)</small>
+                }
+                else
+                {
+                  <small>Not uploaded yet</small>
+                }
+              </div>
+              @if (uploaded)
+              {
+                <a class="record-action print" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id" asp-route-doc="@d.Id">Open</a>
+              }
+              @if (uploaded && pending)
+              {
+                <button class="doc-check" asp-action="CheckDocument" asp-route-id="@o.Id" asp-route-doc="@d.Id" aria-pressed="@(d.IsChecked ? "true" : "false")" aria-label="Mark @d.Name as verified"></button>
+              }
+            </div>
+          }
+          @if (pending && o.SubmittedAt == null)
+          {
+            <p class="hint">The institution has not sent its documents yet. You can review them once it presses "Send for review".</p>
+          }
+        </div>
+        @if (pending)
+        {
+          <div class="check-progress"><span style="--p:@(isChecked * 100 / 3)%"></span></div>
+          <p class="hint">Open each document and tick it once verified. Activation unlocks when all 3 are checked.</p>
+        }
+      </section>
+
+      <section class="drawer-section">
+        @if (pending)
+        {
+          <h3>Rejection reason <small>required to reject</small></h3>
+          <textarea class="note-field" name="note" maxlength="500" placeholder="e.g. License number could not be verified…">@TempData["Note"]</textarea>
+        }
+        else if (o.Status == OrganizationStatus.Active)
+        {
+          <div class="final-banner ok"><span><partial name="_Icon" model='"check"' /></span><div><b>Account active</b><br><span>Activated @Format.Ago(o.DecidedAt ?? o.RegisteredAt).</span> <span>The organization can sign in and use the portal.</span></div></div>
+        }
+        else
+        {
+          <div class="final-banner no"><span><partial name="_Icon" model='"x"' /></span><div><b>Account rejected</b><br><span>@(o.RejectionReason ?? "No reason recorded.")</span></div></div>
+        }
+      </section>
+    </div>
+
+    <div class="drawer-foot">
+      @if (pending)
+      {
+        <button class="ghost-button danger" asp-action="Reject" asp-route-id="@o.Id">Reject</button>
+        <button class="primary-button success" asp-action="Activate" asp-route-id="@o.Id" disabled="@(isChecked < 3)">Activate account <span>→</span></button>
+      }
+      else if (o.Status == OrganizationStatus.Active)
+      {
+        <button class="ghost-button danger" asp-action="Revoke" asp-route-id="@o.Id" data-question="Revoke activation for @o.Name? They will lose access until re-verified." onclick="return confirm(this.dataset.question)">Revoke activation</button>
+      }
+      else
+      {
+        <button class="ghost-button" asp-action="Reopen" asp-route-id="@o.Id">Move back to pending</button>
+      }
+    </div>
+  </form>
+</dialog>

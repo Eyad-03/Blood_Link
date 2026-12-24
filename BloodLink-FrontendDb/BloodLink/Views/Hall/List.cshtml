@@ -1,5 +1,10 @@
+@* "List your venue": a hall owner sends a request to add a hall (HallController.List). *@
+@model ListVenueViewModel
 @{
     Layout = null;
+    string percent = ((decimal)ViewBag.HallSharePercent).ToString("0.##");          // 70
+    string fee = (100 - (decimal)ViewBag.HallSharePercent).ToString("0.##");        // 30
+    string? sent = TempData["VenueSent"] as string;                                 // the request was sent → show the message, not the form
 }
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -40,63 +45,80 @@
       <ol class="va-steps">
         <li data-step="venueStep1"><span>1</span><div><b>Venue information</b><small>Name, place, capacity and price</small></div></li>
         <li data-step="venueStep2"><span>2</span><div><b>Contact person</b><small>Who the supervisor talks to</small></div></li>
-        <li data-step="venueStep3"><span>3</span><div><b>Bank details</b><small>Where you receive your 70%</small></div></li>
+        <li data-step="venueStep3"><span>3</span><div><b>Bank details</b><small>Where you receive your @percent%</small></div></li>
         <li data-step="venueStep4"><span>4</span><div><b>Photo and documents</b><small>Checked by the conference supervisor</small></div></li>
       </ol>
 
       <ul class="va-perks">
-        <li>✓ Free listing — you get 70% of every booking</li>
+        <li>✓ Free listing — you get @percent% of every booking</li>
         <li>✓ Reviewed within a few days</li>
         <li>✓ Bookings come with documents</li>
       </ul>
     </aside>
 
-    <!-- ============ THE FORM (sent to the conference supervisor — venue-add.js) ============ -->
+    <!-- ============ THE FORM (HallController checks it and saves it) ============ -->
     <main class="va-main">
-      <div class="va-card" id="venueFormCard">
+      @if (sent != null)
+      {
+        <div class="va-card va-done">
+          <span class="va-done-mark">✓</span>
+          <h2>Your request was sent</h2>
+          <p>@sent</p>
+          <div class="va-actions center"><a class="va-btn va-btn-light" href="/">Back to home</a><a class="va-btn va-btn-primary" asp-action="List">List another venue</a></div>
+        </div>
+      }
+      else
+      {
+      <div class="va-card">
         <header class="va-head">
           <h2>Venue listing request</h2>
           <p>Fields marked <em>*</em> are required. After the conference supervisor approves the request, your hall appears for hospitals to book.</p>
         </header>
 
-        <form id="venueForm">
+        @if (!ViewData.ModelState.IsValid)
+        {
+          <p class="va-errors">Some fields need your attention. Please fix them, and choose the photo and the documents again.</p>
+        }
+
+        <form id="venueForm" asp-action="List" method="post" enctype="multipart/form-data">
           <!-- ---------- 1. Venue information ---------- -->
           <section class="va-section" id="venueStep1">
             <h3><span>1</span> Venue information</h3>
             <div class="va-grid">
-              <label><span>Venue name <em>*</em></span><input name="name" required maxlength="150" placeholder="e.g. Al-Hussein Cultural Hall"></label>
-              <label><span>Owned by (entity name) <em>*</em></span><input name="ownerName" required maxlength="150" placeholder="e.g. Greater Amman Municipality"></label>
-              <label><span>Entity type <em>*</em></span><select name="entityType" required><option value="">Select entity type</option><option>University</option><option>Community center</option><option>Government institution</option><option>Private institution</option></select></label>
-              <label><span>Governorate <em>*</em></span><select name="governorate" required><option value="">Select governorate</option><option>Amman</option><option>Irbid</option><option>Zarqa</option><option>Aqaba</option><option>Balqa</option><option>Jerash</option><option>Madaba</option><option>Karak</option><option>Mafraq</option><option>Ajloun</option><option>Ma'an</option><option>Tafilah</option></select></label>
-              <label class="full"><span>Address <em>*</em></span><input name="location" required maxlength="200" placeholder="Area, street, building — e.g. Jabal Al-Weibdeh, Amman"></label>
-              <label><span>Capacity (people) <em>*</em></span><input name="capacity" type="number" min="10" max="10000" required placeholder="e.g. 150"></label>
-              <label><span>Price per event / day (JOD) <em>*</em></span><input name="price" type="number" min="0" step="1" required placeholder="e.g. 120"></label>
+              <label><span>Venue name <em>*</em></span><input asp-for="Name" required placeholder="e.g. Al-Hussein Cultural Hall"><span class="va-error" asp-validation-for="Name"></span></label>
+              <label><span>Owned by (entity name) <em>*</em></span><input asp-for="OwnerName" required placeholder="e.g. Greater Amman Municipality"><span class="va-error" asp-validation-for="OwnerName"></span></label>
+              <label><span>Entity type <em>*</em></span><select asp-for="EntityType" required>
+                <option value="">Select entity type</option>@foreach (string item in ListVenueViewModel.EntityTypes) {<option value="@item">@item</option>}
+              </select><span class="va-error" asp-validation-for="EntityType"></span></label>
+              <label><span>Governorate <em>*</em></span><select asp-for="Governorate" required>
+                <option value="">Select governorate</option>@foreach (string item in ListVenueViewModel.Governorates) {<option value="@item">@item</option>}
+              </select><span class="va-error" asp-validation-for="Governorate"></span></label>
+              <label class="full"><span>Address <em>*</em></span><input asp-for="Location" required placeholder="Area, street, building — e.g. Jabal Al-Weibdeh, Amman"><span class="va-error" asp-validation-for="Location"></span></label>
+              <label><span>Capacity (people) <em>*</em></span><input asp-for="Capacity" type="number" min="10" max="10000" required placeholder="e.g. 150"><span class="va-error" asp-validation-for="Capacity"></span></label>
+              <label><span>Price per event / day (JOD) <em>*</em></span><input asp-for="Price" type="number" min="0" step="any" required placeholder="e.g. 120"><span class="va-error" asp-validation-for="Price"></span></label>
             </div>
 
             <div class="va-choice">
               <span>Supported event types <em>*</em></span>
               <div class="va-chips" id="venueEvents">
-                <label><input type="checkbox" name="events" value="Conference"><span>Conference</span></label>
-                <label><input type="checkbox" name="events" value="Initiative"><span>Initiative</span></label>
-                <label><input type="checkbox" name="events" value="Workshop"><span>Workshop</span></label>
-                <label><input type="checkbox" name="events" value="Training"><span>Training</span></label>
+                @foreach (string item in ListVenueViewModel.AllEvents)
+                {
+                  <label><input type="checkbox" name="Events" value="@item" checked="@Model.Events.Contains(item)"><span>@item</span></label>
+                }
               </div>
+              <span class="va-error" asp-validation-for="Events"></span>
             </div>
             <div class="va-choice">
               <span>Facilities</span>
               <div class="va-chips">
-                <label><input type="checkbox" name="features" value="Presentation screen"><span>Presentation screen</span></label>
-                <label><input type="checkbox" name="features" value="Sound system"><span>Sound system</span></label>
-                <label><input type="checkbox" name="features" value="Wi-Fi"><span>Wi-Fi</span></label>
-                <label><input type="checkbox" name="features" value="Air conditioning"><span>Air conditioning</span></label>
-                <label><input type="checkbox" name="features" value="Parking"><span>Parking</span></label>
-                <label><input type="checkbox" name="features" value="Stage"><span>Stage</span></label>
-                <label><input type="checkbox" name="features" value="Wheelchair access"><span>Wheelchair access</span></label>
-                <label><input type="checkbox" name="features" value="Catering area"><span>Catering area</span></label>
+                @foreach (string item in ListVenueViewModel.AllFeatures)
+                {
+                  <label><input type="checkbox" name="Features" value="@item" checked="@Model.Features.Contains(item)"><span>@item</span></label>
+                }
               </div>
             </div>
             <div class="va-grid">
-              <label class="full"><span>Venue description <em>*</em></span><textarea name="description" rows="4" required maxlength="1000" placeholder="Describe the hall, its layout and what makes it a good fit for community events..."></textarea></label>
+              <label class="full"><span>Venue description <em>*</em></span><textarea asp-for="Description" rows="4" required placeholder="Describe the hall, its layout and what makes it a good fit for community events..."></textarea><span class="va-error" asp-validation-for="Description"></span></label>
             </div>
           </section>
 
@@ -104,32 +126,28 @@
           <section class="va-section" id="venueStep2">
             <h3><span>2</span> Contact person</h3>
             <div class="va-grid">
-              <label><span>Full name <em>*</em></span><input name="contactName" required maxlength="100" placeholder="Full name"></label>
-              <label><span>Job title</span><input name="contactRole" maxlength="100" placeholder="e.g. Facilities manager"></label>
-              <label><span>Email address <em>*</em></span><input name="email" type="email" required placeholder="name@@example.com"></label>
-              <label><span>Phone number <em>*</em></span><input name="phone" type="tel" required pattern="07[0-9]{8}" placeholder="07XXXXXXXX"></label>
+              <label><span>Full name <em>*</em></span><input asp-for="ContactName" required placeholder="Full name"><span class="va-error" asp-validation-for="ContactName"></span></label>
+              <label><span>Job title</span><input asp-for="ContactRole" placeholder="e.g. Facilities manager"><span class="va-error" asp-validation-for="ContactRole"></span></label>
+              <label><span>Email address <em>*</em></span><input asp-for="Email" type="email" required placeholder="@("name@example.com")"><span class="va-error" asp-validation-for="Email"></span></label>
+              <label><span>Phone number <em>*</em></span><input asp-for="Phone" type="tel" required pattern="07[0-9]{8}" placeholder="07XXXXXXXX"><span class="va-error" asp-validation-for="Phone"></span></label>
             </div>
           </section>
 
           <!-- ---------- 3. Bank details ---------- -->
           <section class="va-section" id="venueStep3">
             <h3><span>3</span> Bank details</h3>
-            <!-- How the money of a booking is split (the 70 is read from the server in venue-add.js) -->
+            <!-- How the money of a booking is split (appsettings.json → Stripe → HallSharePercent) -->
             <div class="va-split">
-              <div class="va-split-bar"><span style="width:70%">You · <b data-hall-share>70</b>%</span><span>BloodLink · <b data-fee-share>30</b>%</span></div>
-              <p>Hospitals pay online by Visa (Stripe). <b><b data-hall-share>70</b>% of every booking</b> is paid to your venue and <b data-fee-share>30</b>% is kept by BloodLink as a service fee.</p>
+              <div class="va-split-bar"><span style="width:@percent%">You · <b>@percent</b>%</span><span>BloodLink · <b>@fee</b>%</span></div>
+              <p>Hospitals pay online by Visa (Stripe). <b>@percent% of every booking</b> is paid to your venue and @fee% is kept by BloodLink as a service fee.</p>
             </div>
             <div class="va-grid">
-              <label><span>Account holder name <em>*</em></span><input name="bankAccountHolder" required maxlength="100" placeholder="As written at the bank"></label>
-              <label><span>Bank <em>*</em></span><select name="bankName" required>
-                <option value="">Select bank</option>
-                <option>Arab Bank</option><option>Housing Bank</option><option>Jordan Islamic Bank</option><option>Bank of Jordan</option>
-                <option>Cairo Amman Bank</option><option>Jordan Kuwait Bank</option><option>Capital Bank</option><option>Etihad Bank</option>
-                <option>Jordan Ahli Bank</option><option>Arab Jordan Investment Bank</option><option>Safwa Islamic Bank</option><option>Jordan Commercial Bank</option>
-                <option>Other</option>
-              </select></label>
-              <label class="full"><span>IBAN <em>*</em></span><input name="iban" required maxlength="40" autocomplete="off" spellcheck="false" class="va-iban" placeholder="JO94 CBJO 0010 0000 0000 0131 0003 02"></label>
-              <label><span>SWIFT / BIC code</span><input name="swiftCode" maxlength="11" autocomplete="off" spellcheck="false" placeholder="e.g. ARABJOAX"></label>
+              <label><span>Account holder name <em>*</em></span><input asp-for="BankAccountHolder" required placeholder="As written at the bank"><span class="va-error" asp-validation-for="BankAccountHolder"></span></label>
+              <label><span>Bank <em>*</em></span><select asp-for="BankName" required>
+                <option value="">Select bank</option>@foreach (string item in ListVenueViewModel.Banks) {<option value="@item">@item</option>}
+              </select><span class="va-error" asp-validation-for="BankName"></span></label>
+              <label class="full"><span>IBAN <em>*</em></span><input asp-for="Iban" required autocomplete="off" spellcheck="false" class="va-iban" pattern="[A-Za-z]{2}[0-9]{2}( ?[0-9A-Za-z]){11,30}" title="2 letters, 2 numbers, then letters and numbers (e.g. JO94 CBJO 0010 ...)" placeholder="JO94 CBJO 0010 0000 0000 0131 0003 02"><span class="va-error" asp-validation-for="Iban"></span></label>
+              <label><span>SWIFT / BIC code</span><input asp-for="SwiftCode" autocomplete="off" spellcheck="false" placeholder="e.g. ARABJOAX"><span class="va-error" asp-validation-for="SwiftCode"></span></label>
             </div>
             <p class="va-hint va-secure">🔒 Only the conference supervisor sees these details. They are used to pay your share of each booking.</p>
           </section>
@@ -141,17 +159,23 @@
 
             <!-- The photo: a big box that shows the picture after choosing it -->
             <label class="va-photo">
-              <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" required>
+              <input type="file" name="Photo" accept=".jpg,.jpeg,.png,.webp" required>
               <span class="va-photo-empty"><i>▣</i><b>Venue photo <em>*</em></b><small>A clear photo of the hall — shown to hospitals (JPG, PNG or WEBP)</small></span>
               <span class="va-photo-preview hidden" id="photoPreview"><img alt="Venue photo preview"><small>Click to change the photo</small></span>
             </label>
 
-            <!-- The documents (data-doc). The text inside <b> is sent as the document name. -->
+            <span class="va-error" asp-validation-for="Photo"></span>
+
+            <!-- The documents -->
             <div class="va-docs">
-              <label class="va-doc"><input type="file" data-doc accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Proof of ownership or lease contract <em>*</em></b><small>Shows that your entity owns or manages the hall</small></span><strong class="file-name">Choose a file</strong></label>
-              <label class="va-doc"><input type="file" data-doc accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Entity registration certificate <em>*</em></b><small>Commercial or official registration of the entity</small></span><strong class="file-name">Choose a file</strong></label>
-              <label class="va-doc"><input type="file" data-doc accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Civil defense safety certificate <em>*</em></b><small>Fire safety and emergency exits approval</small></span><strong class="file-name">Choose a file</strong></label>
-              <label class="va-doc"><input type="file" data-doc accept=".pdf,.png,.jpg,.jpeg"><i>↑</i><span><b>Floor plan or extra photos</b><small>Optional — helps the supervisor understand the space</small></span><strong class="file-name">Choose a file</strong></label>
+              <label class="va-doc"><input type="file" name="Ownership" accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Proof of ownership or lease contract <em>*</em></b><small>Shows that your entity owns or manages the hall</small></span><strong class="file-name">Choose a file</strong></label>
+              <span class="va-error" asp-validation-for="Ownership"></span>
+              <label class="va-doc"><input type="file" name="Registration" accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Entity registration certificate <em>*</em></b><small>Commercial or official registration of the entity</small></span><strong class="file-name">Choose a file</strong></label>
+              <span class="va-error" asp-validation-for="Registration"></span>
+              <label class="va-doc"><input type="file" name="Safety" accept=".pdf,.png,.jpg,.jpeg" required><i>↑</i><span><b>Civil defense safety certificate <em>*</em></b><small>Fire safety and emergency exits approval</small></span><strong class="file-name">Choose a file</strong></label>
+              <span class="va-error" asp-validation-for="Safety"></span>
+              <label class="va-doc"><input type="file" name="FloorPlan" accept=".pdf,.png,.jpg,.jpeg"><i>↑</i><span><b>Floor plan or extra photos</b><small>Optional — helps the supervisor understand the space</small></span><strong class="file-name">Choose a file</strong></label>
+              <span class="va-error" asp-validation-for="FloorPlan"></span>
             </div>
           </section>
 
@@ -163,21 +187,15 @@
           </div>
         </form>
       </div>
-
-      <!-- ============ SENT ============ -->
-      <div class="va-card va-done hidden" id="venueDone">
-        <span class="va-done-mark">✓</span>
-        <h2>Your request was sent</h2>
-        <p id="venueDoneText">The conference supervisor will review it and contact you.</p>
-        <div class="va-actions center"><a class="va-btn va-btn-light" href="/">Back to home</a><button class="va-btn va-btn-primary" type="button" id="venueAnother">List another venue</button></div>
-      </div>
+      }
 
       <p class="va-copy">© 2026 BloodLink Community</p>
     </main>
   </div>
 
-  <div class="toast" id="toast" role="status"></div>
-  <script src="/js/api.js" asp-append-version="true"></script>
-  <script src="/js/venue-add.js" asp-append-version="true"></script>
+  @if (sent == null)
+  {
+    <script src="/js/venue-add.js" asp-append-version="true"></script>
+  }
 </body>
 </html>

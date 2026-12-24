@@ -22,7 +22,14 @@
     window.scrollTo({ top: saved.top, behavior: "instant" });
   }
 
-  const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ page: here, top: window.scrollY }));
+  // The same for the window on the side (admin and conference pages): .drawer-body is the part that scrolls.
+  const windowBody = document.querySelector(".drawer-body");
+  if (saved && saved.page === here && windowBody && saved.windowTop != null) {
+    document.documentElement.classList.add("same-window");
+    document.addEventListener("DOMContentLoaded", () => { windowBody.scrollTop = saved.windowTop; });
+  }
+
+  const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ page: here, top: window.scrollY, windowTop: windowBody?.scrollTop }));
   document.addEventListener("submit", (e) => { if (!e.defaultPrevented && !e.target.dataset.top) remember(); });
   document.addEventListener("click", (e) => {
     const link = e.target.closest("a[href]");

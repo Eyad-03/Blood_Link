@@ -1,0 +1,79 @@
+@* The window of one donor or recipient (on the side of the page). *@
+@model AdminUsersViewModel
+@{
+    var u = Model.Selected!;
+    bool suspended = u.Status == AccountStatus.Suspended;
+}
+<dialog class="drawer" data-open aria-labelledby="drawerTitle">
+  <form method="post">
+    <a class="drawer-close" data-close asp-action="Index" asp-route-role="@Model.Role" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <div class="drawer-body">
+      <header class="drawer-head">
+        <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
+        <div class="org-cell"><partial name="_Avatar" model="u.FullName" /><div><h2 id="drawerTitle">@u.FullName</h2><p><span>@u.Role</span> · <span>@(u.City ?? "—")</span> · joined @Format.Ago(u.CreatedAt)</p></div></div>
+        <partial name="_AccountPill" model="u.Status.ToString()" />
+      </header>
+
+      <section class="drawer-section">
+        <h3>Profile</h3>
+        <div class="info-grid">
+          <div><span>User ID</span><b>@u.Id</b></div>
+          <div><span>Blood type</span><b>@(u.BloodType == null ? "—" : Format.Blood(u.BloodType))</b></div>
+          <div><span>Phone</span><b>@(u.Phone ?? "—")</b></div>
+          <div><span>City</span><b>@(u.City ?? "—")</b></div>
+          <div class="wide"><span>Email</span><b>@u.Email</b></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Activity</h3>
+        <div class="info-grid">
+          <div><span>Donations</span><b>@Model.Donations</b></div>
+          <div><span>Last active</span><b>@Format.Ago(u.LastActiveAt)</b></div>
+          <div><span>Joined</span><b>@Format.Day(u.CreatedAt)</b></div>
+          <div><span>Reports filed</span><b>@Model.Reports.Count</b></div>
+        </div>
+      </section>
+
+      @if (Model.Reports.Count > 0)
+      {
+        <section class="drawer-section">
+          <h3>Reports from this user <small>click to open</small></h3>
+          <div class="doc-list">
+            @foreach (var r in Model.Reports)
+            {
+              bool read = r.Status == ReportStatus.Resolved;
+              <a class="doc-row" asp-controller="AdminReports" asp-action="Index" asp-route-tab="@(read ? "read" : "unread")" asp-route-open="@r.Id">
+                <span class="doc-ic"><partial name="_Icon" model='"report"' /></span>
+                <div><b>@r.Title</b><small>@r.Id · <span>@(read ? "Read" : "Unread")</span></small></div>
+              </a>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="drawer-section">
+        @if (suspended)
+        {
+          <div class="final-banner no"><span><partial name="_Icon" model='"x"' /></span><div><b>Account suspended</b><br><span>@(u.SuspendReason ?? "No reason recorded.")</span>@if (u.SuspendedAt != null) {<text> · <span>@Format.Ago(u.SuspendedAt)</span></text>}</div></div>
+        }
+        else
+        {
+          <h3>Suspension reason <small>required to suspend</small></h3>
+          <textarea class="note-field" name="note" maxlength="500" placeholder="e.g. Fake appointment requests, abusive messages…"></textarea>
+        }
+      </section>
+    </div>
+
+    <div class="drawer-foot">
+      @if (suspended)
+      {
+        <button class="primary-button success" asp-action="Reactivate" asp-route-id="@u.Id">Reactivate user <span>→</span></button>
+      }
+      else
+      {
+        <button class="ghost-button danger" asp-action="Suspend" asp-route-id="@u.Id">Suspend user</button>
+      }
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,111 @@
+@* The frame of every admin page: the sidebar, the top bar and the footer.
+   A page uses it with:   Layout = "_AdminLayout";
+   and gives it:
+     ViewData["Title"]    the name of the page (also in the top bar)
+     ViewData["Section"]  the link that is active in the sidebar
+     section Styles / Windows / Scripts   (optional) extra CSS, dialogs and JavaScript *@
+@{
+    AdminSidebar side = ViewBag.Sidebar;              // AdminBaseController fills it
+    string userName = User.Identity!.Name ?? "";
+    string section = ViewData["Section"] as string ?? "";
+    string Active(string name) => name == section ? "nav-item active" : "nav-item";
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14151f">
+<meta name="description" content="BloodLink platform administration dashboard">
+<title>@ViewData["Title"] | BloodLink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/admin.css" asp-append-version="true">
+@await RenderSectionAsync("Styles", required: false)
+<link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/assistant.css" asp-append-version="true">
+<partial name="_Language" />
+</head>
+<body data-celebrate="@TempData["Celebrate"]">
+<partial name="_CurrentUser" />
+
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/Admin">
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Admin console</small></span>
+  </a>
+  <span class="side-pill" aria-hidden="true"></span>
+  <div class="nav-caption">Control</div>
+  <nav class="side-nav">
+    <a class="@Active("overview")" href="/Admin"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
+    <a class="@Active("users")" href="/AdminUsers"><span><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.2-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .6 3.3 2.4 3.8 5.2"/></svg></span> Users <b class="nav-count neutral">@side.Users</b></a>
+  </nav>
+  <div class="nav-caption">Review queues</div>
+  <nav class="side-nav">
+    <a class="@Active("accounts")" href="/AdminAccounts"><span><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg></span> Account verification <b class="nav-count" hidden="@(side.Accounts == 0)">@side.Accounts</b></a>
+    <a class="@Active("bookings")" href="/AdminBookings"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg></span> Hall bookings <b class="nav-count" hidden="@(side.Bookings == 0)">@side.Bookings</b></a>
+    <a class="@Active("reports")" href="/AdminReports"><span><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span> Reports <b class="nav-count" hidden="@(side.Reports == 0)">@side.Reports</b></a>
+  </nav>
+  <div class="nav-caption">Site</div>
+  <nav class="side-nav">
+    <a class="nav-item" href="/Hall/List"><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg></span> List-a-venue page</a>
+  </nav>
+
+  <div class="side-account">
+    <span class="side-avatar" aria-hidden="true">@Format.Initials(userName)</span>
+    <div><b title="@userName">@userName</b><small>Full access</small></div>
+    <button class="logout" id="logoutButton" type="submit" form="logoutForm" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
+  </div>
+</aside>
+<div class="sidebar-backdrop" aria-hidden="true"></div>
+
+<main class="main">
+<header class="topbar">
+  <button class="icon-button menu-button" id="menuButton" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <div class="page-crumb"><span>Admin console</span><span class="crumb-sep">/</span><b>@ViewData["Title"]</b></div>
+  <div class="top-actions">
+    <partial name="_LanguageButton" model='""' />
+    <!-- The bell: a list of everything that waits. admin.js opens and closes it. -->
+    <div class="notif-wrap">
+      <button class="icon-button notification-button @(side.Waiting.Count > 0 ? "has-new" : "")" id="notificationButton" aria-label="Notifications" aria-expanded="false" aria-controls="notifMenu"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
+      <div class="notif-menu" id="notifMenu" hidden>
+        <div class="notif-head"><b>Notifications</b><span>@side.Waiting.Count</span></div>
+        <div class="notif-list">
+          @foreach (var item in side.Waiting)
+          {
+            <partial name="_WaitingItem" model="item" />
+          }
+          @if (side.Waiting.Count == 0)
+          {
+            <div class="queue-empty"><span><partial name="_Icon" model='"check"' /></span><b>All caught up</b><small>No new notifications.</small></div>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="user-divider"></div>
+    <div class="user-info"><b>@userName</b><small>Super administrator</small></div>
+    <div class="user-avatar">@Format.Initials(userName)</div>
+  </div>
+</header>
+
+<div class="page-content">
+@RenderBody()
+<footer class="footer"><span>© 2026 BloodLink Admin Console</span><span>Keeping the community safe and verified <b class="footer-heart">♥</b></span><span class="demo-label">DEMO DATA</span></footer>
+</div>
+</main>
+</div>
+
+<!-- The windows (dialogs) of the page -->
+@await RenderSectionAsync("Windows", required: false)
+
+<partial name="_Message" />
+<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
+<script src="/js/dashboard.js" asp-append-version="true"></script>
+<script src="/js/admin.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+<!-- BloodLink data assistant (hospital / admin only): the button at the bottom right -->
+<script src="/js/assistant.js" asp-append-version="true" defer></script>
+</body>
+</html>

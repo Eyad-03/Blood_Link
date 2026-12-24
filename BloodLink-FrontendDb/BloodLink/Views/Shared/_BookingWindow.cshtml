@@ -1,0 +1,150 @@
+@* The window of one hall booking (on the side of the page).
+   The admin only reads it. The conference supervisor also sees the message box and the buttons. *@
+@model BookingsViewModel
+@{
+    var b = Model.Selected!;
+    bool supervisor = User.IsInRole("ConferenceSupervisor");
+    bool isNew = b.Status == HallBookingStatus.PendingApproval;
+    bool approved = b.Status == HallBookingStatus.Approved;
+    bool paid = b.Status == HallBookingStatus.Paid;
+    bool completed = b.Status == HallBookingStatus.Completed;
+    bool rejected = b.Status == HallBookingStatus.Rejected;
+
+    // The 4 steps, and how many of them are done
+    string[] steps = { "Submitted", "Approved", "Paid", "Completed" };
+    int done = completed ? 4 : paid ? 3 : approved ? 2 : 1;
+    bool paymentSkipped = completed && b.PaidAt == null;   // settled without the site
+}
+<dialog class="drawer" data-open aria-labelledby="drawerTitle">
+  <form method="post">
+    <a class="drawer-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <div class="drawer-body">
+      <header class="drawer-head">
+        <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
+        <div class="org-cell"><partial name="_Avatar" model="b.OrganizationName" /><div><h2 id="drawerTitle">@b.Hall.Name</h2><p>@b.Id · <span>@b.OrganizationName</span></p></div></div>
+        <partial name="_BookingPill" model="b.Status" />
+      </header>
+
+      <section class="drawer-section">
+        <h3>Progress <small>what the requester sees</small></h3>
+        <ol class="status-steps">
+          @if (rejected)
+          {
+            <li class="done">Submitted</li>
+            <li class="stop">Rejected</li>
+          }
+          else
+          {
+            @for (int i = 0; i < steps.Length; i++)
+            {
+              bool skipped = steps[i] == "Paid" && paymentSkipped;
+              <li class="@(i < done && !skipped ? "done" : i == done ? "current" : "")">@(skipped ? "Paid (skipped)" : steps[i])</li>
+            }
+          }
+        </ol>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Event details</h3>
+        <div class="info-grid">
+          <div><span>Event type</span><b>@b.EventType</b></div>
+          <div><span>Date &amp; time</span><b><span>@Format.Day(b.EventDate)</span> · <span>@b.EventTime</span></b></div>
+          <div><span>Attendees</span><b>@b.Attendees people</b></div>
+          <div><span>Booking fee</span><b><span>@Format.Money(b.Price)</span>@if (b.PaymentMethod != null) {<text> · <span>paid by @b.PaymentMethod</span></text>}</b></div>
+          <div><span>Contact</span><b>@b.ContactName</b></div>
+          <div><span>Phone</span><b>@b.Phone</b></div>
+          <div class="wide"><span>Email</span><b>@b.Email</b></div>
+          <div class="wide"><span>Description</span><b>@(b.Description ?? "—")</b></div>
+        </div>
+      </section>
+
+      @* Only for the supervisor: how the payment was split between the hall and BloodLink *@
+      @if (supervisor && (paid || completed) && b.HallShare > 0)
+      {
+        bool sent = !string.IsNullOrEmpty(b.StripeTransferId);
+        int hallPercent = (int)Math.Round(b.HallShare / b.Price * 100);
+        <section class="drawer-section">
+          <h3>Payment split <small>Stripe</small></h3>
+          <div class="info-grid">
+            <div><span>Paid by the hospital</span><b>@Format.Money(b.Price)</b></div>
+            <div><span>BloodLink fee (@(100 - hallPercent)%)</span><b>@Format.Money(b.PlatformFee)</b></div>
+            <div><span>Hall's share (@hallPercent%)</span><b>@Format.Money(b.HallShare)</b></div>
+            <div><span>Transfer to the hall</span><b class="status-pill @(sent ? "approved" : "pending")">@(sent ? "Sent" : "Not sent yet")</b></div>
+          </div>
+          @if (!sent)
+          {
+            <p class="hint">@(string.IsNullOrEmpty(b.Hall.StripeAccountId) ? "The hall is not connected to Stripe yet — connect it in Halls first." : "The transfer to the hall failed.")</p>
+            <button class="record-action verify" asp-action="SendHallShare" asp-route-id="@b.Id">Send @hallPercent% to the hall</button>
+          }
+        </section>
+      }
+
+      <section class="drawer-section">
+        <h3>Documents <small>@b.Documents.Count/3 attached</small></h3>
+        <div class="doc-list">
+          @foreach (var d in b.Documents)
+          {
+            bool uploaded = d.FilePath.StartsWith("hall-");   // old requests only saved the name of the file
+            <div class="doc-row">
+              <span class="doc-ic"><partial name="_Icon" model='"doc"' /></span>
+              <div><b>@d.Label</b><small><span translate="no">@System.IO.Path.GetFileName(d.FilePath)</span>@if (!uploaded) {<span> · name only</span>}</small></div>
+              <a class="record-action print" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@b.Id" asp-route-doc="@d.Id">@(uploaded ? "Open" : "Preview")</a>
+            </div>
+          }
+          @if (b.Documents.Count == 0)
+          {
+            <p class="hint">No documents attached.</p>
+          }
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        @if (completed)
+        {
+          <div class="final-banner done"><span><partial name="_Icon" model='"star"' /></span><div><b>Booking completed</b><br>@(b.AdminNote ?? "The requester sees this booking as completed.")</div></div>
+        }
+        else if (rejected)
+        {
+          <div class="final-banner no"><span><partial name="_Icon" model='"x"' /></span><div><b>Request rejected</b><br>@(b.AdminNote ?? "No reason recorded.")</div></div>
+        }
+        else if (supervisor)
+        {
+          <h3>Message to requester <small>@(isNew ? "required to reject" : "optional")</small></h3>
+          <textarea class="note-field" name="note" maxlength="500" placeholder="Shown in the user's “My Requests”…"></textarea>
+          @if (!string.IsNullOrEmpty(b.AdminNote))
+          {
+            <p class="hint"><b>Last message sent:</b> <span>@b.AdminNote</span></p>
+          }
+          <p class="hint">@(isNew ? "Approving unlocks payment for the requester." : approved ? "Approved — the requester can now pay. You can also mark it completed if it was settled offline." : "Payment received. Mark it completed once the event is done.")</p>
+        }
+        else
+        {
+          <h3>Decision <small>view only</small></h3>
+          <div class="final-banner info"><span><partial name="_Icon" model='"inbox"' /></span><div><b>Handled by the conference supervisor</b><br>@(isNew ? "Waiting for the supervisor to approve or reject it." : approved ? "Approved by the supervisor — waiting for the requester to pay." : "Paid — the supervisor will mark it as completed.")</div></div>
+          @if (!string.IsNullOrEmpty(b.AdminNote))
+          {
+            <p class="hint"><b>Last message sent to the requester:</b> <span>@b.AdminNote</span></p>
+          }
+        }
+      </section>
+    </div>
+
+    @if (supervisor && !completed && !rejected)
+    {
+      <div class="drawer-foot">
+        @if (isNew || approved)
+        {
+          <button class="ghost-button danger" asp-action="Reject" asp-route-id="@b.Id">Reject</button>
+        }
+        @if (isNew)
+        {
+          <button class="primary-button success" asp-action="Approve" asp-route-id="@b.Id">Approve request <span>→</span></button>
+        }
+        else
+        {
+          <button class="primary-button violet" asp-action="Complete" asp-route-id="@b.Id">Mark as completed <span>→</span></button>
+        }
+      </div>
+    }
+  </form>
+</dialog>

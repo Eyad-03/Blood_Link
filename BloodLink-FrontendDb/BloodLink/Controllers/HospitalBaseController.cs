@@ -23,13 +23,6 @@ namespace BloodLink.Controllers
 
         protected static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
-        // A message with the small "blood drops" animation (_HospitalLayout.cshtml reads it).
-        protected void ShowSuccess(string text)
-        {
-            ShowMessage(text);
-            TempData["Celebrate"] = "yes";
-        }
-
         // This runs after every action. When the action shows a page, we add the numbers of the sidebar.
         public override void OnActionExecuted(ActionExecutedContext context)
         {

@@ -117,6 +117,33 @@ namespace BloodLink.Helpers
             return local.ToString("d MMM") + ", " + time;
         }
 
+        // DateTime (UTC) -> "14 Dec 2026"
+        public static string Day(DateTime utc)
+        {
+            return Day(DateOnly.FromDateTime(DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime()));
+        }
+
+        // How long ago:  "just now" / "5m ago" / "3h ago" / "4d ago" / "14 Nov 2026"   (null -> "—")
+        public static string Ago(DateTime? utc)
+        {
+            if (utc == null) return "—";
+            var time = DateTime.UtcNow - utc.Value;
+            if (time.TotalMinutes < 1) return "just now";
+            if (time.TotalHours < 1) return (int)time.TotalMinutes + "m ago";
+            if (time.TotalDays < 1) return (int)time.TotalHours + "h ago";
+            if (time.TotalDays < 30) return (int)time.TotalDays + "d ago";
+            return Day(utc.Value);
+        }
+
+        // "today" / "tomorrow" / "in 5 days" / "3 days ago"
+        public static string DaysLeft(DateOnly date)
+        {
+            int days = date.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber;
+            if (days == 0) return "today";
+            if (days == 1) return "tomorrow";
+            return days > 0 ? $"in {days} days" : $"{-days} days ago";
+        }
+
         // 1250.5 -> "1,250.5 JOD"
         public static string Money(decimal amount)
         {

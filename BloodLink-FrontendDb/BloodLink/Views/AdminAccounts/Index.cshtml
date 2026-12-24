@@ -1,0 +1,69 @@
+@model AdminAccountsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Account verification";
+    ViewData["Section"] = "accounts";
+
+    string[] tabs = { "Pending", "Active", "Rejected", "all" };
+    int Count(string status) => Model.All.Count(o => status == "all" || o.Status.ToString() == status);
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">ONBOARDING</span><h1>Account verification</h1><p>New hospitals and centers stay inactive until their documents are checked and the account is activated.</p></div>
+    <form asp-action="Index" method="get">
+      <input type="hidden" name="status" value="@Model.Status">
+      <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search name, city, license…" aria-label="Search">
+    </form>
+  </div>
+  <div class="tab-bar">
+    @foreach (string status in tabs)
+    {
+      <a class="tab @(status == Model.Status ? "active" : "")" asp-action="Index" asp-route-status="@status" asp-route-search="@Model.Search">@(status == "all" ? "All" : status) <b>@Count(status)</b></a>
+    }
+  </div>
+  <section class="panel table-panel"><div class="table-wrap"><table>
+    <thead><tr><th>ORGANIZATION</th><th>TYPE</th><th>CITY</th><th>REGISTERED</th><th>DOCUMENTS</th><th>STATUS</th><th>ACTION</th></tr></thead>
+    <tbody>
+      @foreach (var o in Model.Rows)
+      {
+        bool pending = o.Status == OrganizationStatus.Pending;
+        int isChecked = o.Documents.Count(d => d.IsChecked);
+        <tr>
+          <td><div class="org-cell"><partial name="_Avatar" model="o.Name" /><div><b>@o.Name</b><small>@o.Id · @(o.Email ?? "—")</small></div></div></td>
+          <td>@Format.OrgType(o.Type)</td>
+          <td>@o.City</td>
+          <td>@Format.Day(o.RegisteredAt)<small class="cell-subtext">@Format.Ago(o.RegisteredAt)</small></td>
+          <!-- 3 small boxes: green = the admin ticked the document -->
+          <td><span class="doc-meter"><i>@for (int i = 0; i < 3; i++) {<span class="@(i < isChecked ? "on" : "")"></span>}</i>@o.Documents.Count(d => d.FileSizeBytes != null)/3 uploaded</span></td>
+          <td>
+            @if (pending && o.SubmittedAt == null)
+            {
+              <span class="status-pill pending">Waiting for documents</span>
+            }
+            else
+            {
+              <partial name="_AccountPill" model="o.Status.ToString()" />
+            }
+          </td>
+          <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id">@(pending ? "Review" : "View")</a></td>
+        </tr>
+      }
+      @if (Model.Rows.Count == 0)
+      {
+        <tr><td colspan="7" class="empty-records">@(string.IsNullOrEmpty(Model.Search) ? "No accounts here." : "No accounts match your search.")</td></tr>
+      }
+    </tbody>
+  </table></div></section>
+</section>
+
+@section Windows {
+  @if (Model.Selected != null)
+  {
+    <partial name="_AccountWindow" />
+  }
+  @if (Model.Document != null)
+  {
+    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, open = Model.Selected!.Id })!;
+    <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
+  }
+}

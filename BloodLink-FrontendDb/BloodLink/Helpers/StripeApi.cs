@@ -6,7 +6,7 @@ using BloodLink.Models.Entities;
 namespace BloodLink.Helpers
 {
     // Small helper to talk to Stripe's web API (https://api.stripe.com/v1/...) with a normal HttpClient.
-    // Used by PaymentsController (payments) and ConferencePanelController (connecting a hall to Stripe).
+    // Used by PaymentsController (payments) and ConferenceVenuesController / ConferenceHallsController (connecting a hall to Stripe).
     //
     // HOW THE MONEY IS SPLIT (Stripe Connect — "separate charges and transfers"):
     //   1. When the conference supervisor approves a venue, the hall gets its own Stripe account

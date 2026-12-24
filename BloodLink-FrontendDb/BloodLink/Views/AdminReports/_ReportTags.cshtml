@@ -1,0 +1,6 @@
+@* "Unread" + "High priority" *@
+@model Report
+@{
+    bool read = Model.Status == ReportStatus.Resolved;
+}
+<span class="status-pill @(read ? "resolved" : "new")">@(read ? "Read" : "Unread")</span><span class="prio @Model.Priority.ToString().ToLower()">@Model.Priority priority</span>

@@ -1,0 +1,32 @@
+@model List<HallBooking>
+@{
+    Layout = "_ConferenceLayout";
+    ViewData["Title"] = "Event schedule";
+    ViewData["Section"] = "schedule";
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">CALENDAR</span><h1>Event schedule</h1><p>Upcoming events in the halls (approved, paid and completed bookings).</p></div>
+  </div>
+  <section class="panel table-panel"><div class="table-wrap"><table>
+    <thead><tr><th>DATE</th><th>VENUE</th><th>EVENT</th><th>ORGANIZATION</th><th>ATTENDEES</th><th>STATUS</th><th>ACTION</th></tr></thead>
+    <tbody>
+      @foreach (var b in Model)
+      {
+        <tr>
+          <td><b>@Format.Day(b.EventDate)</b><small class="cell-subtext"><span>@Format.DaysLeft(b.EventDate)</span> · <span>@b.EventTime</span></small></td>
+          <td>@b.Hall.Name<small class="cell-subtext">@b.Hall.Governorate</small></td>
+          <td>@b.EventType</td>
+          <td><div class="org-cell"><partial name="_Avatar" model="b.OrganizationName" /><div><b>@b.OrganizationName</b><small>@b.Phone</small></div></div></td>
+          <td>@b.Attendees</td>
+          <td><partial name="_BookingPill" model="b.Status" /></td>
+          <td><a class="record-action print" asp-controller="ConferenceBookings" asp-action="Index" asp-route-open="@b.Id">View</a></td>
+        </tr>
+      }
+      @if (Model.Count == 0)
+      {
+        <tr><td colspan="7" class="empty-records">No upcoming events yet.</td></tr>
+      }
+    </tbody>
+  </table></div></section>
+</section>

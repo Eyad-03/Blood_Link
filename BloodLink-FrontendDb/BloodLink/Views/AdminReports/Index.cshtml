@@ -1,0 +1,109 @@
+@model AdminReportsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Reports";
+    ViewData["Section"] = "reports";
+
+    var r = Model.Selected;
+
+    // The icon of every kind of report
+    string IconOf(Report report) => report.Category switch
+    {
+        "Technical issue" => "bug",
+        "Donor complaint" => "user",
+        "Booking issue" => "booking",
+        "Hospital issue" => "account",
+        "Data correction" => "drop",
+        _ => "report"
+    };
+}
+<section class="page-section">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">INBOX</span><h1>Incoming reports</h1><p>Issues, complaints and flags sent by users, hospitals and centers.</p></div>
+    <form asp-action="Index" method="get">
+      <input type="hidden" name="tab" value="@Model.Tab">
+      <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search reports…" aria-label="Search">
+    </form>
+  </div>
+  <div class="tab-bar">
+    <a class="tab @(Model.Tab == "unread" ? "active" : "")" asp-action="Index" asp-route-tab="unread" asp-route-search="@Model.Search">Unread <b>@Model.Unread</b></a>
+    <a class="tab @(Model.Tab == "read" ? "active" : "")" asp-action="Index" asp-route-tab="read" asp-route-search="@Model.Search">Read <b>@Model.Read</b></a>
+  </div>
+
+  <div class="inbox">
+    <!-- The list -->
+    <div class="panel inbox-list">
+      @foreach (var item in Model.Rows)
+      {
+        <a class="report-item @(item.Id == r?.Id ? "active" : "")" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@item.Id">
+          <span class="r-ic @item.Priority.ToString().ToLower()"><partial name="_Icon" model="IconOf(item)" /></span>
+          <div>
+            <div class="r-top"><b translate="no">@item.Title</b><time>@Format.Ago(item.CreatedAt)</time></div>
+            <p translate="no">@item.FromName · @item.Body</p>
+            <div class="r-tags"><partial name="_ReportTags" model="item" /></div>
+          </div>
+          @if (item.Status != ReportStatus.Resolved)
+          {
+            <span class="unread-dot"></span>
+          }
+        </a>
+      }
+      @if (Model.Rows.Count == 0)
+      {
+        <div class="list-empty">No reports in this view.</div>
+      }
+    </div>
+
+    <!-- The open report -->
+    <article class="panel inbox-detail" id="reportDetail">
+      @if (r == null)
+      {
+        <div class="empty-detail"><span><partial name="_Icon" model='"inbox"' /></span><b>Select a report</b><small>Pick a report from the list to read and act on it.</small></div>
+      }
+      else
+      {
+        <div class="rd-head">
+          <span class="r-ic @r.Priority.ToString().ToLower()"><partial name="_Icon" model="IconOf(r)" /></span>
+          <div>
+            <h2 translate="no">@r.Title</h2>
+            <p>@r.Id · <span>@Format.Day(r.CreatedAt)</span> · <span>@Format.Ago(r.CreatedAt)</span></p>
+            <div class="rd-tags"><partial name="_ReportTags" model="r" /><span class="prio low">@r.Category</span></div>
+          </div>
+        </div>
+        <div class="rd-body" translate="no">@r.Body</div>
+        <div class="rd-meta">
+          <div><span>FROM</span><b translate="no">@r.FromName</b></div>
+          <div><span>ROLE</span><b>@r.ReporterRole</b></div>
+          <div><span>RELATED TO</span><b>@r.Related</b></div>
+        </div>
+        @if (r.Attachments.Count > 0)
+        {
+          <div class="rd-attach">
+            @foreach (var file in r.Attachments)
+            {
+              <a asp-action="Index" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-doc="@file.Id" translate="no">📎 @System.IO.Path.GetFileName(file.FilePath)</a>
+            }
+          </div>
+        }
+        <form class="rd-actions" method="post">
+          @if (r.Status == ReportStatus.Resolved)
+          {
+            <button class="ghost-button" asp-action="MarkUnread" asp-route-id="@r.Id">Mark as unread</button>
+          }
+          else
+          {
+            <button class="primary-button success" asp-action="MarkRead" asp-route-id="@r.Id">Mark as read <span>✓</span></button>
+          }
+        </form>
+      }
+    </article>
+  </div>
+</section>
+
+@section Windows {
+  @if (Model.Document != null)
+  {
+    string back = Url.Action("Index", new { tab = Model.Tab, search = Model.Search, open = r!.Id })!;
+    <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
+  }
+}

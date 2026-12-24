@@ -37,7 +37,7 @@
       const result = await card.pay(dialog.dataset.payUrl);   // the server calculates the amount
       document.getElementById("payMethod").textContent = "Visa •••• " + result.last4;
       show("success");
-      celebrate();   // hospital.js
+      celebrate();   // dashboard.js
     } catch (e) { showError(e.message); }
   });
 })();

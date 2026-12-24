@@ -14,6 +14,7 @@ namespace BloodLink.Controllers
     //   CurrentUserId   → the id of the signed-in user (read from the sign-in cookie)
     //   CurrentUser()   → the signed-in user from the database
     //   ShowMessage(...) → a small message on the next page (Views/Shared/_Message.cshtml)
+    //   ShowSuccess(...) → the same message, with a small animation
     //   GoBack(...)     → back to the page the user came from
     //   SignIn(...)     → creates the sign-in cookie
     //   Error(...)      → for JavaScript only: { "message": "..." } with a status code
@@ -49,6 +50,13 @@ namespace BloodLink.Controllers
             TempData["Message"] = text;
         }
 
+        // A message with the small "drops" animation (the layouts of the dashboards read it).
+        protected void ShowSuccess(string text)
+        {
+            ShowMessage(text);
+            TempData["Celebrate"] = "yes";
+        }
+
         // After a button (POST) we go back to the same page, with the same filters.
         // "Referer" = the address of the page that sent the form. Missing? Use the other page.
         // closeWindow: the page had a window open (?open=5&answer=decline) → remove these words, so it stays closed.
@@ -60,7 +68,7 @@ namespace BloodLink.Controllers
             if (!closeWindow) return Redirect(page.PathAndQuery);
 
             var filters = QueryHelpers.ParseQuery(page.Query);
-            foreach (string word in new[] { "open", "answer", "help", "chat" }) filters.Remove(word);
+            foreach (string word in new[] { "open", "doc", "answer", "help", "chat" }) filters.Remove(word);
             return Redirect(QueryHelpers.AddQueryString(page.AbsolutePath, filters));
         }
 

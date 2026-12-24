@@ -1,0 +1,87 @@
+@* The frame of every page of the conference supervisor: the sidebar, the top bar and the footer.
+   A page uses it with:   Layout = "_ConferenceLayout";
+   and gives it:
+     ViewData["Title"]    the name of the page (also in the top bar)
+     ViewData["Section"]  the link that is active in the sidebar
+     section Styles / Windows / Scripts   (optional) extra CSS, dialogs and JavaScript *@
+@{
+    ConferenceSidebar side = ViewBag.Sidebar;              // ConferenceBaseController fills it
+    string userName = User.Identity!.Name ?? "";
+    string section = ViewData["Section"] as string ?? "";
+    string Active(string name) => name == section ? "nav-item active" : "nav-item";
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14151f">
+<meta name="description" content="BloodLink conference supervisor dashboard: hall bookings and new halls">
+<title>@ViewData["Title"] | BloodLink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/admin.css" asp-append-version="true">
+@await RenderSectionAsync("Styles", required: false)
+<partial name="_Language" />
+</head>
+<body data-celebrate="@TempData["Celebrate"]">
+<partial name="_CurrentUser" />
+
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/Conference">
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Conference desk</small></span>
+  </a>
+  <span class="side-pill" aria-hidden="true"></span>
+  <div class="nav-caption">Workspace</div>
+  <nav class="side-nav">
+    <a class="@Active("overview")" href="/Conference"><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span> Overview</a>
+    <a class="@Active("bookings")" href="/ConferenceBookings"><span><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg></span> Booking requests <b class="nav-count" hidden="@(side.Bookings == 0)">@side.Bookings</b></a>
+    <a class="@Active("schedule")" href="/Conference/Schedule"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg></span> Event schedule <b class="nav-count neutral">@side.Upcoming</b></a>
+    <a class="@Active("venues")" href="/ConferenceVenues"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M12 11v6M9 14h6"/></svg></span> New venue requests <b class="nav-count" hidden="@(side.Venues == 0)">@side.Venues</b></a>
+    <a class="@Active("halls")" href="/ConferenceHalls"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5"/></svg></span> Halls</a>
+  </nav>
+  <div class="nav-caption">Site</div>
+  <nav class="side-nav">
+    <a class="nav-item" href="/Hall/List"><span><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg></span> List-a-venue page</a>
+  </nav>
+
+  <div class="side-account">
+    <span class="side-avatar" aria-hidden="true">@Format.Initials(userName)</span>
+    <div><b title="@userName">@userName</b><small>Hall bookings</small></div>
+    <button class="logout" id="logoutButton" type="submit" form="logoutForm" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
+  </div>
+</aside>
+<div class="sidebar-backdrop" aria-hidden="true"></div>
+
+<main class="main">
+<header class="topbar">
+  <button class="icon-button menu-button" id="menuButton" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <div class="page-crumb"><span>Conference desk</span><span class="crumb-sep">/</span><b>@ViewData["Title"]</b></div>
+  <div class="top-actions">
+    <partial name="_LanguageButton" model='""' />
+    <button class="icon-button notification-button" id="notificationButton" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
+    <div class="user-divider"></div>
+    <div class="user-info"><b>@userName</b><small>Hall bookings</small></div>
+    <div class="user-avatar">@Format.Initials(userName)</div>
+  </div>
+</header>
+
+<div class="page-content">
+@RenderBody()
+<footer class="footer"><span>© 2026 BloodLink Conference Desk</span><span>Bringing the community together <b class="footer-heart">♥</b></span></footer>
+</div>
+</main>
+</div>
+
+<!-- The windows (dialogs) of the page -->
+@await RenderSectionAsync("Windows", required: false)
+
+<partial name="_Message" />
+<script src="/js/notifications.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
+<script src="/js/dashboard.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

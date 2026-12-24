@@ -1,0 +1,41 @@
+@* The window that shows an uploaded file. ViewData["Back"] = the page behind it. *@
+@model DocumentViewModel
+@{
+    string back = (string)ViewData["Back"]!;
+}
+<dialog class="doc-modal" data-open aria-labelledby="docTitle">
+  <div class="doc-sheet">
+    <div class="doc-brand"><span>♥ BloodLink</span><small translate="no">@Model.FileName</small></div>
+    <h4 id="docTitle">@Model.Title</h4>
+    <p>Sent by <b translate="no">@Model.From</b></p>
+
+    @if (!Model.Exists)
+    {
+      <p class="hint">Only the name of this file was saved, so it cannot be opened.</p>
+    }
+    else if (Model.Kind == "image")
+    {
+      <img class="doc-view" src="@Model.Url" alt="@Model.Title">
+    }
+    else if (Model.Kind == "video")
+    {
+      <video class="doc-view" src="@Model.Url" controls></video>
+    }
+    else if (Model.Kind == "pdf")
+    {
+      <iframe class="doc-view" src="@Model.Url" title="@Model.Title"></iframe>
+    }
+    else
+    {
+      <p class="hint">This file type cannot be shown in the browser. Download it to open it.</p>
+    }
+
+    <div class="doc-buttons">
+      @if (Model.Exists)
+      {
+        <a class="ghost-button" href="@Model.Url" download="@Model.FileName">Download</a>
+      }
+      <a class="ghost-button" data-close autofocus href="@back">Close preview</a>
+    </div>
+  </div>
+</dialog>

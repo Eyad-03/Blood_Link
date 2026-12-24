@@ -1,132 +1,58 @@
 /* =====================================================================
-   BloodLink — "List your venue" page (/Hall/List)
-
-   A hall owner sends a request to the conference supervisor to add a hall.
-   Signing in is NOT required.
-   The owner also enters bank details: 70% of every booking goes to the hall, 30% to BloodLink.
-     POST /api/venues/requests   the form + photo + documents (VenueRequestsController.cs)
-   When the supervisor approves it, the hall appears in the hospital dashboard → "Book a hall".
+   BloodLink — "List your venue" page (Views/Hall/List.cshtml)
+   The form is a normal MVC form: HallController.List checks it and saves it.
+   This file only helps while filling it:
+     1. shows the chosen photo and the file names
+     2. writes the IBAN in groups of 4
+     3. checks things the browser cannot check alone (a wrong form would lose the chosen files)
+     4. marks the step you are filling now
    ===================================================================== */
-const $ = id => document.getElementById(id);
-const form = $("venueForm");
+const form = document.getElementById("venueForm");
+const steps = document.querySelectorAll(".va-steps li");
 
-function showToast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("show");
-  clearTimeout(showToast.timer);
-  // Long messages stay a bit longer so there is time to read them
-  showToast.timer = setTimeout(() => $("toast").classList.remove("show"), Math.max(3600, message.length * 70));
-}
-
-// If someone is signed in, fill the contact fields with their name and email (they can change them)
-const user = Api.isLoggedIn() ? Api.getUser() : null;
-if (user) {
-  form.elements.contactName.value = user.name || "";
-  form.elements.email.value = user.email || "";
-}
-
-/* ---------------- Bank details ---------------- */
-// The hall's share comes from the server (appsettings.json → Stripe:HallSharePercent), 70 by default.
-Api.get("/api/payments/config").then(c => {
-  const share = Number(c.hallSharePercent) || 70;
-  document.querySelectorAll("[data-hall-share]").forEach(el => el.textContent = share);
-  document.querySelectorAll("[data-fee-share]").forEach(el => el.textContent = 100 - share);
-  document.querySelector(".va-split-bar span").style.width = share + "%";
-}).catch(() => { /* keep 70 / 30 */ });
-
-// A simple IBAN check: 2 letters (e.g. JO) + 2 numbers + letters / numbers, 15 to 34 characters.
-// The bank check digits are NOT tested, so made-up IBANs work while testing.
-const isValidIban = iban => /^[A-Z]{2}\d{2}[0-9A-Z]{11,30}$/.test(iban);
-const IBAN_ERROR = "This IBAN is not valid. It starts with 2 letters and 2 numbers (e.g. JO94 CBJO 0010 ...) and has 15 to 34 characters.";
-const ibanInput = form.elements.iban;
-const cleanIban = () => ibanInput.value.replace(/\s+/g, "").toUpperCase();
-// While typing: show it in groups of 4 ("JO94 CBJO 0010 ...") and say if it is wrong
-ibanInput.addEventListener("input", () => {
-  ibanInput.value = cleanIban().replace(/(.{4})(?=.)/g, "$1 ");
-  ibanInput.setCustomValidity("");
-});
-ibanInput.addEventListener("blur", () => {
-  ibanInput.setCustomValidity(cleanIban() && !isValidIban(cleanIban())
-    ? IBAN_ERROR : "");
+// ---------- 1. The photo and the files ----------
+form.querySelector(".va-photo input").addEventListener("change", (e) => {
+  const file = e.target.files[0], preview = document.getElementById("photoPreview");
+  preview.classList.toggle("hidden", !file);
+  e.target.parentElement.classList.toggle("has-file", !!file);
+  if (file) preview.querySelector("img").src = URL.createObjectURL(file);
 });
 
-// Show the chosen file name on each document row (and turn the row green)
-form.querySelectorAll("input[data-doc]").forEach(input => input.addEventListener("change", () => {
+form.querySelectorAll(".va-doc input").forEach((input) => input.addEventListener("change", () => {
   input.parentElement.querySelector(".file-name").textContent = input.files[0]?.name || "Choose a file";
-  input.parentElement.classList.toggle("has-file", !!input.files[0]);
+  input.parentElement.classList.toggle("has-file", !!input.files[0]);   // green row
 }));
 
-// Show the chosen photo inside the photo box before sending it
-form.elements.photo.addEventListener("change", e => {
-  const file = e.target.files[0], box = $("photoPreview");
-  box.classList.toggle("hidden", !file);
-  e.target.parentElement.classList.toggle("has-file", !!file);
-  if (file) box.querySelector("img").src = URL.createObjectURL(file);
+// ---------- 2. The IBAN: "JO94CBJO0010" → "JO94 CBJO 0010" ----------
+form.elements.Iban.addEventListener("input", (e) => {
+  e.target.value = e.target.value.replace(/\s/g, "").toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
 });
 
-form.addEventListener("submit", async e => {
-  e.preventDefault();
-  ibanInput.setCustomValidity(isValidIban(cleanIban()) ? "" : IBAN_ERROR);
-  if (!form.reportValidity()) return;
+// ---------- 3. Checks before sending ----------
+// setCustomValidity("text") → the browser shows this message and does not send the form.  "" = no problem.
+form.addEventListener("change", () => {
+  const events = form.querySelectorAll('[name="Events"]');
+  const chosen = [...events].some((box) => box.checked);
+  events[0].setCustomValidity(chosen ? "" : tr("Choose at least one event type the venue supports."));
 
-  const events = [...form.querySelectorAll('input[name="events"]:checked')].map(i => i.value);
-  if (!events.length) { showToast("Choose at least one event type the venue supports."); $("venueEvents").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
-
-  const photo = form.elements.photo.files[0];
-  const docInputs = [...form.querySelectorAll("input[data-doc]")].filter(i => i.files[0]);   // the optional one may be empty
-  for (const file of [photo, ...docInputs.map(i => i.files[0])]) {
-    if (file.size > 10 * 1024 * 1024) { showToast(`File ${file.name} is larger than 10MB.`); return; }
-  }
-
-  // POST /api/venues/requests — the form, the photo and the documents together (multipart/form-data)
-  const request = new FormData();
-  ["name", "ownerName", "entityType", "governorate", "location", "capacity", "price", "description", "contactName", "contactRole", "email", "phone",
-   "bankAccountHolder", "bankName", "swiftCode"]
-    .forEach(name => request.append(name, form.elements[name].value.trim()));
-  request.append("iban", cleanIban());   // without spaces
-  events.forEach(v => request.append("events", v));
-  form.querySelectorAll('input[name="features"]:checked').forEach(i => request.append("features", i.value));
-  request.append("photo", photo);
-  docInputs.forEach(input => {
-    request.append("files", input.files[0]);
-    const label = input.parentElement.querySelector("b").textContent.replace("*", "").trim();
-    request.append("labels", toEnglish(label));   // the server always gets the English name (language.js)
+  form.querySelectorAll('[type="file"]').forEach((input) => {
+    const tooBig = input.files[0]?.size > 10 * 1024 * 1024;
+    input.setCustomValidity(tooBig ? tr("The file is larger than 10 MB.") : "");
   });
-
-  const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
-  let sent;
-  try { sent = await Api.upload("/api/venues/requests", request); }
-  catch (err) { showToast(err.message); return; }
-  finally { btn.disabled = false; }
-
-  // Show the "request sent" card
-  $("venueDoneText").textContent = `Request ${sent.id} for “${form.elements.name.value.trim()}” was sent to the conference supervisor. `
-    + `They will review the details and documents and contact you at ${form.elements.email.value.trim()}.`;
-  form.reset();
-  form.querySelectorAll(".file-name").forEach(el => el.textContent = "Choose a file");
-  form.querySelectorAll(".has-file").forEach(el => el.classList.remove("has-file"));
-  $("photoPreview").classList.add("hidden");
-  $("venueFormCard").classList.add("hidden");
-  $("venueDone").classList.remove("hidden");
-  window.scrollTo({ top: 0, behavior: "smooth" });
 });
+form.dispatchEvent(new Event("change"));   // check once at the start
 
-// "List another venue" → show the empty form again
-$("venueAnother").addEventListener("click", () => {
-  if (user) { form.elements.contactName.value = user.name || ""; form.elements.email.value = user.email || ""; }
-  $("venueDone").classList.add("hidden");
-  $("venueFormCard").classList.remove("hidden");
-});
+// Do not send the form twice
+form.addEventListener("submit", () => { form.querySelector('[type="submit"]').disabled = true; });
 
-/* ---------------- Side panel: mark the step you are filling now ---------------- */
-// When a form section (1, 2 or 3) is in the middle of the screen, its step on the left becomes "active".
-const steps = document.querySelectorAll(".va-steps li");
-const watcher = new IntersectionObserver(entries => entries.forEach(entry => {
-  if (!entry.isIntersecting) return;
-  steps.forEach(li => li.classList.toggle("active", li.dataset.step === entry.target.id));
+// ---------- 4. The steps on the side ----------
+// When a part of the form is in the middle of the screen, its step becomes "active".
+const watcher = new IntersectionObserver((parts) => parts.forEach((part) => {
+  if (!part.isIntersecting) return;
+  steps.forEach((li) => li.classList.toggle("active", li.dataset.step === part.target.id));
 }), { rootMargin: "-45% 0px -45% 0px" });
-document.querySelectorAll(".va-section").forEach(section => watcher.observe(section));
+document.querySelectorAll(".va-section").forEach((section) => watcher.observe(section));
 steps[0].classList.add("active");
 
-// Clicking a step scrolls to its section
-steps.forEach(li => li.addEventListener("click", () => $(li.dataset.step).scrollIntoView({ behavior: "smooth" })));
+// Press a step → go to its part
+steps.forEach((li) => li.addEventListener("click", () => document.getElementById(li.dataset.step).scrollIntoView({ behavior: "smooth" })));

@@ -1,6 +1,6 @@
 /* =====================================================================
-   BloodLink — small things that every hospital page needs
-   (loaded by Views/Shared/_HospitalLayout.cshtml).
+   BloodLink — small things that every page of the 3 dashboards needs
+   (loaded by _HospitalLayout, _AdminLayout and _ConferenceLayout).
    The data and the buttons are normal MVC: links, forms and controllers.
    This file only makes the page nicer:
      1. the menu button on the phone      4. numbers that count up

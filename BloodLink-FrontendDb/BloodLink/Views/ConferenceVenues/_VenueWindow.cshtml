@@ -1,0 +1,106 @@
+@* The window of one request to add a hall (on the side of the page). *@
+@model ConferenceVenuesViewModel
+@{
+    var v = Model.Selected!;
+    bool pending = v.Status == VenueRequestStatus.Pending;
+    string percent = Model.HallSharePercent.ToString("0.##");
+
+    // "Conference,Workshop" → "Conference, Workshop"
+    string Words(string? text) => string.IsNullOrEmpty(text) ? "—" : text.Replace(",", ", ");
+    // "JO94CBJO0010..." → "JO94 CBJO 0010 ..."
+    string iban = string.Join(" ", v.Iban.Chunk(4).Select(part => new string(part)));
+}
+<dialog class="drawer" data-open aria-labelledby="drawerTitle">
+  <form method="post">
+    <a class="drawer-close" data-close asp-action="Index" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <div class="drawer-body">
+      <header class="drawer-head">
+        <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
+        <div class="org-cell"><partial name="_Avatar" model="v.Name" /><div><h2 id="drawerTitle">@v.Name</h2><p>VR-@v.Id · <span>@v.OwnerName</span></p></div></div>
+        <partial name="_VenuePill" model="v.Status" />
+      </header>
+
+      <section class="drawer-section">
+        <h3>Venue photo</h3>
+        <img class="venue-photo" src="/api/venues/photo/@v.Id" alt="The photo could not be loaded.">
+      </section>
+
+      <section class="drawer-section">
+        <h3>Venue details</h3>
+        <div class="info-grid">
+          <div><span>Entity type</span><b>@v.EntityType</b></div>
+          <div><span>Governorate</span><b>@v.Governorate</b></div>
+          <div class="wide"><span>Address</span><b>@v.Location</b></div>
+          <div><span>Capacity</span><b>@v.Capacity people</b></div>
+          <div><span>Price</span><b>@Format.Money(v.Price) / event</b></div>
+          <div class="wide"><span>Event types</span><b>@Words(v.SupportedEvents)</b></div>
+          <div class="wide"><span>Facilities</span><b>@Words(v.Features)</b></div>
+          <div class="wide"><span>Description</span><b>@(v.Description ?? "—")</b></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Contact person</h3>
+        <div class="info-grid">
+          <div><span>Name</span><b>@v.ContactName</b></div>
+          <div><span>Job title</span><b>@(v.ContactRole ?? "—")</b></div>
+          <div><span>Phone</span><b>@v.Phone</b></div>
+          <div><span>Email</span><b>@v.Email</b></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Bank details <small>the hall receives @percent% of every booking here</small></h3>
+        <div class="info-grid">
+          <div><span>Account holder</span><b>@v.BankAccountHolder</b></div>
+          <div><span>Bank</span><b>@v.BankName</b></div>
+          <div class="wide"><span>IBAN</span><b class="iban" translate="no">@iban</b></div>
+          <div class="wide"><span>SWIFT / BIC</span><b>@(v.SwiftCode ?? "—")</b></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Documents <small>@v.Documents.Count attached</small></h3>
+        <div class="doc-list">
+          @foreach (var d in v.Documents)
+          {
+            <div class="doc-row">
+              <span class="doc-ic"><partial name="_Icon" model='"doc"' /></span>
+              <div><b>@d.Label</b><small translate="no">@System.IO.Path.GetFileName(d.FilePath)</small></div>
+              <a class="record-action print" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@v.Id" asp-route-doc="@d.Id">Open</a>
+            </div>
+          }
+          @if (v.Documents.Count == 0)
+          {
+            <p class="hint">No documents attached.</p>
+          }
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        @if (v.Status == VenueRequestStatus.Approved)
+        {
+          <div class="final-banner done"><span><partial name="_Icon" model='"check"' /></span><div><b>Venue approved and listed</b><br><span>@(v.SupervisorNote ?? "The hall is now on the booking page.")</span></div></div>
+        }
+        else if (v.Status == VenueRequestStatus.Rejected)
+        {
+          <div class="final-banner no"><span><partial name="_Icon" model='"x"' /></span><div><b>Request rejected</b><br><span>@(v.SupervisorNote ?? "No reason recorded.")</span></div></div>
+        }
+        else
+        {
+          <h3>Message to the venue owner <small>required to reject</small></h3>
+          <textarea class="note-field" name="note" maxlength="500" placeholder="Why the request is rejected, or a note for the owner…"></textarea>
+          <p class="hint">Approving creates the hall on the booking page with this photo, price and capacity, and connects it to Stripe so it receives @percent% of every booking.</p>
+        }
+      </section>
+    </div>
+
+    @if (pending)
+    {
+      <div class="drawer-foot">
+        <button class="ghost-button danger" asp-action="Reject" asp-route-id="@v.Id">Reject</button>
+        <button class="primary-button success" asp-action="Approve" asp-route-id="@v.Id">Approve &amp; list venue <span>→</span></button>
+      </div>
+    }
+  </form>
+</dialog>

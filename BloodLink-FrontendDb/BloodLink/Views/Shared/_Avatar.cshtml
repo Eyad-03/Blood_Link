@@ -1,0 +1,8 @@
+@* The coloured square with the first letters of a name:  <partial name="_Avatar" model="user.Name" />
+   The same name always gets the same colour. *@
+@model string
+@{
+    string[] colors = { "#ef4562,#9e0d28", "#f0a531,#b76a06", "#4f8ae0,#244f9e", "#34b07f,#0b6a49", "#8a6be0,#4b2fa0", "#ef6aa0,#a3245b" };
+    string[] pair = colors[Model.Sum(letter => letter) % colors.Length].Split(',');
+}
+<span class="org-avatar" style="--a1:@pair[0];--a2:@pair[1]" translate="no">@Format.Initials(Model)</span>

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BloodLink.Controllers
 {
     // POST /api/reports  → "Report an issue" page. Anyone can send a report (with up to 5 files).
-    // The admin reads them in AdminPanelController (and opens the files there).
+    // The admin reads them in AdminReportsController.
     public class ReportsController : BaseController
     {
         private readonly IWebHostEnvironment env;
@@ -89,7 +89,7 @@ namespace BloodLink.Controllers
             return status == ReportStatus.InReview ? "In review" : status.ToString();
         }
 
-        // JSON shape used by admin.js (Attachments must be loaded with .Include).
+        // JSON shape used by report.js (Attachments must be loaded with .Include).
         // Pass env to find out which files really exist on the disk (old reports only kept the file name).
         public static object ToJson(Report r, IWebHostEnvironment? env = null)
         {

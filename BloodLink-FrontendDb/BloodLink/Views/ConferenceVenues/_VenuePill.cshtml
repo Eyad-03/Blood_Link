@@ -1,0 +1,11 @@
+@* The status of a request to add a hall. *@
+@model VenueRequestStatus
+@{
+    var (color, text) = Model switch
+    {
+        VenueRequestStatus.Approved => ("approved", "Approved · listed"),
+        VenueRequestStatus.Rejected => ("rejected", "Rejected"),
+        _ => ("pending", "Under review")
+    };
+}
+<span class="status-pill @color">@text</span>

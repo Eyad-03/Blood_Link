@@ -9,7 +9,7 @@ namespace BloodLink.Controllers
 {
     // "Hall bookings": the hospital books a hall for a campaign.
     //   1. Halls  → choose a hall        2. Book → send the form and 3 documents
-    //   3. the conference supervisor approves the request (ConferencePanelController)
+    //   3. the conference supervisor approves the request (ConferenceBookingsController)
     //   4. Index  → pay for it (stripe-pay.js + PaymentsController.PayHallBooking)
     public class HallBookingsController : HospitalBaseController
     {
@@ -162,10 +162,8 @@ namespace BloodLink.Controllers
         private void CheckFile(string field, IFormFile? file, Dictionary<string, string> allowedTypes)
         {
             if (file == null) return;   // [Required] already added an error
-            if (file.Length == 0) ModelState.AddModelError(field, "The file is empty.");
-            else if (file.Length > UploadStorage.MaxBytes) ModelState.AddModelError(field, "The file is larger than 10 MB.");
-            else if (!allowedTypes.ContainsKey(Path.GetExtension(file.FileName).ToLower()))
-                ModelState.AddModelError(field, "This type of file is not allowed.");
+            string? problem = UploadStorage.Problem(file, allowedTypes);
+            if (problem != null) ModelState.AddModelError(field, problem);
         }
 
         // App_Data/uploads/hall-7/12/letter.pdf   =   hall-<booking id>/<document id>/<the original file name>
@@ -175,14 +173,8 @@ namespace BloodLink.Controllers
             db.HallBookingDocuments.Add(doc);
             db.SaveChanges();   // now the document has an Id
 
-            string relativePath = Path.Combine($"hall-{booking.Id}", doc.Id.ToString(), UploadStorage.SafeFileName(file.FileName));
-            string fullPath = UploadStorage.FullPath(env, relativePath);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            using (var stream = new FileStream(fullPath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-            doc.FilePath = relativePath;
+            doc.FilePath = Path.Combine($"hall-{booking.Id}", doc.Id.ToString(), UploadStorage.SafeFileName(file.FileName));
+            await UploadStorage.Save(env, file, doc.FilePath);
             db.SaveChanges();
         }
     }

@@ -1,0 +1,3 @@
+@* The status of a user or an organization:  <partial name="_AccountPill" model="user.Status.ToString()" /> *@
+@model string
+<span class="status-pill @(Model == "Active" ? "active" : Model == "Pending" ? "pending" : "rejected")">@(Model == "Pending" ? "Pending review" : Model)</span>

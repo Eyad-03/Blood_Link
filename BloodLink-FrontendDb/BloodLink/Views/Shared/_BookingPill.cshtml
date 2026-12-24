@@ -1,0 +1,3 @@
+@* The status of a hall booking:  <partial name="_BookingPill" model="b.Status" /> *@
+@model HallBookingStatus
+<span class="status-pill @(Model == HallBookingStatus.PendingApproval ? "pending" : Model.ToString().ToLower())">@BookingStage.Of(Model).Text</span>
