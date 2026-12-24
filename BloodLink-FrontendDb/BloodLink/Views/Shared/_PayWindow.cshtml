@@ -1,0 +1,40 @@
+@* The Visa payment window. The controller chooses what to pay (?pay=5), and pay-window.js takes the card.
+   The card field belongs to Stripe, so the card number never reaches our server. *@
+@model PayWindowViewModel
+<dialog class="checkout hb-dialog" id="payWindow" data-open data-pay-url="@Model.PayUrl" data-terms-error="@Model.TermsError" aria-labelledby="payTitle">
+  <div class="checkout-inner">
+    <!-- 1. The card -->
+    <div class="checkout-step" data-step="pay">
+      <header class="checkout-head"><div><span class="section-kicker">SECURE CHECKOUT</span><h2 id="payTitle">@Model.Title</h2></div><a class="checkout-close" data-close href="@Model.CloseUrl" aria-label="Close">×</a></header>
+      <div class="checkout-order"><div><b>@Model.Item</b><small>@Model.ItemInfo</small></div><strong>@Model.Total</strong></div>
+      @if (Model.HallSharePercent > 0)
+      {
+        <div class="hb-split"><div><span>Venue (<b>@Model.HallSharePercent</b>%)</span><b>@Model.HallShare</b></div><div><span>BloodLink service fee (<b>@(100 - Model.HallSharePercent)</b>%)</span><b>@Model.PlatformFee</b></div></div>
+      }
+      <div class="visa-pay">
+        <div class="visa-pay-head"><b>Card details</b><span class="visa-badge" aria-label="Visa only">VISA</span></div>
+        <div class="stripe-card" id="payCard"></div>
+        <small class="visa-note">Only Visa cards are accepted. Payments are processed securely by Stripe — BloodLink never sees your card number.</small>
+      </div>
+      <p class="form-error" id="payError" role="alert" hidden></p>
+      <label class="check-label terms"><input type="checkbox" id="payTerms"> @Model.Terms</label>
+      <button class="primary-button full-width" id="payButton" type="button">Pay <span>@Model.Total</span></button>
+    </div>
+    <!-- 2. Waiting for Stripe -->
+    <div class="checkout-step processing" data-step="processing" hidden><div class="spinner-drop"></div><b>Processing payment…</b><small>Please don't close this window.</small></div>
+    <!-- 3. The receipt -->
+    <div class="checkout-step success" data-step="success" hidden>
+      <div class="success-mark"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2>@Model.SuccessTitle</h2>
+      <p>@Model.SuccessText</p>
+      <dl class="receipt"><div><dt>Receipt</dt><dd>@Model.Receipt</dd></div><div><dt>Amount paid</dt><dd>@Model.Total</dd></div><div><dt>Method</dt><dd id="payMethod">Visa</dd></div></dl>
+      <div class="success-actions">
+        @if (Model.PublicLink != null)
+        {
+          <a class="secondary-button" href="@Model.PublicLink" target="_blank" rel="noopener">View on public page ↗</a>
+        }
+        <a class="primary-button" href="@Model.CloseUrl">Done</a>
+      </div>
+    </div>
+  </div>
+</dialog>

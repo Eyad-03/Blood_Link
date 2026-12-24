@@ -1,0 +1,56 @@
+@* The details window of one booking. ViewData["Back"] = the page behind it. *@
+@model HallBooking
+@{
+    var b = Model;
+    string back = (string)ViewData["Back"]!;
+    string group = HallBookingsViewModel.GroupOf(b);
+    string color = group == "Approved" ? "payable" : group == "Paid" ? "verified" : group == "Rejected" ? "rejected" : "pending";
+
+    var fields = new List<(string Label, string Value)>
+    {
+        ("Request ID", b.Id.ToString()), ("Event date", Format.Day(b.EventDate)), ("Event time", b.EventTime ?? "—"),
+        ("Event type", b.EventType), ("Organization", b.OrganizationName), ("Contact person", b.ContactName),
+        ("Email", b.Email), ("Phone", b.Phone), ("Expected attendees", b.Attendees.ToString()),
+        ("Governorate", b.Hall.Governorate), ("Booking fee", Format.Money(b.Price))
+    };
+    if (group == "Paid")
+    {
+        fields.Add(("Receipt", "HB-" + b.Id));
+        fields.Add(("Paid on", b.PaidAt == null ? "—" : b.PaidAt.Value.ToLocalTime().ToString("dd MMM yyyy")));
+    }
+}
+<dialog class="checkout hb-dialog" data-open aria-labelledby="bookingTitle">
+  <div class="checkout-inner">
+    <header class="checkout-head"><div><span class="section-kicker">BOOKING REQUEST</span><h2 id="bookingTitle">@b.Hall.Name</h2></div><a class="checkout-close" data-close href="@back" aria-label="Close">×</a></header>
+    <div class="hb-status-strip @color"><partial name="_BookingStatus" model="b" /></div>
+    @if (group == "Rejected")
+    {
+      <div class="hb-detail-note"><b>Reason</b><p>@(string.IsNullOrEmpty(b.AdminNote) ? "No reason was given." : b.AdminNote)</p></div>
+    }
+    <div class="hb-detail-grid">
+      @foreach (var (label, value) in fields)
+      {
+        <div><small>@label</small><b>@value</b></div>
+      }
+    </div>
+    <div class="hb-detail-note">
+      <b>Event description</b><p>@(string.IsNullOrEmpty(b.Description) ? "No description provided." : b.Description)</p>
+      <b>Documents submitted</b>
+      @foreach (var d in b.Documents)
+      {
+        <p><span>@d.Label</span> — <span translate="no">@System.IO.Path.GetFileName(d.FilePath)</span></p>
+      }
+      @if (b.Documents.Count == 0)
+      {
+        <p>No document details saved.</p>
+      }
+    </div>
+    <div class="hb-dialog-actions">
+      <a class="secondary-button" href="@back">Close</a>
+      @if (group == "Approved")
+      {
+        <a class="primary-button" asp-action="Index" asp-route-pay="@b.Id">Pay now <span>→</span></a>
+      }
+    </div>
+  </div>
+</dialog>

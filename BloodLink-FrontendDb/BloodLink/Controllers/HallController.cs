@@ -13,13 +13,13 @@ namespace BloodLink.Controllers
         // GET: /Hall   → booking a hall is now only inside the hospital dashboard ("Book a hall")
         public IActionResult Index()
         {
-            return Redirect("/Hospital#hall-browse");
+            return Redirect("/HallBookings/Halls");
         }
 
         // GET: /Hall/Requests   → the hospital follows its bookings in the dashboard ("Hall bookings")
         public IActionResult Requests()
         {
-            return Redirect("/Hospital#hall-bookings");
+            return Redirect("/HallBookings");
         }
     }
 }

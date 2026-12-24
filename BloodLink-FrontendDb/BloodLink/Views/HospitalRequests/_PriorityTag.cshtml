@@ -1,0 +1,10 @@
+@* "High" or "Urgent" next to a request. A normal request has no tag. *@
+@model RequestPriority
+@if (Model == RequestPriority.High)
+{
+  <em class="hr-tag High" data-ar="مستعجل">High</em>
+}
+else if (Model == RequestPriority.Urgent)
+{
+  <em class="hr-tag Urgent" data-ar="عاجل">Urgent</em>
+}

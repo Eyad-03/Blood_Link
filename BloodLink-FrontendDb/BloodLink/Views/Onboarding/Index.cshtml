@@ -1,0 +1,137 @@
+@* A new hospital sees only this page until the BloodLink admin approves it (see OnboardingController.cs). *@
+@model Organization
+@{
+    Layout = null;
+    bool waiting = Model.Status == OrganizationStatus.Pending && Model.SubmittedAt != null;   // sent, the admin is checking
+    bool rejected = Model.Status == OrganizationStatus.Rejected;
+    var docs = Model.Documents.OrderBy(d => d.Id).ToList();
+    int done = docs.Count(d => d.FileSizeBytes != null);
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+@if (waiting)
+{
+  <!-- Load the page again every 30 seconds. After the approval it opens the dashboard. -->
+  <meta http-equiv="refresh" content="30">
+}
+<title>Verify your institution | BloodLink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
+<partial name="_Language" />
+</head>
+<body class="onb-page">
+<partial name="_CurrentUser" />
+
+<div class="onb-backdrop">
+  <main class="onb-modal" aria-labelledby="onbTitle">
+    <header class="onb-head">
+      <span class="onb-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 3.2v5.3c0 4.6-3.2 8-8 9.5-4.8-1.5-8-4.9-8-9.5V6.2z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>
+      <div>
+        <span class="section-kicker">ACCOUNT VERIFICATION</span>
+        <h2 id="onbTitle">@(waiting ? "Your request is under review" : rejected ? "Please update your documents" : "Verify your institution")</h2>
+        @if (waiting)
+        {
+          <p>Thank you, @Model.Name. BloodLink is checking your documents.</p>
+        }
+        else
+        {
+          <p>Hello @Model.Name. Upload the documents below. BloodLink will review them before your portal is activated.</p>
+        }
+      </div>
+      <partial name="_LanguageButton" model='""' />
+    </header>
+
+    <ol class="onb-steps">
+      <li class="done"><b>✓</b><span>Account created</span></li>
+      <li class="@(waiting ? "done" : "current")"><b>@(waiting ? "✓" : "2")</b><span>Upload documents</span></li>
+      <li class="@(waiting ? "current" : "")"><b>3</b><span>BloodLink review</span></li>
+      <li><b>4</b><span>Start using the portal</span></li>
+    </ol>
+
+    @if (rejected)
+    {
+      <div class="onb-rejected">
+        <b>Your request was not approved</b>
+        <p>@(Model.RejectionReason ?? "No reason was given.")</p>
+        <small>Upload the corrected documents and send them again.</small>
+      </div>
+    }
+
+    @if (waiting)
+    {
+      <!-- Step 3: waiting for the admin -->
+      <div class="onb-body">
+        <div class="onb-wait">
+          <span class="onb-pulse" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <b>Waiting for approval</b>
+          <p>Your documents were sent to BloodLink. The review usually takes 1–2 working days. This page unlocks by itself once your institution is approved.</p>
+        </div>
+        <ul class="onb-sent">
+          @foreach (var d in docs)
+          {
+            <li><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>@d.Name</b><small translate="no">@d.FileName · @UploadStorage.SizeText(d.FileSizeBytes)</small></div></li>
+          }
+        </ul>
+        <div class="onb-actions">
+          <button class="secondary-button" form="logoutForm">Sign out</button>
+          <a class="primary-button" asp-action="Index">Check status</a>
+        </div>
+      </div>
+    }
+    else
+    {
+      <!-- Step 2: upload. Choosing a file sends its form immediately. -->
+      <div class="onb-body">
+        <div class="onb-docs">
+          @foreach (var d in docs)
+          {
+            bool uploaded = d.FileSizeBytes != null;
+            <form class="onb-doc @(uploaded ? "uploaded" : "")" asp-action="Upload" asp-route-id="@d.Id" method="post" enctype="multipart/form-data">
+              <span class="onb-doc-ic">
+                @if (uploaded)
+                {
+                  <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                }
+                else
+                {
+                  <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+                }
+              </span>
+              <div class="onb-doc-text">
+                <b>@d.Name</b>
+                @if (uploaded)
+                {
+                  <small translate="no">@d.FileName · @UploadStorage.SizeText(d.FileSizeBytes)</small>
+                }
+                else
+                {
+                  <small>Not uploaded yet</small>
+                }
+              </div>
+              <label class="onb-pick">
+                <span>@(uploaded ? "Replace" : "Choose file")</span>
+                <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="@d.Name" onchange="this.form.requestSubmit()">
+              </label>
+            </form>
+          }
+        </div>
+        <div class="onb-progress"><span style="width:@(done * 100 / Math.Max(1, docs.Count))%"></span></div>
+        <p class="onb-hint">@done of @docs.Count documents uploaded · PDF, JPG or PNG · up to 10 MB each</p>
+        @if (TempData["Error"] != null)
+        {
+          <p class="onb-error" role="alert">@TempData["Error"]</p>
+        }
+        <form class="onb-actions" asp-action="Submit" method="post">
+          <button class="secondary-button" form="logoutForm">Sign out</button>
+          <button class="primary-button" disabled="@(done < docs.Count)">Send for review <span>→</span></button>
+        </form>
+      </div>
+    }
+  </main>
+</div>
+<script src="/js/page.js" asp-append-version="true"></script>
+</body>
+</html>

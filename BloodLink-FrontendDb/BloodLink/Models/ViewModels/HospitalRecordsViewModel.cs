@@ -1,0 +1,43 @@
+using System.ComponentModel.DataAnnotations;
+using BloodLink.Models.Entities;
+
+namespace BloodLink.Models.ViewModels
+{
+    // Everything the page Views/HospitalRecords/Index.cshtml needs.
+    public class HospitalRecordsViewModel
+    {
+        public List<DonationRecord> All { get; set; } = new();    // for the numbers
+        public List<DonationRecord> Rows { get; set; } = new();   // after the search
+        public string? Search { get; set; }
+        public NewRecordViewModel NewRecord { get; set; } = new();
+    }
+
+    // The form "Verify a donation transfer".
+    public class NewRecordViewModel
+    {
+        [Required(ErrorMessage = "Please enter the donor's name."), MaxLength(80)]
+        public string Donor { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter a valid donor email.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid donor email."), MaxLength(256)]
+        public string DonorEmail { get; set; } = "";
+
+        public string BloodType { get; set; } = "";   // "A+" (the controller checks it)
+
+        [Required(ErrorMessage = "Please enter the recipient's name."), MaxLength(80)]
+        public string Recipient { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter a valid recipient email.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid recipient email."), MaxLength(256)]
+        public string RecipientEmail { get; set; } = "";
+
+        [Range(1, 20, ErrorMessage = "The number of units must be between 1 and 20.")]
+        public int Units { get; set; } = 1;
+
+        [Required(ErrorMessage = "Please choose the donation date.")]
+        public DateOnly? Date { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+
+        [MaxLength(300, ErrorMessage = "The note is too long.")]
+        public string? Notes { get; set; }
+    }
+}

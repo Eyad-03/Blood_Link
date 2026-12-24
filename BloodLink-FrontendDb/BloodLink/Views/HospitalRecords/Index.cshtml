@@ -1,0 +1,60 @@
+@model HospitalRecordsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Donation verification";
+    ViewData["Section"] = "donation-records";
+    int verified = Model.All.Count(r => r.Status == DonationRecordStatus.Verified);
+}
+<section class="page-section" id="donation-records">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">DONATION AUDIT TRAIL</span><h1>Donation verification</h1><p>Document each blood donation transfer between a donor and a recipient.</p></div>
+    <a class="primary-button" href="#createRecordPanel">＋ New verification record</a>
+  </div>
+
+  <div class="metrics-grid record-metrics">
+    <article class="metric-card"><div class="metric-label">TOTAL RECORDS</div><div class="metric-value">@Model.All.Count</div><div class="metric-foot">All documented transfers</div></article>
+    <article class="metric-card"><div class="metric-label">VERIFIED DONATIONS</div><div class="metric-value">@verified</div><div class="metric-foot"><span class="trend positive">✓ Confirmed</span><span>by hospital</span></div></article>
+    <article class="metric-card"><div class="metric-label">UNITS DOCUMENTED</div><div class="metric-value">@Model.All.Sum(r => r.Units) <small>units</small></div><div class="metric-foot">Across all records</div></article>
+    <article class="metric-card"><div class="metric-label">PENDING VERIFICATION</div><div class="metric-value">@(Model.All.Count - verified)</div><div class="metric-foot"><span class="trend warning">Needs review</span></div></article>
+  </div>
+
+  <partial name="_NewRecord" />
+
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading">
+      <div><span class="section-kicker">REGISTER</span><h2>Donation records <span class="small-count">@Model.Rows.Count</span></h2><p>Verify pending transfers, then print a record for hospital documentation or audit.</p></div>
+      <form asp-action="Index" method="get"><input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, recipient or ID…" aria-label="Search"></form>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>RECORD ID</th><th>DONOR</th><th>RECIPIENT</th><th>BLOOD TYPE</th><th>UNITS</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @foreach (var r in Model.Rows)
+        {
+          bool done = r.Status == DonationRecordStatus.Verified;
+          <tr>
+            <td><span class="request-id">@r.Id</span></td>
+            <td><b>@r.DonorName</b><small class="cell-subtext">@r.DonorEmail</small></td>
+            <td>@r.RecipientName<small class="cell-subtext">@r.RecipientEmail</small></td>
+            <td><span class="blood-type">@Format.Blood(r.BloodType)</span></td>
+            <td>@r.Units</td>
+            <td>@Format.Day(r.DonationDate)</td>
+            <td><span class="status-pill @(done ? "verified" : "pending-verification")">@(done ? "Verified" : "Pending verification")</span></td>
+            <td>
+              <form class="record-actions" asp-action="Verify" asp-route-id="@r.Id" method="post">
+                @if (!done)
+                {
+                  <button class="record-action verify" data-question="Confirm that donation @r.Id has been checked and can be marked Verified?" onclick="return confirm(this.dataset.question)">Verify</button>
+                }
+                <a class="record-action print" asp-action="Print" asp-route-id="@r.Id" target="_blank">Print</a>
+              </form>
+            </td>
+          </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+          <tr><td colspan="8" class="empty-records">No donation records found.</td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+</section>

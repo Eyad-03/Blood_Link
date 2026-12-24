@@ -23,6 +23,9 @@ namespace BloodLink.Helpers
             return BloodTypeConverter.FromText(text);
         }
 
+        // The blood types in the order of the hospital pages.
+        public static readonly string[] BloodTypes = { "O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-" };
+
         // DateOnly -> "2026-10-10"
         public static string Date(DateOnly? date)
         {
@@ -33,6 +36,12 @@ namespace BloodLink.Helpers
         public static string Time(TimeOnly? time)
         {
             return time == null ? "" : time.Value.ToString("HH:mm");
+        }
+
+        // DateOnly -> "14 Dec 2026"   (null -> "—")
+        public static string Day(DateOnly? date)
+        {
+            return date == null ? "—" : date.Value.ToString("dd MMM yyyy");
         }
 
         // DateOnly -> "Mon 14 Dec 2026"
@@ -96,6 +105,22 @@ namespace BloodLink.Helpers
             if (local.Date == DateTime.Now.Date) return "Today, " + local.ToString("h:mm tt", en);
             if (local.Date == DateTime.Now.Date.AddDays(-1)) return "Yesterday, " + local.ToString("h:mm tt", en);
             return local.ToString("MMM d, yyyy", en);
+        }
+
+        // A time that can be in the future:  "Today, 6:00 PM" / "Tomorrow, 9:30 AM" / "26 Dec, 6:00 PM"
+        public static string When(DateTime utc)
+        {
+            var local = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+            string time = local.ToString("h:mm tt");
+            if (local.Date == DateTime.Today) return "Today, " + time;
+            if (local.Date == DateTime.Today.AddDays(1)) return "Tomorrow, " + time;
+            return local.ToString("d MMM") + ", " + time;
+        }
+
+        // 1250.5 -> "1,250.5 JOD"
+        public static string Money(decimal amount)
+        {
+            return amount.ToString("#,0.##") + " JOD";
         }
 
         // OrganizationType.BloodDonationCenter -> "Blood donation center"

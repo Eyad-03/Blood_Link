@@ -1,0 +1,135 @@
+@* The window that follows one request. Both hospitals use it: the one that asks and the one that helps. *@
+@model HospitalRequestsViewModel
+@{
+    var r = Model.Follow!;
+    bool mine = r.OrganizationId == Model.Me.Id;
+    string type = Format.Blood(r.BloodType);
+    int left = HospitalExchange.UnitsLeft(r);
+
+    // The hospital that asked sees every help. Another hospital sees only its own help.
+    var helps = r.Helps
+        .Where(h => h.Status != HospitalHelpStatus.Cancelled && (mine || h.OrganizationId == Model.Me.Id))
+        .OrderBy(h => h.AcceptedAt).ToList();
+    int Sum(HospitalHelpStatus status) => helps.Where(h => h.Status == status).Sum(h => h.Units);
+    bool canCancel = mine && r.Status == HospitalRequestStatus.Open && helps.All(h => h.Status != HospitalHelpStatus.OnTheWay);
+}
+<dialog class="checkout hr-dialog" data-open aria-labelledby="hrFollowTitle">
+  <div class="hr-top">
+    <partial name="_Drop" model='(type, "")' />
+    <div>
+      <h2 id="hrFollowTitle"><span>@Format.Units(r.Units) of @type</span></h2>
+      <small><span>Request #@r.Id</span> · <span>Deadline</span>: <span>@Format.When(r.NeedBy)</span></small>
+    </div>
+    @if (mine && r.Status == HospitalRequestStatus.Open && left == 0)
+    {
+      <em class="hr-tag">Fully covered</em>
+    }
+    else if (mine)
+    {
+      <em class="hr-tag"><partial name="_RequestStatus" model="r.Status" /></em>
+    }
+    <a class="checkout-close" data-close asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@Model.Page" aria-label="Close">×</a>
+  </div>
+
+  <div class="hr-body">
+    @if (r.Note != null)
+    {
+      <p class="hr-note" dir="auto" translate="no">@r.Note</p>
+    }
+    @if (mine)
+    {
+      <div class="hr-sum">
+        @if (left == 0)
+        {
+          <b>The whole request is covered</b>
+        }
+        else
+        {
+          <b>@left of @Format.Units(r.Units) left</b>
+        }
+        <partial name="_Bar" model="r" />
+        <div class="hr-key">
+          <span style="--c:#13895f">@Sum(HospitalHelpStatus.Received) received</span>
+          <span style="--c:#efb04a">@Sum(HospitalHelpStatus.OnTheWay) on the way</span>
+          <span style="--c:#c9c5d3">@Sum(HospitalHelpStatus.Accepted) not sent yet</span>
+        </div>
+      </div>
+    }
+
+    @foreach (var h in helps)
+    {
+      // The other hospital: the one that helps me, or the one that I help.
+      var other = mine ? h.Organization : r.Organization;
+      double? km = HospitalExchange.Km(Model.Me, other);
+      int news = Model.NewMessages(h);
+      bool chatOpen = Model.OpenChat == h.Id;
+      bool received = h.Status == HospitalHelpStatus.Received;
+      var steps = new (string Name, DateTime? Time)[] { ("Accepted", h.AcceptedAt), ("On the way", h.SentAt), ("Received", h.ReceivedAt) };
+
+      <section class="hr-help @h.Status">
+        <header>
+          <partial name="_Drop" model='(h.Units.ToString(), received ? "green" : h.Status == HospitalHelpStatus.OnTheWay ? "amber" : "")' />
+          <div>
+            <b>@other.Name</b>
+            <small>
+              <span>@Format.Units(h.Units)</span>
+              @if (km > 0)
+              {
+                <text>· <span>@HospitalExchange.Distance(km)</span></text>
+              }
+            </small>
+          </div>
+          <a class="secondary-button" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@Model.Page" asp-route-open="@r.Id" asp-route-chat="@(chatOpen ? null : h.Id.ToString())" aria-expanded="@(chatOpen ? "true" : "false")">
+            <span>Chat</span>
+            @if (news > 0 && !chatOpen)
+            {
+              <em class="hr-tag new">@news</em>
+            }
+          </a>
+          <!-- The next step of this help -->
+          <form class="hr-next" method="post">
+            @if (mine && h.Status == HospitalHelpStatus.OnTheWay)
+            {
+              <button class="primary-button" asp-action="MarkReceived" asp-route-id="@h.Id" data-question="Did you receive the blood? It will be added to your stock." onclick="return confirm(this.dataset.question)">Confirm receipt</button>
+            }
+            @if (!mine && h.Status == HospitalHelpStatus.Accepted)
+            {
+              <button class="secondary-button" asp-action="StopHelping" asp-route-id="@h.Id" data-question="Stop helping with this request?" onclick="return confirm(this.dataset.question)">I can't help</button>
+              <button class="primary-button" asp-action="MarkSent" asp-route-id="@h.Id" data-question="Did the blood leave your hospital?" onclick="return confirm(this.dataset.question)">Mark as sent</button>
+            }
+            @if (received)
+            {
+              <em>@(mine ? "Added to your stock" : "Thank you for helping")</em>
+            }
+          </form>
+        </header>
+
+        <ol class="hr-steps">
+          @for (int i = 0; i < steps.Length; i++)
+          {
+            bool done = steps[i].Time != null;
+            <li class="@(done ? "done" : "")"><i>@(done ? "✓" : i + 1)</i><span>@steps[i].Name</span><small>@(done ? Format.When(steps[i].Time!.Value) : "")</small></li>
+          }
+        </ol>
+
+        @if (chatOpen)
+        {
+          <!-- hospital-requests.js loads the messages and sends the new ones -->
+          <div class="hr-chat" id="hrChat" data-messages="@Url.Action("Messages", new { id = h.Id })">
+            <ul aria-live="polite"></ul>
+            <form asp-action="SendMessage" asp-route-id="@h.Id" method="post"><input type="text" name="text" maxlength="500" placeholder="Write a message…" aria-label="Message" dir="auto" required autofocus><button class="primary-button">Send</button></form>
+          </div>
+        }
+      </section>
+    }
+    @if (helps.Count == 0)
+    {
+      <div class="hr-empty"><b>Waiting for the hospitals</b>You get a notification when a hospital helps.</div>
+    }
+  </div>
+
+  @if (canCancel)
+  {
+    <form class="hr-foot" asp-action="Cancel" asp-route-id="@r.Id" method="post" data-question="Cancel this blood request?" onsubmit="return confirm(this.dataset.question)"><button class="secondary-button">Cancel the request</button></form>
+  }
+</dialog>

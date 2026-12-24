@@ -1,0 +1,83 @@
+@model HospitalRequestsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Blood requests";
+    ViewData["Section"] = "blood-requests";
+    string? lowest = Model.LowestType();
+    bool mine = Model.Tab == "mine";
+}
+@section Styles {
+  <link rel="stylesheet" href="/css/hospital-requests.css" asp-append-version="true">
+}
+<section class="page-section" id="blood-requests">
+  <!-- data-new-request = hospital-requests.js opens the form with this blood type -->
+  <div class="subpage-heading"><div><h1>Blood requests</h1><p>Ask other hospitals for the blood you need, and help those who are short.</p></div><button class="primary-button" type="button" data-new-request="O+">Request blood</button></div>
+
+  @if (lowest != null)
+  {
+    <div class="hr-need">
+      <partial name="_Drop" model='(lowest, "white")' />
+      <div><h2>You have only @Format.Units(Model.Stock[lowest]) of @lowest</h2><p>Send a request. It reaches every verified hospital, the nearest first.</p></div>
+      <button type="button" data-new-request="@lowest">Request @lowest</button>
+    </div>
+  }
+
+  <!-- My stock (the same limits as Overview: under 8 = critical, under 15 = low) -->
+  <div class="hr-stock">
+    @foreach (var (type, units) in Model.Stock)
+    {
+      string level = HospitalHomeViewModel.Level(units);
+      <div class="@level"><b>@type</b><strong>@units</strong><small>@(level == "critical" ? "Critical" : level == "low" ? "Low" : "Enough")</small></div>
+    }
+  </div>
+
+  <div class="hr-card">
+    <div class="hr-tabs">
+      <a asp-action="Index" asp-route-tab="incoming" aria-current="@(mine ? null : "true")"><span>Need your help</span><i>@Model.Incoming.Count</i></a>
+      <a asp-action="Index" asp-route-tab="mine" aria-current="@(mine ? "true" : null)"><span>My requests</span><i>@Model.Mine.Count</i></a>
+      @if (!mine)
+      {
+        <span id="hrSort">Urgent first, then the nearest</span>
+      }
+    </div>
+
+    @if (mine)
+    {
+      <partial name="_MineRows" />
+    }
+    else
+    {
+      <partial name="_IncomingRows" />
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+      <div class="hr-pages">
+        @if (Model.Page > 1)
+        {
+          <a asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page - 1)" aria-label="Previous page">←</a>
+        }
+        <span>Page @Model.Page of @Model.TotalPages</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+          <a asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page + 1)" aria-label="Next page">→</a>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+@section Windows {
+  <partial name="_NewRequestWindow" />
+  @if (Model.Help != null)
+  {
+    <partial name="_HelpWindow" />
+  }
+  @if (Model.Follow != null)
+  {
+    <partial name="_FollowWindow" />
+  }
+}
+@section Scripts {
+  <script src="/js/hospital-requests.js" asp-append-version="true"></script>
+}

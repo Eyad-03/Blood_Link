@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace BloodLink.Helpers
 {
-    // Put [ActiveHospital] on an action (or a whole controller) that only APPROVED hospitals may use.
-    // It runs before the action: if the user's institution is not "Active" yet, the action is
-    // skipped and the browser gets 403 with a message.
+    // Put [ActiveHospital] on a controller that only APPROVED hospitals may use.
+    // It runs before the action. If BloodLink did not approve the hospital yet, the action
+    // does not run, and the user goes to the page where the documents are uploaded.
     public class ActiveHospitalAttribute : ActionFilterAttribute
     {
         public override void OnActionExecuting(ActionExecutingContext context)
@@ -19,13 +19,7 @@ namespace BloodLink.Helpers
             int? orgId = db.Users.Where(u => u.Id == userId).Select(u => u.OrganizationId).FirstOrDefault();
 
             bool isActive = db.Organizations.Any(o => o.Id == orgId && o.Status == OrganizationStatus.Active);
-            if (!isActive)
-            {
-                context.Result = new JsonResult(new { message = "Your institution is waiting for BloodLink approval." })
-                {
-                    StatusCode = 403
-                };
-            }
+            if (!isActive) context.Result = new RedirectResult("/Onboarding");
         }
     }
 }

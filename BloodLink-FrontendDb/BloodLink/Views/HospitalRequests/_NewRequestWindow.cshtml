@@ -1,0 +1,42 @@
+@* The window "New blood request". hospital-requests.js opens it, suggests the deadline
+   and shows how many hospitals can help. After an error (ShowForm) it opens by itself. *@
+@model HospitalRequestsViewModel
+@{
+    var form = Model.NewRequest;
+    // The priority → the Arabic word, and the deadline we suggest (hours from now)
+    var priorities = new (RequestPriority Value, string Arabic, int Hours)[]
+    {
+        (RequestPriority.Normal, "عادي", 72), (RequestPriority.High, "مستعجل", 24), (RequestPriority.Urgent, "عاجل", 6)
+    };
+}
+<dialog class="checkout hr-dialog" id="newRequest" aria-labelledby="hrFormTitle" @(Model.ShowForm ? Html.Raw("data-open") : null)>
+  <div class="hr-top">
+    <partial name="_Drop" model='(form.Type, "")' />
+    <div><h2 id="hrFormTitle">New blood request</h2><small>It reaches every verified hospital</small></div>
+    <button class="checkout-close" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <form asp-action="Create" method="post">
+    <div class="hr-body">
+      <div class="field-error" asp-validation-summary="All"></div>
+      <fieldset><legend>Blood type</legend><div class="hr-types">
+        @foreach (string type in Format.BloodTypes)
+        {
+          <label class="hr-choice"><input type="radio" name="NewRequest.Type" value="@type" checked="@(type == form.Type)"><b>@type</b></label>
+        }
+      </div></fieldset>
+      <div class="hr-fields">
+        <label><span>Number of units</span><span class="hr-step"><button type="button" data-step="-1" aria-label="Less">−</button><input type="number" name="NewRequest.Units" min="1" max="100" value="@form.Units" required aria-label="Units"><button type="button" data-step="1" aria-label="More">+</button></span></label>
+        <fieldset><legend>Priority</legend><div class="hr-priority">
+          @foreach (var p in priorities)
+          {
+            <label class="hr-choice"><input type="radio" name="NewRequest.Priority" value="@p.Value" data-hours="@p.Hours" checked="@(p.Value == form.Priority)"><b data-ar="@p.Arabic">@p.Value</b></label>
+          }
+        </div></fieldset>
+        <label><span>Deadline</span><input type="datetime-local" name="NewRequest.NeedBy" value="@form.NeedBy?.ToString("yyyy-MM-ddTHH:mm")" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" required></label>
+      </div>
+      <label><span>Note (optional)</span><input type="text" name="NewRequest.Note" value="@form.Note" maxlength="300" dir="auto" placeholder="e.g. Surgery tomorrow morning"></label>
+      <p class="hr-hint" id="hrHint" hidden></p>
+    </div>
+    <div class="hr-foot"><button class="secondary-button" type="button" data-close>Cancel</button><button class="primary-button">Send request</button></div>
+  </form>
+</dialog>

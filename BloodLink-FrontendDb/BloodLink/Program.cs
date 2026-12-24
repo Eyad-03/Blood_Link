@@ -15,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // MVC: Controllers + Views.
 //   - Page controllers (AccountController, DonorController, ...) return the Views.
-//   - Data controllers (ChatController, HospitalPanelController, ...) return JSON to JavaScript.
+//   - Data controllers (ChatController, AdminPanelController, ...) return JSON to JavaScript.
 builder.Services.AddControllersWithViews();
 
 // Database (SQL Server). Connection string: appsettings.json → ConnectionStrings:DefaultConnection

@@ -1,4 +1,4 @@
-/* Hospital → Blood requests (hospital-requests.js). Uses the colours of hospital.css. */
+/* Hospital → Blood requests (Views/HospitalRequests). Uses the colours of hospital.css. */
 
 /* The red alert: my lowest blood type */
 .hr-need { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; padding: 18px 22px; border-radius: 20px; background: linear-gradient(120deg, #8d1029, #c91c3a); color: #fff; }
@@ -6,8 +6,8 @@
 .hr-need > div { flex: 1; min-width: 0; }
 .hr-need h2 { margin: 0; font: 800 19px/1.35 Manrope, sans-serif; }
 .hr-need p { margin: 3px 0 0; font-size: 14px; opacity: .9; }
-.hr-need button { flex: none; padding: 12px 22px; border: 0; border-radius: 12px; background: #fff; color: #b0132f; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
-.hr-need button:hover { background: #fff0f3; }
+.hr-need > button { flex: none; padding: 12px 22px; border: 0; border-radius: 12px; background: #fff; color: #b0132f; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.hr-need > button:hover { background: #fff0f3; }
 
 /* A blood drop with the type inside */
 .hr-drop { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 54px; color: #fff; }
@@ -30,9 +30,9 @@
 /* The list */
 .hr-card { padding: 16px 20px 10px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-1); }
 .hr-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.hr-tabs button { padding: 10px 16px; border: 0; border-radius: 11px; background: var(--bg); color: #5a5b6c; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.hr-tabs button i { margin-inline-start: 7px; font-style: normal; opacity: .75; }
-.hr-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.hr-tabs a { padding: 10px 16px; border: 0; border-radius: 11px; background: var(--bg); color: #5a5b6c; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;  text-decoration: none; }
+.hr-tabs a i { margin-inline-start: 7px; font-style: normal; opacity: .75; }
+.hr-tabs a[aria-current] { background: var(--ink); color: #fff; }
 #hrSort { margin-inline-start: auto; font-size: 13px; color: var(--muted); }
 .hr-row { display: grid; grid-template-columns: 46px minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, .95fr) minmax(0, .85fr) 128px; align-items: center; gap: 18px; padding: 12px 6px; border-top: 1px solid #f0eef4; }
 .hr-row.urgent { margin-inline: -6px; padding-inline: 12px; border-color: transparent; border-radius: 16px; background: #fff7f8; }
@@ -46,14 +46,13 @@
 .hr-bar i { background: #13895f; }
 .hr-bar i.way { background: #efb04a; }
 .hr-bar i.wait { background: #c9c5d3; }
-.hr-row > button { width: 100%; padding-inline: 8px; justify-content: center; }
-.hr-row > button[disabled] { border-color: transparent; background: #f1f0f5; color: #6d6e7e; box-shadow: none; transform: none; cursor: not-allowed; }
+.hr-row > .hr-go { width: 100%; padding-inline: 8px; justify-content: center; }
+.hr-go[disabled] { border-color: transparent; background: #f1f0f5; color: #6d6e7e; box-shadow: none; transform: none; cursor: not-allowed; }
 .hr-empty { padding: 46px 20px; border-top: 1px solid #f0eef4; text-align: center; color: var(--muted); }
 .hr-empty b { display: block; margin-bottom: 4px; font-size: 17px; color: var(--ink); }
 .hr-pages { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px 0 6px; font-size: 14px; color: var(--muted); }
 .hr-pages[hidden] { display: none; }
-.hr-pages button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 11px; background: #fff; font: inherit; cursor: pointer; }
-.hr-pages button:disabled { opacity: .4; cursor: default; }
+.hr-pages a { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 11px; background: #fff; font: inherit; cursor: pointer; }
 
 /* The windows: new request, help, follow a request */
 .hr-dialog { width: min(820px, calc(100vw - 24px)); border-radius: 26px; }
@@ -123,18 +122,18 @@
   .hr-row { grid-template-columns: 46px minmax(0, 1.4fr) minmax(0, 1fr) 128px; }
   .hr-row .hr-when { grid-column: 2; }
   .hr-row .hr-have { grid-column: 3; }
-  .hr-row .hr-drop, .hr-row > button { grid-row: 1; }
-  .hr-row > button { grid-column: 4; }
+  .hr-row .hr-drop, .hr-row > .hr-go { grid-row: 1; }
+  .hr-row > .hr-go { grid-column: 4; }
 }
 @media (max-width: 760px) {
   .hr-need { flex-wrap: wrap; }
-  .hr-need button { width: 100%; }
+  .hr-need > button { width: 100%; }
   #hrSort { display: none; }
-  .hr-tabs button { flex: 1; padding-inline: 8px; }
+  .hr-tabs a { flex: 1; padding-inline: 8px;  text-decoration: none; }
   .hr-card { padding-inline: 14px; }
   .hr-row { grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding-block: 16px; }
   .hr-row .hr-name { grid-column: 2 / -1; }
-  .hr-row .hr-left, .hr-row > button { grid-column: 1 / -1; grid-row: auto; }
+  .hr-row .hr-left, .hr-row > .hr-go { grid-column: 1 / -1; grid-row: auto; }
   .hr-row .hr-when { grid-column: 1 / 3; }
   .hr-row .hr-have { grid-column: 3; }
   .hr-types { grid-template-columns: repeat(4, 1fr); }
@@ -142,7 +141,7 @@
   .hr-top, .hr-body, .hr-foot { padding-inline: 18px; }
   .hr-help { padding: 14px; }
   .hr-foot { flex-wrap: wrap; }
-  .hr-foot button { flex: 1; }
+  .hr-foot button, .hr-foot a { flex: 1; text-align: center; }
 }
 @media (max-width: 420px) { .hr-stock { gap: 8px; } .hr-stock div { padding: 10px; } }
 

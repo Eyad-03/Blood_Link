@@ -17,7 +17,10 @@
 
   const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
   sessionStorage.removeItem(KEY);
-  if (saved && saved.page === here) window.scrollTo({ top: saved.top, behavior: "instant" });
+  if (saved && saved.page === here) {
+    document.documentElement.classList.add("same-page");   // the CSS does not play the entry animations again
+    window.scrollTo({ top: saved.top, behavior: "instant" });
+  }
 
   const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ page: here, top: window.scrollY }));
   document.addEventListener("submit", (e) => { if (!e.defaultPrevented && !e.target.dataset.top) remember(); });

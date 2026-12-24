@@ -344,7 +344,6 @@ tbody tr:hover td:first-child{box-shadow:inset 3px 0 var(--red)}
 .record-action.verify:hover{box-shadow:0 8px 16px rgba(19,137,95,.15)}
 .empty-records{text-align:center;padding:36px;color:var(--muted);font-size:13.5px}
 .cell-subtext{display:block;font-size:12px;color:var(--faint);margin-top:2px}
-tr.row-flash td{animation:rowFlash 1.6s var(--ease)}
 
 /* ---------- Buttons ---------- */
 .primary-button{position:relative;overflow:hidden;border:0;border-radius:13px;padding:12px 18px;cursor:pointer;color:#fff;font-size:13.5px;font-weight:700;white-space:nowrap;
@@ -427,7 +426,7 @@ tr.row-flash td{animation:rowFlash 1.6s var(--ease)}
 .plan-card:hover{transform:translateY(-3px);border-color:#e7c6cf;box-shadow:0 12px 26px rgba(20,18,40,.07)}
 .plan-card input{position:absolute;opacity:0;pointer-events:none}
 .plan-card:has(input:focus-visible){outline:3px solid rgba(212,29,61,.3);outline-offset:2px}
-.plan-card.selected{border-color:var(--red);background:#fff;box-shadow:0 0 0 4px rgba(212,29,61,.08),0 14px 30px rgba(212,29,61,.1)}
+.plan-card:has(input:checked){border-color:var(--red);background:#fff;box-shadow:0 0 0 4px rgba(212,29,61,.08),0 14px 30px rgba(212,29,61,.1)}
 .plan-flag{position:absolute;top:-10px;right:14px;padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,var(--red-2),var(--red));color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.4px}
 .plan-name{font:800 15px Manrope,sans-serif;color:var(--ink)}
 .plan-price{font-size:13px;color:var(--muted);font-weight:600}
@@ -437,7 +436,9 @@ tr.row-flash td{animation:rowFlash 1.6s var(--ease)}
 .plan-card li{position:relative;padding-left:20px;font-size:12.5px;color:var(--ink-2)}
 .plan-card li::before{content:"";position:absolute;left:2px;top:5px;width:9px;height:5px;border-left:2px solid var(--green);border-bottom:2px solid var(--green);transform:rotate(-45deg)}
 .plan-pick{margin-top:4px;padding:8px;border-radius:10px;text-align:center;font-size:12.5px;font-weight:700;background:#f3f1f6;color:var(--ink-2);transition:background .2s,color .2s}
-.plan-card.selected .plan-pick{background:var(--red);color:#fff}
+.plan-pick.on{display:none;background:var(--red);color:#fff}
+.plan-card:has(input:checked) .plan-pick.on{display:block}
+.plan-card:has(input:checked) .plan-pick.off{display:none}
 .ad-builder{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18px;align-items:start;margin-bottom:18px;scroll-margin-top:90px}
 .ad-form{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ad-form .record-wide{grid-column:1/-1}
@@ -539,7 +540,6 @@ a.record-action{display:inline-block}
 @keyframes lowGlow{0%,100%{box-shadow:0 0 0 0 rgba(240,165,49,.0)}50%{box-shadow:0 0 0 5px rgba(240,165,49,.22)}}
 @keyframes criticalGlow{0%,100%{box-shadow:0 0 0 0 rgba(212,29,61,0)}50%{box-shadow:0 0 0 6px rgba(212,29,61,.2)}}
 @keyframes dotBlink{50%{opacity:.25}}
-@keyframes rowFlash{0%{background:#e3f7ee}100%{background:transparent}}
 @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes ripple{to{transform:scale(1);opacity:0}}
 @keyframes burst{0%{transform:translate(0,0) rotate(var(--r)) scale(1);opacity:1}100%{transform:translate(var(--tx),var(--ty)) rotate(var(--r)) scale(.2);opacity:0}}
@@ -752,12 +752,10 @@ a.record-action{display:inline-block}
   .ap-dialog-actions button{width:100%;justify-content:center}
 }
 /* =====================================================================
-   Institution verification window (hospital-onboarding.js)
+   Institution verification page (Views/Onboarding/Index.cshtml)
    ===================================================================== */
-body.onb-open{overflow:hidden}
 .onb-backdrop{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:18px;
   background:rgba(19,20,30,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:onbFade .3s var(--ease)}
-.onb-backdrop[hidden]{display:none}
 .onb-modal{width:min(600px,100%);max-height:calc(100vh - 36px);overflow:auto;background:var(--card);border-radius:24px;
   padding:28px;box-shadow:0 30px 80px rgba(20,18,40,.28);display:grid;gap:20px;animation:onbRise .45s var(--spring)}
 .onb-head{display:flex;gap:16px;align-items:flex-start}
@@ -854,3 +852,26 @@ body.onb-open{overflow:hidden}
 .pay-error[hidden]{display:none}
 #payButton[disabled],#hbPayButton[disabled],#confirmPayment[disabled]{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 .donor-action[disabled]{opacity:.45;cursor:not-allowed}
+
+/* =====================================================================
+   Classic MVC pages: links that look like buttons, and form errors
+   ===================================================================== */
+a.primary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+a.full-button{display:block;text-align:center}
+a.checkout-close{display:grid;place-items:center;flex:none}
+a.ap-tab,a.hb-tab{display:inline-block}
+.ap-dialog-actions a{text-align:center}
+.primary-button[disabled]{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+.field-error{display:block;color:var(--red-dark);font-size:12.5px;font-weight:600}
+.field-error:empty,.field-error.validation-summary-valid{display:none}
+.field-error ul{margin:0;padding:10px 13px;border-radius:11px;background:#fff0f1;border:1px solid var(--red-line);list-style:none}
+.input-validation-error{border-color:var(--red)!important}
+/* The verification page is a page, not a window over the dashboard */
+.onb-page .onb-backdrop{position:static;min-height:100vh;background:none}
+.onb-head .language-button{margin-inline-start:auto}
+.onb-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.onb-pick{position:relative;overflow:hidden}
+/* A filter loads the same page again: show it at once, without the entry animations (page.js adds this class) */
+.same-page .page-section:not(.hidden-section)>*,.same-page .metric-card,.same-page tbody tr,.same-page .vial,.same-page .stock-row,.same-page .onb-modal,.same-page .onb-backdrop{animation:none}
+.panel-heading>form:has(.search-input){width:min(300px,100%)}
+.panel-heading form .search-input{width:100%}

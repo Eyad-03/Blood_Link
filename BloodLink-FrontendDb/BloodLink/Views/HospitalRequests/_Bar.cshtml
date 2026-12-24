@@ -1,0 +1,10 @@
+@* How much of my request is covered: green = received, yellow = on the way, grey = accepted but not sent yet. *@
+@model HospitalRequest
+@{
+    string Width(HospitalHelpStatus status)
+    {
+        int units = Model.Helps.Where(h => h.Status == status).Sum(h => h.Units);
+        return (units * 100.0 / Model.Units).ToString("0.#") + "%";
+    }
+}
+<span class="hr-bar"><i style="width:@Width(HospitalHelpStatus.Received)"></i><i class="way" style="width:@Width(HospitalHelpStatus.OnTheWay)"></i><i class="wait" style="width:@Width(HospitalHelpStatus.Accepted)"></i></span>

@@ -1,0 +1,180 @@
+@model HospitalAdsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Advertisements";
+    ViewData["Section"] = "ads";
+
+    int CountOf(string status) => Model.All.Count(a => AdRules.Status(a) == status);
+    var paid = Model.All.Where(a => !a.AwaitingPayment).ToList();
+    var plan = AdRules.PlanOf(Model.NewAd.Plan);
+    string today = Format.Date(DateOnly.FromDateTime(DateTime.Now));
+    string[] statuses = { "Active", "Scheduled", "Expired", "Stopped", "Unpaid" };
+    // The status → the colour of the pill
+    var colors = new Dictionary<string, string> { ["Active"] = "verified", ["Scheduled"] = "matched", ["Expired"] = "pending", ["Stopped"] = "stopped", ["Unpaid"] = "pending" };
+}
+@section Styles {
+  <link rel="stylesheet" href="/css/ad-card.css" asp-append-version="true">
+}
+<section class="page-section" id="ads">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">PROMOTIONS</span><h1>Hospital advertisements</h1><p>Promote consultation days, screenings and campaigns to everyone browsing BloodLink. Posting an ad is a paid service.</p></div>
+    <div class="heading-actions"><a class="secondary-button" href="/Home/Ads" target="_blank" rel="noopener">View public page ↗</a><a class="primary-button" href="#adBuilder">＋ New advertisement</a></div>
+  </div>
+  <div class="metrics-grid ad-metrics">
+    <article class="metric-card"><div class="metric-label">ACTIVE ADS</div><div class="metric-value">@CountOf("Active")</div><div class="metric-foot"><span class="trend positive">● Live</span><span>on public page</span></div></article>
+    <article class="metric-card"><div class="metric-label">SCHEDULED</div><div class="metric-value">@CountOf("Scheduled")</div><div class="metric-foot">Paid, starting soon</div></article>
+    <article class="metric-card"><div class="metric-label">TOTAL VIEWS</div><div class="metric-value">@paid.Sum(a => a.Views).ToString("#,0")</div><div class="metric-foot">Ad detail opens by users</div></article>
+    <article class="metric-card"><div class="metric-label">TOTAL SPENT</div><div class="metric-value">@paid.Sum(a => a.TotalPaid).ToString("#,0") <small>JOD</small></div><div class="metric-foot">Incl. 16% sales tax</div></article>
+  </div>
+
+  <!-- The plans are part of the form under them: form="adForm" -->
+  <section class="panel ad-plans-panel">
+    <div class="panel-heading"><div><span class="section-kicker">PRICING</span><h2>Choose a posting plan</h2><p>The fee is charged once when the ad is published. Prices exclude 16% sales tax.</p></div></div>
+    <div class="plan-grid" role="radiogroup" aria-label="Advertisement plan">
+      @foreach (var p in AdRules.Plans)
+      {
+        bool featured = p.Plan == AdPlan.Featured;
+        <label class="plan-card @(featured ? "popular" : "")">
+          <input type="radio" form="adForm" name="NewAd.Plan" value="@p.Plan" checked="@(p.Plan == Model.NewAd.Plan)"
+                 data-days="@p.Days" data-fee="@p.Price.ToString("0.00") JOD" data-vat="@p.Vat.ToString("0.00") JOD" data-total="@p.Total.ToString("0.00") JOD">
+          @if (featured)
+          {
+            <span class="plan-flag">Most chosen</span>
+          }
+          <span class="plan-name">@p.Plan</span>
+          <span class="plan-price"><b>@p.Price.ToString("0")</b> JOD<small>/ @p.Days days</small></span>
+          <ul>
+            @foreach (string perk in p.Perks)
+            {
+              <li>@perk</li>
+            }
+          </ul>
+          <span class="plan-pick on">Selected</span><span class="plan-pick off">Choose plan</span>
+        </label>
+      }
+    </div>
+  </section>
+
+  <div class="ad-builder" id="adBuilder">
+    <section class="panel ad-form-panel">
+      <div class="panel-heading"><div><span class="section-kicker">NEW ADVERTISEMENT</span><h2>Ad details</h2><p>What patients will see on the public ads page.</p></div></div>
+      <form id="adForm" class="donation-form ad-form" asp-action="Create" method="post" data-hospital="@Model.HospitalName">
+        <label class="record-wide">Ad title<input asp-for="NewAd.Title" required maxlength="70" placeholder="e.g. Free orthopedic consultation day"><span class="field-error" asp-validation-for="NewAd.Title"></span></label>
+        <label>Department<select asp-for="NewAd.Department" asp-items="new SelectList(AdRules.Departments)" required><option value="">Select department</option></select><span class="field-error" asp-validation-for="NewAd.Department"></span></label>
+        <label>Ad type<select asp-for="NewAd.Category" asp-items="new SelectList(AdRules.Categories)" required><option value="">Select ad type</option></select><span class="field-error" asp-validation-for="NewAd.Category"></span></label>
+        <label>Highlight badge <small class="field-hint">optional</small><input asp-for="NewAd.Badge" maxlength="14" placeholder="e.g. Free, 50% off"></label>
+        <label>Event date<input asp-for="NewAd.EventDate" type="date" min="@today" required><span class="field-error" asp-validation-for="NewAd.EventDate"></span></label>
+        <label>Starts at<input asp-for="NewAd.StartTime" type="time" asp-format="{0:HH:mm}" required><span class="field-error" asp-validation-for="NewAd.StartTime"></span></label>
+        <label>Ends at<input asp-for="NewAd.EndTime" type="time" asp-format="{0:HH:mm}" required><span class="field-error" asp-validation-for="NewAd.EndTime"></span></label>
+        <label>Location in hospital<input asp-for="NewAd.Location" required maxlength="60" placeholder="e.g. Outpatient clinics, 2nd floor"><span class="field-error" asp-validation-for="NewAd.Location"></span></label>
+        <label>Contact phone<input asp-for="NewAd.Phone" required maxlength="20" placeholder="+962 …"><span class="field-error" asp-validation-for="NewAd.Phone"></span></label>
+        <label>Ad goes live on<input asp-for="NewAd.StartDate" type="date" min="@today" required><span class="field-error" asp-validation-for="NewAd.StartDate"></span></label>
+        <label class="record-wide">Description <small class="field-hint"><span id="adDescCount">@Model.NewAd.Description?.Length</span>/300</small><textarea asp-for="NewAd.Description" rows="3" required minlength="20" maxlength="300" placeholder="Who is it for, what's included, what to bring…"></textarea><span class="field-error" asp-validation-for="NewAd.Description"></span></label>
+        <label class="check-label record-wide"><input asp-for="NewAd.Booking"> Booking by phone is required</label>
+      </form>
+    </section>
+
+    <!-- hospital-ads.js fills the preview and the summary while the user is writing -->
+    <aside class="ad-side">
+      <section class="panel ad-preview-panel">
+        <div class="panel-heading"><div><span class="section-kicker">LIVE PREVIEW</span><h2>How users see it</h2></div></div>
+        <div id="adPreview"></div>
+      </section>
+      <section class="panel ad-summary-panel">
+        <div class="panel-heading"><div><span class="section-kicker">ORDER SUMMARY</span><h2 id="summaryPlan">@plan.Plan plan · @plan.Days days</h2><p id="summaryRun">—</p></div></div>
+        <dl class="fee-list">
+          <div><dt>Posting fee</dt><dd id="summaryFee">@plan.Price.ToString("0.00") JOD</dd></div>
+          <div><dt>Sales tax (16%)</dt><dd id="summaryVat">@plan.Vat.ToString("0.00") JOD</dd></div>
+          <div class="fee-total"><dt>Total due</dt><dd id="summaryTotal">@plan.Total.ToString("0.00") JOD</dd></div>
+        </dl>
+        <button class="primary-button full-width" form="adForm">Continue to payment <span>→</span></button>
+        <p class="demo-note">Your ad is published only after payment is confirmed.</p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading"><div><span class="section-kicker">YOUR CAMPAIGNS</span><h2>Posted advertisements <span class="small-count">@Model.All.Count</span></h2><p>Track status, views and what you've paid for each ad.</p></div>
+      <form asp-action="Index" method="get">
+        <select name="status" class="select-control" aria-label="Filter by status" onchange="this.form.requestSubmit()">
+          <option value="">All statuses</option>
+          @foreach (string s in statuses)
+          {
+            <option value="@s" selected="@(s == Model.Status)">@s</option>
+          }
+        </select>
+      </form>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>AD ID</th><th>ADVERTISEMENT</th><th>PLAN</th><th>RUNS</th><th>STATUS</th><th>VIEWS</th><th>PAID</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @foreach (var a in Model.Rows)
+        {
+          string status = AdRules.Status(a);
+          <tr>
+            <td><span class="request-id">@a.Id</span></td>
+            <td><b>@a.Title</b><small class="cell-subtext">@a.Department · event @Format.Day(a.EventDate)</small></td>
+            <td><span class="plan-chip plan-@a.Plan.ToString().ToLower()">@a.Plan</span></td>
+            <td>@a.StartDate.ToString("dd MMM") → @a.EndDate.ToString("dd MMM")</td>
+            <td><span class="status-pill @colors[status]">@status</span></td>
+            <td>@a.Views.ToString("#,0")</td>
+            <td>@(a.AwaitingPayment ? "—" : a.TotalPaid.ToString("0.00") + " JOD")</td>
+            <td>
+              <form class="record-actions" method="post">
+                @if (status == "Unpaid")
+                {
+                  <a class="record-action print" asp-action="Index" asp-route-pay="@a.Id">Pay now</a>
+                  <button class="record-action stop" asp-action="Delete" asp-route-id="@a.Id" data-question="Delete this unpaid ad?" onclick="return confirm(this.dataset.question)">Delete</button>
+                }
+                else
+                {
+                  <a class="record-action print" href="/Home/Ads#@a.Id" target="_blank" rel="noopener">View</a>
+                }
+                @if (status == "Active" || status == "Scheduled")
+                {
+                  <button class="record-action stop" asp-action="Stop" asp-route-id="@a.Id" data-question="Stop @a.Id? It will be removed from the public page. Posting fees are non-refundable." onclick="return confirm(this.dataset.question)">Stop</button>
+                }
+              </form>
+            </td>
+          </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+          <tr><td colspan="8" class="empty-records">@(Model.All.Count > 0 ? "No advertisements with this status." : "No advertisements yet. Create your first one above.")</td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+</section>
+
+@section Windows {
+  @if (Model.PayAd != null)
+  {
+    var ad = Model.PayAd;
+    int days = AdRules.PlanOf(ad.Plan).Days;
+    bool live = Format.Date(ad.StartDate) == today;
+    <partial name="_PayWindow" model='new PayWindowViewModel
+    {
+        Title = "Pay to publish your ad",
+        Item = ad.Title,
+        ItemInfo = $"{ad.Plan} plan · {days} days · live from {Format.Day(ad.StartDate)}",
+        Total = ad.TotalPaid.ToString("0.00") + " JOD",
+        PayUrl = "/api/payments/ad/" + ad.Id,
+        CloseUrl = "/HospitalAds",
+        Terms = "I confirm this ad is accurate and agree that the posting fee is non-refundable once the ad is live.",
+        TermsError = "Please confirm the ad details and fee terms.",
+        SuccessTitle = "Your ad is booked",
+        SuccessText = live
+            ? $"\"{ad.Title}\" is now live on the public ads page until {Format.Day(ad.EndDate)}."
+            : $"\"{ad.Title}\" is scheduled to go live on {Format.Day(ad.StartDate)}.",
+        Receipt = "RC-" + ad.Id,
+        PublicLink = "/Home/Ads#" + ad.Id
+    }' />
+  }
+}
+@section Scripts {
+  <script src="/js/ads-data.js" asp-append-version="true"></script>
+  <script src="/js/hospital-ads.js" asp-append-version="true"></script>
+  <script src="/js/stripe-pay.js" asp-append-version="true"></script>
+  <script src="/js/pay-window.js" asp-append-version="true"></script>
+}

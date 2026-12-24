@@ -43,6 +43,14 @@ namespace BloodLink.Helpers
             return Path.Combine(Root(env), relativePath);
         }
 
+        // "../my letter?.pdf" → "my letter_.pdf"  (no folders, no strange characters)
+        public static string SafeFileName(string name)
+        {
+            name = Path.GetFileName(name);
+            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            return name.Length > 100 ? name.Substring(name.Length - 100) : name;
+        }
+
         // 1536000 → "1.5 MB"
         public static string SizeText(long? bytes)
         {

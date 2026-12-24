@@ -1,0 +1,10 @@
+@* The status of a request in simple words. *@
+@model HospitalRequestStatus
+@if (Model == HospitalRequestStatus.Open)
+{
+  <span data-ar="مفتوح">Open</span>
+}
+else
+{
+  <span>@(Model == HospitalRequestStatus.Expired ? "Deadline passed" : Model)</span>
+}

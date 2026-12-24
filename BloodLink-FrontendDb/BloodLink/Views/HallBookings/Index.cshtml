@@ -1,0 +1,147 @@
+@model HallBookingsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Hall bookings";
+    ViewData["Section"] = "hall-bookings";
+
+    var toPay = Model.All.Where(b => b.Status == HallBookingStatus.Approved).ToList();
+    decimal due = toPay.Sum(b => b.Price);
+    int Count(string status) => status == "All" ? Model.All.Count : Model.All.Count(b => HallBookingsViewModel.GroupOf(b) == status);
+
+    // The filter → the text on the page
+    var filters = new Dictionary<string, string>
+    {
+        ["All"] = "All", ["Pending"] = "Pending", ["Approved"] = "Payment available", ["Paid"] = "Confirmed", ["Rejected"] = "Rejected"
+    };
+
+    // Closing a window goes back to the same filters.
+    string back = Url.Action("Index", new { status = Model.Status, sort = Model.Sort, search = Model.Search })!;
+}
+<section class="page-section" id="hall-bookings">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">EVENT VENUES</span><h1>Hall bookings</h1><p>Track venue requests for donation campaigns and awareness events, and pay for approved bookings.</p></div>
+    <div class="heading-actions"><a class="primary-button" asp-action="Halls">＋ Book a hall</a></div>
+  </div>
+
+  <div class="metrics-grid hb-metrics">
+    <article class="metric-card"><div class="metric-label">TOTAL REQUESTS</div><div class="metric-value">@Model.All.Count</div><div class="metric-foot">All venue requests</div></article>
+    <article class="metric-card"><div class="metric-label">PENDING REVIEW</div><div class="metric-value">@Count("Pending")</div><div class="metric-foot"><span class="trend warning">Awaiting supervisor</span></div></article>
+    <article class="metric-card hb-metric-pay"><div class="metric-label">PAYMENT AVAILABLE</div><div class="metric-value">@toPay.Count</div><div class="metric-foot"><span class="trend pay">● Ready to pay</span><span>@Format.Money(due) due</span></div></article>
+    <article class="metric-card"><div class="metric-label">CONFIRMED BOOKINGS</div><div class="metric-value">@Count("Paid")</div><div class="metric-foot"><span class="trend positive">✓ Paid</span><span>and secured</span></div></article>
+  </div>
+
+  @if (toPay.Count > 0)
+  {
+    var first = toPay[0];
+    <div class="hb-pay-banner">
+      <div class="hb-pay-icon"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg></div>
+      @if (toPay.Count == 1)
+      {
+        <div><b>Payment is now available</b><p>@first.Hall.Name approved your request for @Format.Day(first.EventDate). Pay @Format.Money(first.Price) to confirm it.</p></div>
+      }
+      else
+      {
+        <div><b>@toPay.Count bookings are ready for payment</b><p>The venues approved your requests. @Format.Money(due) in total is due to confirm them.</p></div>
+      }
+      <a class="primary-button" asp-action="Index" asp-route-pay="@first.Id">@(toPay.Count == 1 ? "Pay now" : "Pay the first one") <span>→</span></a>
+    </div>
+  }
+
+  <div class="hb-layout">
+    <section class="panel table-panel hb-table-panel">
+      <div class="panel-heading">
+        <div><span class="section-kicker">REQUEST HISTORY</span><h2>Booking requests <span class="small-count">@Model.Rows.Count</span></h2><p>Search, filter and open a request. Approved bookings can be paid right here.</p></div>
+        <form asp-action="Index" method="get" id="filters">
+          <input type="hidden" name="status" value="@Model.Status">
+          <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search hall, organization or ID…" aria-label="Search">
+        </form>
+      </div>
+      <div class="hb-filters">
+        <div class="hb-tabs" role="group" aria-label="Filter by status">
+          @foreach (var (status, text) in filters)
+          {
+            <a class="hb-tab @(status == Model.Status ? "active" : "")" asp-action="Index" asp-route-status="@status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search">@text <span>@Count(status)</span></a>
+          }
+        </div>
+        <select form="filters" name="sort" class="select-control" aria-label="Sort requests" onchange="this.form.requestSubmit()">
+          <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
+          <option value="eventDate" selected="@(Model.Sort == "eventDate")">Event date</option>
+          <option value="oldest" selected="@(Model.Sort == "oldest")">Oldest first</option>
+        </select>
+      </div>
+      <div class="table-wrap"><table class="hb-table">
+        <thead><tr><th>REQUEST</th><th>HALL &amp; EVENT</th><th>EVENT DATE</th><th>FEE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+        <tbody>
+          @foreach (var b in Model.Rows)
+          {
+            bool payable = b.Status == HallBookingStatus.Approved;
+            <tr class="@(payable ? "hb-row-payable" : "")">
+              <td><span class="request-id">@b.Id</span><small class="cell-subtext">Sent @b.CreatedAt.ToLocalTime().ToString("dd MMM")</small></td>
+              <td><b>@b.Hall.Name</b><small class="cell-subtext">@b.EventType · @b.Hall.Governorate · @b.Attendees guests</small></td>
+              <td class="hb-nowrap">@Format.Day(b.EventDate)</td>
+              <td><b>@Format.Money(b.Price)</b></td>
+              <td><partial name="_BookingStatus" model="b" /></td>
+              <td><div class="record-actions">
+                @if (payable)
+                {
+                  <a class="record-action hb-pay-action" asp-action="Index" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-pay="@b.Id">Pay now</a>
+                }
+                <a class="record-action" asp-action="Index" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-open="@b.Id">Details</a>
+              </div></td>
+            </tr>
+          }
+          @if (Model.Rows.Count == 0)
+          {
+            <tr><td colspan="6" class="empty-records">@(Model.All.Count > 0 ? "No requests match this filter or search." : "No hall booking requests yet. Use “Book a hall” to send your first one.")</td></tr>
+          }
+        </tbody>
+      </table></div>
+    </section>
+
+    <aside class="hb-side">
+      <section class="panel hb-journey-panel">
+        <div class="panel-heading"><div><span class="section-kicker">HOW IT WORKS</span><h2>Booking journey</h2></div></div>
+        <ol class="hb-journey">
+          <li class="done"><span>✓</span><div><b>Submit request</b><small>Choose a hall with “Book a hall” and send the event details and documents.</small></div></li>
+          <li><span>2</span><div><b>Supervisor review</b><small>The conference supervisor checks the request and documents.</small></div></li>
+          <li class="pay"><span>3</span><div><b>Payment available</b><small>Once approved, the Pay now button appears on the request.</small></div></li>
+          <li><span>4</span><div><b>Booking confirmed</b><small>The hall is secured as soon as payment succeeds.</small></div></li>
+        </ol>
+      </section>
+      <section class="panel hb-note-panel"><b>Good to know</b><p>Payment opens only after the venue approves a request. You get a notification when it is approved.</p></section>
+    </aside>
+  </div>
+</section>
+
+@section Windows {
+  @if (Model.Details != null)
+  {
+    <partial name="_BookingWindow" model="Model.Details" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
+  }
+  @if (Model.Pay != null)
+  {
+    var b = Model.Pay;
+    decimal hallShare = Math.Round(b.Price * Model.HallSharePercent / 100, 2);
+    <partial name="_PayWindow" model='new PayWindowViewModel
+    {
+        Title = "Pay for hall booking",
+        Item = b.Hall.Name,
+        ItemInfo = $"{b.Id} · {Format.Day(b.EventDate)} · {b.EventTime}",
+        Total = Format.Money(b.Price),
+        PayUrl = "/api/payments/hall-booking/" + b.Id,
+        CloseUrl = back,
+        Terms = "I confirm the booking details and accept the venue\u0027s cancellation policy.",
+        TermsError = "Please confirm the booking details.",
+        HallSharePercent = Model.HallSharePercent,
+        HallShare = Format.Money(hallShare),
+        PlatformFee = Format.Money(b.Price - hallShare),
+        SuccessTitle = "Booking confirmed",
+        SuccessText = $"{b.Hall.Name} is booked for {Format.Day(b.EventDate)}. The status is now “Booking confirmed”.",
+        Receipt = "HB-" + b.Id
+    }' />
+  }
+}
+@section Scripts {
+  <script src="/js/stripe-pay.js" asp-append-version="true"></script>
+  <script src="/js/pay-window.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,78 @@
+@model HospitalDonorsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Donor directory";
+    ViewData["Section"] = "donors";
+
+    int available = Model.Rows.Count(d => d.Available);
+    string need = string.IsNullOrEmpty(Model.Type) ? "" : $" for {Model.Type}";
+    string question = $"Send a blood donation request{need} to {available} available {(available == 1 ? "donor" : "donors")}?";
+}
+<section class="page-section" id="donors">
+  <!-- The filters. Changing one of them sends the form, and the page loads again with the new list. -->
+  <form id="filters" asp-action="Index" method="get"></form>
+  <!-- The email buttons. The hidden fields tell the controller which filters are chosen. -->
+  <form id="emailForm" asp-action="Email" method="post">
+    <input type="hidden" name="type" value="@Model.Type">
+    <input type="hidden" name="availability" value="@Model.Availability">
+    <input type="hidden" name="search" value="@Model.Search">
+  </form>
+
+  <div class="subpage-heading donor-heading">
+    <div><span class="section-kicker">COMMUNITY</span><h1>Donor directory</h1><p>Donors who donated at your hospital — email them when you need blood.</p></div>
+    <input form="filters" name="search" type="search" value="@Model.Search" class="search-input" placeholder="Search name, email, location…" aria-label="Search">
+  </div>
+
+  <div class="panel donor-tools">
+    <div class="donor-filters">
+      <label>Blood type
+        <select form="filters" name="type" class="select-control" onchange="this.form.requestSubmit()">
+          <option value="">All blood types</option>
+          @foreach (string type in Format.BloodTypes)
+          {
+            <option value="@type" selected="@(type == Model.Type)">@type</option>
+          }
+        </select>
+      </label>
+      <label>Availability
+        <select form="filters" name="availability" class="select-control" onchange="this.form.requestSubmit()">
+          <option value="">All availability</option>
+          <option value="Available" selected="@(Model.Availability == "Available")">Available</option>
+          <option value="Resting" selected="@(Model.Availability == "Resting")">Not active</option>
+        </select>
+      </label>
+      <div class="donor-results-count"><b>@Model.Rows.Count</b><span>donors shown</span></div>
+      <button class="primary-button" form="emailForm" disabled="@(available == 0)" data-question="@question" onclick="return confirm(this.dataset.question)">✉ Send to All Email</button>
+    </div>
+    <p class="demo-note">Donors who gave blood at your hospital (from your verified donation records). "Send to All Email" emails every donor shown who is available — each donor gets their own email. Choose a blood type above to say which blood you need.</p>
+  </div>
+
+  <div class="panel table-panel donor-directory-panel"><div class="table-wrap"><table>
+    <thead><tr><th>DONOR</th><th>EMAIL</th><th>BLOOD TYPE</th><th>LOCATION</th><th>LAST DONATION</th><th>AVAILABILITY</th><th>ACTION</th></tr></thead>
+    <tbody>
+      @foreach (var d in Model.Rows)
+      {
+        <tr>
+          <td><b>@d.Name</b></td>
+          <td><a class="donor-email-link" href="mailto:@d.Email">@d.Email</a></td>
+          <td><span class="blood-type">@d.BloodType</span></td>
+          <td>@d.Location</td>
+          <td>@Format.Day(d.LastDonation)<small class="cell-subtext">@(d.Donations == 1 ? "1 donation" : d.Donations + " donations") here</small></td>
+          <td>
+            <span class="status-pill @(d.Available ? "fulfilled" : "pending")">@(d.Available ? "Available" : "Not active")</span>
+            @if (d.AvailableAgainOn != null)
+            {
+              <small class="cell-subtext">again on @Format.Day(d.AvailableAgainOn)</small>
+            }
+          </td>
+          <td><button class="donor-action" form="emailForm" name="email" value="@d.Email" disabled="@(!d.Available)" title="@(d.Available ? null : "Not available right now")"
+                      data-question="Send a blood donation request to @d.Email?" onclick="return confirm(this.dataset.question)">Email</button></td>
+        </tr>
+      }
+      @if (Model.Rows.Count == 0)
+      {
+        <tr><td colspan="7" class="empty-records">@(Model.Total > 0 ? "No donors match your filters." : "No donors yet. Donors appear here after you save a donation record with their email.")</td></tr>
+      }
+    </tbody>
+  </table></div></div>
+</section>

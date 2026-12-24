@@ -1,0 +1,37 @@
+@* The booking form of one hall. enctype="multipart/form-data" is needed because the form sends files. *@
+@model HallsViewModel
+@{
+    var hall = Model.BookHall!;
+    string tomorrow = Format.Date(DateOnly.FromDateTime(DateTime.Now).AddDays(1));
+}
+<dialog class="checkout hb-dialog hbv-book" data-open aria-labelledby="bookTitle">
+  <form class="checkout-inner" asp-action="Book" asp-route-id="@hall.Id" method="post" enctype="multipart/form-data">
+    <header class="checkout-head"><div><span class="section-kicker">NEW BOOKING REQUEST</span><h2 id="bookTitle">Book a hall</h2><p class="hbv-book-hall">@hall.Name · @hall.Governorate · @Format.Money(hall.Price)</p></div><a class="checkout-close" data-close asp-action="Halls" aria-label="Close">×</a></header>
+    <div class="hbv-notice"><b>No payment now.</b> The conference supervisor reviews your request and documents first. “Pay now” appears in Hall bookings after approval.</div>
+    <div class="donation-form hbv-form">
+      <label>Organization / campaign name<input asp-for="Booking.Organization" required><span class="field-error" asp-validation-for="Booking.Organization"></span></label>
+      <label>Contact person<input asp-for="Booking.ContactName" required><span class="field-error" asp-validation-for="Booking.ContactName"></span></label>
+      <label>Email address<input asp-for="Booking.Email" type="email" required><span class="field-error" asp-validation-for="Booking.Email"></span></label>
+      <label>Phone number<input asp-for="Booking.Phone" type="tel" required placeholder="07XXXXXXXX"><span class="field-error" asp-validation-for="Booking.Phone"></span></label>
+      <label>Event type
+        <select asp-for="Booking.EventType" required><option value="">Select event type</option><option value="Conference">Conference</option><option value="Initiative">Initiative</option><option value="Workshop">Workshop</option><option value="Training">Training</option></select>
+        <span class="field-error" asp-validation-for="Booking.EventType"></span>
+      </label>
+      <label>Event date<input asp-for="Booking.EventDate" type="date" min="@tomorrow" required><span class="field-error" asp-validation-for="Booking.EventDate"></span></label>
+      <label>Expected attendees<input asp-for="Booking.Attendees" type="number" min="1" max="@hall.Capacity" required placeholder="e.g. 80"><span class="field-error" asp-validation-for="Booking.Attendees"></span></label>
+      <label>Event time
+        <select asp-for="Booking.EventTime" required><option value="">Select time</option><option value="Morning">Morning</option><option value="Evening">Evening</option><option value="All day">All day</option></select>
+        <span class="field-error" asp-validation-for="Booking.EventTime"></span>
+      </label>
+      <label class="record-wide">Event description<textarea asp-for="Booking.Description" rows="3" required maxlength="1000" placeholder="e.g. Blood donation campaign with awareness talks for university students…"></textarea><span class="field-error" asp-validation-for="Booking.Description"></span></label>
+    </div>
+    <div class="hbv-docs">
+      <div class="hbv-docs-head"><b>Documents for the review</b><small>PDF, JPG or PNG (the event plan can also be Word) · max 10 MB each</small></div>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Official booking request letter</b><small>Signed by the hospital management</small><span class="field-error" asp-validation-for="Booking.Letter"></span></span><input asp-for="Booking.Letter" type="file" accept=".pdf,.png,.jpg,.jpeg" required><em>Choose file</em></label>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Event plan</b><small>Objectives, agenda and schedule</small><span class="field-error" asp-validation-for="Booking.Plan"></span></span><input asp-for="Booking.Plan" type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" required><em>Choose file</em></label>
+      <label class="hbv-upload"><span class="hbv-upload-ic">↑</span><span><b>Hospital registration proof</b><small>License or official registration document</small><span class="field-error" asp-validation-for="Booking.Registration"></span></span><input asp-for="Booking.Registration" type="file" accept=".pdf,.png,.jpg,.jpeg" required><em>Choose file</em></label>
+    </div>
+    <label class="check-label terms"><input type="checkbox" required> I confirm the information and documents are accurate and accept the venue usage terms.</label>
+    <div class="hb-dialog-actions"><a class="secondary-button" asp-action="Halls">Cancel</a><button class="primary-button">Send for review <span>→</span></button></div>
+  </form>
+</dialog>

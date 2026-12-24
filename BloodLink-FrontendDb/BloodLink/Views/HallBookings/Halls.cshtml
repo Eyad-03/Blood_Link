@@ -1,0 +1,96 @@
+@model HallsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Book a hall";
+    ViewData["Section"] = "hall-bookings";
+
+    string[] governorates = { "Amman", "Irbid", "Zarqa", "Aqaba", "Balqa", "Jerash", "Madaba", "Karak" };
+    string[] events = { "Conference", "Initiative", "Workshop", "Training" };
+    int[] sizes = { 50, 100, 200 };
+    bool filtered = !string.IsNullOrEmpty(Model.Search + Model.Governorate + Model.EventType) || Model.Capacity != null;
+}
+<section class="page-section" id="hall-browse">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">EVENT VENUES</span><h1>Book a hall</h1><p>Choose a venue for a donation campaign or an awareness event. You pay only after the conference supervisor approves your request.</p></div>
+    <div class="heading-actions"><a class="secondary-button" asp-action="Index">← My hall bookings</a></div>
+  </div>
+
+  <!-- The filters. Changing one of them sends the form (GET), and the page loads again. -->
+  <form class="panel hbv-filters" asp-action="Halls" method="get" onchange="this.requestSubmit()">
+    <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search venue name or location…" aria-label="Search">
+    <select name="governorate" class="search-input select-control" aria-label="Governorate">
+      <option value="">All governorates</option>
+      @foreach (string g in governorates)
+      {
+        <option value="@g" selected="@(g == Model.Governorate)">@g</option>
+      }
+    </select>
+    <select name="eventType" class="search-input select-control" aria-label="Event type">
+      <option value="">All event types</option>
+      @foreach (string e in events)
+      {
+        <option value="@e" selected="@(e == Model.EventType)">@e</option>
+      }
+    </select>
+    <select name="capacity" class="search-input select-control" aria-label="Capacity">
+      <option value="">Any capacity</option>
+      @foreach (int size in sizes)
+      {
+        <option value="@size" selected="@(size == Model.Capacity)">@(size)+ people</option>
+      }
+    </select>
+    <select name="sort" class="search-input select-control" aria-label="Sort">
+      <option value="">Recommended</option>
+      <option value="priceLow" selected="@(Model.Sort == "priceLow")">Price: low to high</option>
+      <option value="capacity" selected="@(Model.Sort == "capacity")">Largest first</option>
+    </select>
+  </form>
+
+  <div class="hbv-toolbar">
+    <span><b>@Model.Rows.Count</b> venues available</span>
+    @if (filtered)
+    {
+      <a class="hbv-reset" asp-action="Halls">Clear filters ×</a>
+    }
+  </div>
+  <div class="hbv-grid">
+    @foreach (var h in Model.Rows)
+    {
+      <article class="hbv-card">
+        <div class="hbv-media">
+          <img src="@h.ImageUrl" alt="@h.Name" loading="lazy">
+          @if (!string.IsNullOrEmpty(h.Tag))
+          {
+            <span class="hbv-tag">@h.Tag</span>
+          }
+          <span class="hbv-rating">@(h.Rating > 0 ? $"★ {h.Rating:0.#}" : "New")</span>
+        </div>
+        <div class="hbv-body">
+          <h3>@h.Name</h3>
+          <p class="hbv-loc">@h.Location · @h.Governorate</p>
+          <div class="hbv-meta"><span>♙ @h.Capacity people</span><span>▣ @string.Join(", ", HallsViewModel.Words(h.SupportedEvents))</span></div>
+          <div class="hbv-foot">
+            <div class="hbv-price"><b>@h.Price.ToString("0.##")</b> JOD<small>per event / day</small></div>
+            <a class="secondary-button" asp-action="Halls" asp-route-search="@Model.Search" asp-route-governorate="@Model.Governorate" asp-route-eventType="@Model.EventType" asp-route-capacity="@Model.Capacity" asp-route-sort="@Model.Sort" asp-route-open="@h.Id">Details</a>
+            <a class="primary-button" asp-action="Book" asp-route-id="@h.Id">Book</a>
+          </div>
+        </div>
+      </article>
+    }
+    @if (Model.Rows.Count == 0)
+    {
+      <div class="hbv-empty"><b>No venues match these filters</b><small>Try another governorate or clear the filters.</small></div>
+    }
+  </div>
+</section>
+
+@section Windows {
+  @if (Model.Details != null)
+  {
+    <partial name="_HallWindow" />
+  }
+  @if (Model.BookHall != null)
+  {
+    <partial name="_BookWindow" />
+  }
+}

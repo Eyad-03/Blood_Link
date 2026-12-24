@@ -1,0 +1,39 @@
+@* The details window of one hall. *@
+@model HallsViewModel
+@{
+    var h = Model.Details!;
+    var features = HallsViewModel.Words(h.Features);
+    string back = Url.Action("Halls", new { search = Model.Search, governorate = Model.Governorate, eventType = Model.EventType, capacity = Model.Capacity, sort = Model.Sort })!;
+}
+<dialog class="checkout hb-dialog hbv-details" data-open aria-labelledby="hallTitle">
+  <div class="hbv-d-hero">
+    <img src="@h.ImageUrl" alt="@h.Name">
+    <a class="checkout-close" data-close href="@back" aria-label="Close">×</a>
+    <div class="hbv-d-title"><span class="section-kicker">@h.EntityType · @h.Governorate</span><h2 id="hallTitle">@h.Name</h2><small>@h.Location</small></div>
+  </div>
+  <div class="checkout-inner">
+    <p class="hbv-d-desc">@h.Description</p>
+    <div class="hbv-d-facts">
+      <div><small>Capacity</small><b>@h.Capacity people</b></div>
+      <div><small>Rating</small><b>@(h.Rating > 0 ? $"{h.Rating:0.#} / 5" : "New venue")</b></div>
+      <div><small>Price</small><b>@Format.Money(h.Price)</b></div>
+    </div>
+    <div><small class="hbv-d-label">SUITABLE FOR</small><div class="hbv-chips">
+      @foreach (string e in HallsViewModel.Words(h.SupportedEvents))
+      {
+        <span>@e</span>
+      }
+    </div></div>
+    <div><small class="hbv-d-label">FACILITIES</small><div class="hbv-chips green">
+      @foreach (string f in features)
+      {
+        <span>✓ @f</span>
+      }
+      @if (features.Length == 0)
+      {
+        <span>Basic equipment</span>
+      }
+    </div></div>
+    <div class="hb-dialog-actions"><a class="secondary-button" href="@back">Close</a><a class="primary-button" asp-action="Book" asp-route-id="@h.Id">Book this hall <span>→</span></a></div>
+  </div>
+</dialog>

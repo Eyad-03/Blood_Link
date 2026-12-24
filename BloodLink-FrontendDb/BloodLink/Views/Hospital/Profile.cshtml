@@ -1,0 +1,20 @@
+@model HospitalProfileViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Hospital profile";
+    ViewData["Section"] = "profile";
+}
+<section class="page-section" id="profile">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">ORGANIZATION</span><h1>Hospital profile</h1><p>Manage your hospital's public contact information.</p></div>
+    <button class="primary-button" form="profileForm">Save changes</button>
+  </div>
+  <form class="panel profile-form" id="profileForm" asp-action="Profile" method="post">
+    <label>Hospital name<input asp-for="Name" required><span class="field-error" asp-validation-for="Name"></span></label>
+    <label>Contact email<input asp-for="Email" type="email" required><span class="field-error" asp-validation-for="Email"></span></label>
+    <label>Phone number<input asp-for="Phone" required><span class="field-error" asp-validation-for="Phone"></span></label>
+    <label>City / area<input asp-for="City" required><span class="field-error" asp-validation-for="City"></span></label>
+    <label class="wide-label">Address<input asp-for="Address"><span class="field-error" asp-validation-for="Address"></span></label>
+    <p class="demo-note">Donors see this information when they book a donation at your hospital.</p>
+  </form>
+</section>

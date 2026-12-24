@@ -1,0 +1,25 @@
+@* The window "How many units can you send?" *@
+@model HospitalRequestsViewModel
+@{
+    var r = Model.Help!;
+    string type = Format.Blood(r.BloodType);
+    int left = HospitalExchange.UnitsLeft(r);
+    int max = Math.Min(left, Model.Spare[type]);
+}
+<dialog class="checkout hr-dialog small" data-open aria-labelledby="hrHelpTitle">
+  <div class="hr-top">
+    <partial name="_Drop" model='(type, "")' />
+    <div><h2 id="hrHelpTitle">@r.Organization.Name</h2><small>Needs @Format.Units(left) of @type · @Format.When(r.NeedBy)</small></div>
+  </div>
+  <form asp-action="Help" asp-route-id="@r.Id" method="post">
+    <div class="hr-body">
+      @if (r.Note != null)
+      {
+        <p class="hr-note" dir="auto" translate="no">@r.Note</p>
+      }
+      <label><span>How many units can you send?</span><span class="hr-step"><button type="button" data-step="-1" aria-label="Less">−</button><input type="number" name="units" min="1" max="@max" value="@max" required aria-label="Units"><button type="button" data-step="1" aria-label="More">+</button></span></label>
+      <p class="hr-hint">You can send up to @Format.Units(max). Your stock stays at 15 or more.</p>
+    </div>
+    <div class="hr-foot"><a class="secondary-button" data-close asp-action="Index" asp-route-page="@Model.Page">Cancel</a><button class="primary-button">Confirm</button></div>
+  </form>
+</dialog>

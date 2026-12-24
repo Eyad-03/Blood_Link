@@ -30,14 +30,19 @@ BloodLink/
   Controllers/
     AccountController, DonorController, RecipientController, ← بترجّع الصفحات (View)
     ProfileController, HomeController, ...
+    HospitalController, HospitalRecordsController,           ← لوحة المستشفى: controller لكل صفحة
+    HospitalAppointmentsController, HospitalDonorsController,
+    HospitalRequestsController, HospitalAdsController, HallBookingsController
+    OnboardingController ← توثيق المستشفى الجديد (قبل موافقة الأدمن)
+    HospitalBaseController ← الأب لكل صفحات المستشفى (MyOrgId + أرقام القائمة الجانبية)
     RequestsController   ← أزرار طلب الدم (إرسال، قبول، رفض، إكمال) وبعدها بترجع للصفحة
     BaseController       ← الأب لكل controllers (db + CurrentUser + ShowMessage + GoBack)
     ChatController, NotificationsController,                 ← بترجّع بيانات JSON
-    HospitalPanelController, OnboardingController,             للجافاسكربت
+    HospitalNotificationsController, PaymentsController,       للجافاسكربت
     AdminPanelController, AdsController, HallsController,
     ReportsController, ChatbotController
   Data/              BloodLinkDbContext + Migrations + بيانات تجريبية
-  Helpers/           Format, DonationRules, EmailSender, UploadStorage
+  Helpers/           Format, DonationRules, HospitalExchange, AdRules, EmailSender, UploadStorage
   wwwroot/           css + js + images
   Program.cs
 Database/BloodLink.sql   سكربت SQL كامل لإنشاء الداتابيس (اختياري)

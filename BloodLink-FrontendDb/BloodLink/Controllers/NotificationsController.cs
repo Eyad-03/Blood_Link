@@ -1,30 +1,19 @@
 using BloodLink.Data;
 using BloodLink.Helpers;
 using BloodLink.Models.Entities;
+using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
-    // The bell in the navbar (donor and patient). It asks for new notifications every minute
+    // The bell in the navbar (donor and patient; the hospital has HospitalNotificationsController). It asks for new notifications every minute
     // without reloading the page, so this action returns JSON to notifications.js.
     [Authorize(Roles = "Donor,Recipient")]
     public class NotificationsController : BaseController
     {
         public NotificationsController(BloodLinkDbContext db) : base(db) { }
-
-        // One line of the bell list. (JSON names: id, icon, tone, title, text, time, href)
-        private class Item
-        {
-            public string Id { get; set; } = "";       // the browser remembers it, to know what was already seen
-            public string Icon { get; set; } = "";
-            public string Tone { get; set; } = "";     // the colour: red | amber | green | blue
-            public string Title { get; set; } = "";
-            public string Text { get; set; } = "";
-            public string? Time { get; set; }
-            public string Href { get; set; } = "";     // the page that opens when it is pressed
-        }
 
         // GET: /api/notifications
         [HttpGet("/api/notifications")]
@@ -36,7 +25,7 @@ namespace BloodLink.Controllers
 
             // New chat messages come first.
             string page = donor ? "/Donor/Requests" : "/Recipient/Requests";
-            var chats = ChatRules.UnreadCounts(db, CurrentUserId).Select(chat => new Item
+            var chats = ChatRules.UnreadCounts(db, CurrentUserId).Select(chat => new NotificationItem
             {
                 Id = $"chat-{chat.Key}-{chat.Value}",
                 Icon = "💬",
@@ -48,9 +37,9 @@ namespace BloodLink.Controllers
             return Json(chats.Concat(items));
         }
 
-        private List<Item> DonorItems()
+        private List<NotificationItem> DonorItems()
         {
-            var items = new List<Item>();
+            var items = new List<NotificationItem>();
 
             // Requests that wait for my answer.
             var requests = db.BloodRequests
@@ -61,7 +50,7 @@ namespace BloodLink.Controllers
             foreach (var r in requests)
             {
                 string place = r.Hospital == null ? "" : " at " + r.Hospital.Name;
-                items.Add(new Item
+                items.Add(new NotificationItem
                 {
                     Id = $"req-{r.Id}",
                     Icon = "🩸",
@@ -87,7 +76,7 @@ namespace BloodLink.Controllers
                 if (yes) text += $" · {Format.Date(a.ConfirmedDate ?? a.RequestedDate)} {Format.Time(a.ConfirmedTime ?? a.RequestedTime)}";
                 else if (!string.IsNullOrEmpty(a.DeclineReason)) text += " · " + a.DeclineReason;
 
-                items.Add(new Item
+                items.Add(new NotificationItem
                 {
                     Id = $"appt-{a.Id}-{a.Status}",
                     Icon = yes ? "✓" : "✕",
@@ -101,9 +90,9 @@ namespace BloodLink.Controllers
             return items;
         }
 
-        private List<Item> RecipientItems()
+        private List<NotificationItem> RecipientItems()
         {
-            var items = new List<Item>();
+            var items = new List<NotificationItem>();
 
             // A donor answered my request.
             var requests = db.BloodRequests
@@ -120,7 +109,7 @@ namespace BloodLink.Controllers
                 if (r.Status == BloodRequestStatus.Declined) title = $"{donor} declined your request";
                 if (r.Status == BloodRequestStatus.Completed) title = $"Donation completed by {donor}";
 
-                items.Add(new Item
+                items.Add(new NotificationItem
                 {
                     Id = $"sent-{r.Id}-{r.Status}",
                     Icon = r.Status == BloodRequestStatus.Declined ? "✕" : "✓",

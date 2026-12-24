@@ -1,0 +1,62 @@
+@* The tab "Need your help": the requests of other hospitals. *@
+@model HospitalRequestsViewModel
+@foreach (var r in Model.Rows)
+{
+  string type = Format.Blood(r.BloodType);
+  var help = Model.MyHelp(r);                       // null = I don't help with this request
+  bool urgent = r.Priority == RequestPriority.Urgent && help == null;
+  bool toSend = help?.Status == HospitalHelpStatus.Accepted;
+  bool received = help?.Status == HospitalHelpStatus.Received;
+  int left = HospitalExchange.UnitsLeft(r);
+  int news = help == null ? 0 : Model.NewMessages(help);
+  double? km = HospitalExchange.Km(Model.Me, r.Organization);
+
+  <article class="hr-row @(urgent ? "urgent" : "") @(received ? "closed" : "")">
+    <partial name="_Drop" model='(type, received ? "green" : "")' />
+    <div class="hr-name">
+      <b>
+        <span>@r.Organization.Name</span>
+        <partial name="_PriorityTag" model="r.Priority" />
+        @if (news > 0)
+        {
+          <em class="hr-tag new">@(news == 1 ? "1 new message" : news + " new messages")</em>
+        }
+      </b>
+      <small>
+        <span>@r.Organization.City</span>
+        @if (km > 0)
+        {
+          <text>· <span>@HospitalExchange.Distance(km)</span></text>
+        }
+      </small>
+    </div>
+    <div class="hr-left">
+      @if (help != null)
+      {
+        <b>You help with @Format.Units(help.Units)</b><small>@(toSend ? "Waiting for you to send" : received ? "Received" : "On the way")</small>
+      }
+      else
+      {
+        <b>@left of @Format.Units(r.Units) left</b><span class="hr-bar"><i style="width:@(((r.Units - left) * 100.0 / r.Units).ToString("0.#"))%"></i></span>
+      }
+    </div>
+    <div class="hr-when"><b>@Format.When(r.NeedBy)</b><small>Deadline</small></div>
+    <div class="hr-have"><b>@Model.Stock[type]</b><small>@(help != null || Model.Spare[type] > 0 ? "in your stock" : "Your stock is too low")</small></div>
+    @if (help != null)
+    {
+      <a class="hr-go @(toSend ? "primary-button" : "secondary-button")" asp-action="Index" asp-route-page="@Model.Page" asp-route-open="@r.Id">@(toSend ? "Send blood" : "Details")</a>
+    }
+    else if (Model.CanHelp(r))
+    {
+      <a class="hr-go @(urgent ? "primary-button" : "secondary-button")" asp-action="Index" asp-route-page="@Model.Page" asp-route-help="@r.Id">Help them</a>
+    }
+    else
+    {
+      <button class="hr-go secondary-button" type="button" disabled>Not possible</button>
+    }
+  </article>
+}
+@if (Model.Rows.Count == 0)
+{
+  <div class="hr-empty"><b>No hospital needs blood now</b>New requests appear here.</div>
+}

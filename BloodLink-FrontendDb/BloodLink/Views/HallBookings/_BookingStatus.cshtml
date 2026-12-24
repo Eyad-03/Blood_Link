@@ -1,0 +1,12 @@
+@* The status of a hall booking and what happens next. *@
+@model HallBooking
+@{
+    var (color, text, next) = HallBookingsViewModel.GroupOf(Model) switch
+    {
+        "Approved" => ("payable", "Payment available", "Approved — pay now to confirm the booking."),
+        "Paid" => ("verified", "Booking confirmed", "Paid and confirmed. Keep the receipt for reference."),
+        "Rejected" => ("rejected", "Request rejected", "Open Details to read the reason."),
+        _ => ("pending", "Pending review", "Waiting for the conference supervisor to review the request.")
+    };
+}
+<span class="status-pill @color">@text</span><small class="cell-subtext hb-next">@next</small>

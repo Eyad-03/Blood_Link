@@ -2,95 +2,99 @@ using System.Data;
 using BloodLink.Data;
 using BloodLink.Helpers;
 using BloodLink.Models.Entities;
-using BloodLink.Models.Forms;
-using Microsoft.AspNetCore.Authorization;
+using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
-    // Hospital → Blood requests (hospital-requests.js): a hospital asks the other hospitals for blood.
-    //   GET  /api/hospital/blood-requests                  my stock + requests I can help + my requests
-    //   POST /api/hospital/blood-requests                  ask for blood
-    //   GET  /api/hospital/blood-requests/helpers?type=O-  how many hospitals can help now
-    //   PUT  /api/hospital/blood-requests/{id}/cancel      cancel my request
-    //   POST /api/hospital/blood-requests/{id}/help        send units to another hospital
-    //   PUT  /api/hospital/blood-helps/{id}                sent | received | cancel
-    //   GET/POST /api/hospital/blood-helps/{id}/messages   chat between the two hospitals
-    [Authorize(Roles = "Hospital")]
-    [ActiveHospital]
-    public class HospitalRequestsController : BaseController
+    // "Blood requests": a hospital that is short of blood asks the other hospitals.
+    // The rules (spare units, distance, order of the lists) are in Helpers/HospitalExchange.cs.
+    public class HospitalRequestsController : HospitalBaseController
     {
-        // A hospital cannot help if its own stock would go below this number.
-        private const int MinimumStock = 15;
+        private const int PageSize = 5;   // requests per page
 
         public HospitalRequestsController(BloodLinkDbContext db) : base(db) { }
 
-        private int MyOrgId()
+        // GET: /HospitalRequests?tab=mine&page=2&open=5&chat=3
+        // tab  = incoming (other hospitals) or mine
+        // help = the window "How many units can you send?" for this request
+        // open = the window that follows this request, chat = the help whose chat is open inside it
+        public IActionResult Index(string tab = "incoming", int page = 1, int? help = null, int? open = null, int? chat = null)
         {
-            return CurrentUser()?.OrganizationId ?? 0;
+            var model = BuildPage(tab, page);
+            var all = model.Incoming.Concat(model.Mine);
+            model.Help = model.Incoming.FirstOrDefault(r => r.Id == help && model.CanHelp(r));
+            model.Follow = all.FirstOrDefault(r => r.Id == open);
+            model.OpenChat = chat;
+            return View(model);
         }
 
-        // ---------------- The page ----------------
+        // ---------------- My request ----------------
 
-        [HttpGet("/api/hospital/blood-requests")]
-        public IActionResult All()
+        // GET: /HospitalRequests/Create   (the page was refreshed after an error) → the normal page
+        [HttpGet]
+        public IActionResult Create()
         {
-            CloseOldRequests();
-            int me = MyOrgId();
-            var myOrg = db.Organizations.Find(me);
-            if (myOrg == null) return Error("Hospital not found.", 404);
+            return RedirectToAction("Index");
+        }
 
-            var stock = Enum.GetValues<BloodType>().Select(type => new
+        // POST: /HospitalRequests/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Create(NewBloodRequestViewModel newRequest)
+        {
+            HospitalExchange.CloseOldRequests(db);
+            int me = MyOrgId;
+
+            var type = Format.ParseBlood(newRequest.Type);
+            if (type == null)
+                ModelState.AddModelError("", "Please choose a blood type.");
+            else if (db.HospitalRequests.Any(r => r.OrganizationId == me && r.BloodType == type && r.Status == HospitalRequestStatus.Open))
+                ModelState.AddModelError("", $"You already have an open request for {Format.Blood(type)}.");
+
+            if (newRequest.NeedBy != null && newRequest.NeedBy <= DateTime.Now)
+                ModelState.AddModelError("", "The deadline must be in the future.");
+            if (newRequest.NeedBy > DateTime.Now.AddDays(30))
+                ModelState.AddModelError("", "The deadline can't be more than 30 days away.");
+
+            if (!ModelState.IsValid)
             {
-                type = Format.Blood(type),
-                units = StockOf(me, type),
-                spare = SpareUnits(me, type)      // units I can give to others
+                var model = BuildPage("mine", 1);
+                model.NewRequest = newRequest;
+                model.ShowForm = true;   // the window opens again with the errors
+                return View("Index", model);
+            }
+
+            db.HospitalRequests.Add(new HospitalRequest
+            {
+                OrganizationId = me,
+                BloodType = type!.Value,
+                Units = newRequest.Units,
+                Priority = newRequest.Priority,
+                NeedBy = newRequest.NeedBy!.Value.ToUniversalTime(),   // the database keeps the time in UTC
+                Note = string.IsNullOrWhiteSpace(newRequest.Note) ? null : newRequest.Note.Trim()
             });
+            db.SaveChanges();
 
-            var all = db.HospitalRequests
-                .Include(r => r.Organization)
-                .Include(r => r.Helps).ThenInclude(h => h.Organization)
-                .Include(r => r.Helps).ThenInclude(h => h.Messages)
-                .AsSplitQuery()
-                .Where(r => r.OrganizationId == me
-                    || r.Status == HospitalRequestStatus.Open
-                    || r.Helps.Any(h => h.OrganizationId == me && h.Status != HospitalHelpStatus.Cancelled))
-                .ToList();
-
-            // My requests: the open ones first, then the newest.
-            var mine = all.Where(r => r.OrganizationId == me)
-                .OrderBy(r => r.Status == HospitalRequestStatus.Open ? 0 : 1).ThenByDescending(r => r.CreatedAt)
-                .Select(r => RequestJson(r, myOrg));
-
-            // Other hospitals: requests that still need units, and requests I already help with.
-            // Urgent first, then the nearest.
-            var incoming = all.Where(r => r.OrganizationId != me)
-                .Where(r => UnitsLeft(r) > 0 && r.Status == HospitalRequestStatus.Open || MyHelp(r, me) != null)
-                .OrderBy(r => HelpOrder(MyHelp(r, me)))
-                .ThenByDescending(r => r.Priority)
-                .ThenBy(r => Km(myOrg, r.Organization) ?? 9999)
-                .Select(r => RequestJson(r, myOrg));
-
-            return Json(new { stock, incoming, mine });
+            ShowSuccess("Your request was sent to all verified hospitals.");
+            return RedirectToAction("Index", new { tab = "mine" });
         }
 
-        // Before sending a request: how many hospitals have this blood type to give?
+        // GET: /HospitalRequests/Helpers?type=O-   (for hospital-requests.js: the green line in the form)
+        // How many hospitals have this blood type to give?
         // We send only the count and the nearest name, never the stock of other hospitals.
-        [HttpGet("/api/hospital/blood-requests/helpers")]
         public IActionResult Helpers(string type)
         {
             var bloodType = Format.ParseBlood(type);
             if (bloodType == null) return Error("Please choose a blood type.");
 
-            var myOrg = db.Organizations.Find(MyOrgId());
-            if (myOrg == null) return Error("Hospital not found.", 404);
-
+            var me = db.Organizations.Find(MyOrgId)!;
             var helpers = db.Organizations
-                .Where(o => o.Id != myOrg.Id && o.Status == OrganizationStatus.Active)
+                .Where(o => o.Id != me.Id && o.Status == OrganizationStatus.Active)
                 .ToList()
-                .Where(o => SpareUnits(o.Id, bloodType.Value) > 0)
-                .OrderBy(o => Km(myOrg, o) ?? 9999)
+                .Where(o => HospitalExchange.SpareUnits(db, o.Id, bloodType.Value) > 0)
+                .OrderBy(o => HospitalExchange.Km(me, o) ?? 9999)
                 .ToList();
 
             var nearest = helpers.FirstOrDefault();
@@ -98,150 +102,137 @@ namespace BloodLink.Controllers
             {
                 count = helpers.Count,
                 nearest = nearest?.Name ?? "",
-                km = nearest == null ? null : Km(myOrg, nearest)
+                distance = nearest == null ? "" : HospitalExchange.Distance(HospitalExchange.Km(me, nearest))
             });
         }
 
-        // ---------------- My request ----------------
-
-        [HttpPost("/api/hospital/blood-requests")]
-        public IActionResult Create([FromBody] HospitalRequestForm form)
-        {
-            CloseOldRequests();
-            int me = MyOrgId();
-
-            var type = Format.ParseBlood(form.Type);
-            if (type == null) return Error("Please choose a blood type.");
-            if (form.Units < 1 || form.Units > 100) return Error("The number of units must be between 1 and 100.");
-            if (!Enum.TryParse<RequestPriority>(form.Priority, out var priority) || !Enum.IsDefined(priority)) return Error("Please choose a priority.");
-            if (form.NeedBy == null || form.NeedBy <= DateTimeOffset.UtcNow) return Error("The deadline must be in the future.");
-            if (form.NeedBy > DateTimeOffset.UtcNow.AddDays(30)) return Error("The deadline can't be more than 30 days away.");
-            if (form.Note?.Trim().Length > 300) return Error("The note is too long.");
-
-            bool alreadyOpen = db.HospitalRequests.Any(r =>
-                r.OrganizationId == me && r.BloodType == type && r.Status == HospitalRequestStatus.Open);
-            if (alreadyOpen) return Error($"You already have an open request for {Format.Blood(type)}.", 409);
-
-            var request = new HospitalRequest
-            {
-                OrganizationId = me,
-                BloodType = type.Value,
-                Units = form.Units,
-                Priority = priority,
-                NeedBy = form.NeedBy.Value.UtcDateTime,
-                Note = string.IsNullOrWhiteSpace(form.Note) ? null : form.Note.Trim()
-            };
-            db.HospitalRequests.Add(request);
-            db.SaveChanges();
-            return Json(new { id = request.Id });
-        }
-
-        [HttpPut("/api/hospital/blood-requests/{id}/cancel")]
+        // POST: /HospitalRequests/Cancel/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Cancel(int id)
         {
             using var transaction = db.Database.BeginTransaction(IsolationLevel.Serializable);
-
-            var request = db.HospitalRequests.Include(r => r.Helps).FirstOrDefault(r => r.Id == id);
-            if (request == null) return Error("Request not found.", 404);
-            if (request.OrganizationId != MyOrgId()) return Error("This is not your request.", 403);
-            if (request.Status != HospitalRequestStatus.Open) return Error("This request is already closed.", 409);
+            int me = MyOrgId;
+            var request = db.HospitalRequests.Include(r => r.Helps).FirstOrDefault(r => r.Id == id && r.OrganizationId == me);
+            if (request == null) return NotFound();
+            if (request.Status != HospitalRequestStatus.Open) return Fail("This request is already closed.");
             if (request.Helps.Any(h => h.Status == HospitalHelpStatus.OnTheWay))
-                return Error("Blood is already on the way, so the request can't be cancelled.", 409);
+                return Fail("Blood is already on the way, so the request can't be cancelled.");
 
             request.Status = HospitalRequestStatus.Cancelled;
-            CancelUnsentHelps(request);
+            HospitalExchange.CancelUnsentHelps(request);
             db.SaveChanges();
             transaction.Commit();
-            return Json(new { ok = true });
+
+            ShowMessage("Your request was cancelled.");
+            return RedirectToAction("Index", new { tab = "mine" });
         }
 
         // ---------------- Helping another hospital ----------------
 
-        [HttpPost("/api/hospital/blood-requests/{id}/help")]
-        public IActionResult Help(int id, [FromBody] HospitalHelpForm form)
+        // POST: /HospitalRequests/Help/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Help(int id, int units)
         {
-            CloseOldRequests();
-            int me = MyOrgId();
+            HospitalExchange.CloseOldRequests(db);
 
             // Two hospitals may press "Help them" at the same moment.
             // "Serializable" lets only one of them succeed, so the units are never promised twice.
             using var transaction = db.Database.BeginTransaction(IsolationLevel.Serializable);
+            int me = MyOrgId;
+            var request = db.HospitalRequests.Include(r => r.Helps).FirstOrDefault(r => r.Id == id && r.OrganizationId != me);
+            if (request == null) return NotFound();
+            if (request.Status != HospitalRequestStatus.Open) return Fail("This request is already closed.");
+            if (HospitalExchange.MyHelp(request, me) != null) return Fail("You are already helping with this request.");
 
-            var request = db.HospitalRequests.Include(r => r.Helps).FirstOrDefault(r => r.Id == id);
-            if (request == null) return Error("Request not found.", 404);
-            if (request.OrganizationId == me) return Error("This is your own request.");
-            if (request.Status != HospitalRequestStatus.Open) return Error("This request is already closed.", 409);
-            if (MyHelp(request, me) != null) return Error("You are already helping with this request.", 409);
+            int left = HospitalExchange.UnitsLeft(request);
+            int spare = HospitalExchange.SpareUnits(db, me, request.BloodType);
+            if (left == 0) return Fail("Other hospitals already covered this request.");
+            if (units < 1) return Fail("Please choose at least 1 unit.");
+            if (units > left) return Fail($"This request needs only {left} more units.");
+            if (units > spare) return Fail($"You can give up to {spare} units, so your stock stays at {HospitalExchange.MinimumStock} or more.");
 
-            int left = UnitsLeft(request);
-            if (left == 0) return Error("Other hospitals already covered this request.", 409);
-            if (form.Units < 1) return Error("Please choose at least 1 unit.");
-            if (form.Units > left) return Error($"This request needs only {left} more units.", 409);
-
-            int spare = SpareUnits(me, request.BloodType);
-            if (form.Units > spare)
-                return Error($"You can give up to {spare} units, so your stock stays at {MinimumStock} or more.", 409);
-
-            db.HospitalHelps.Add(new HospitalHelp { HospitalRequestId = id, OrganizationId = me, Units = form.Units });
+            db.HospitalHelps.Add(new HospitalHelp { HospitalRequestId = id, OrganizationId = me, Units = units });
             db.SaveChanges();
             transaction.Commit();
-            return Json(new { ok = true });
+
+            ShowSuccess("Thank you. Press “Mark as sent” when the blood leaves your hospital.");
+            return RedirectToAction("Index", new { open = id });
         }
 
-        [HttpPut("/api/hospital/blood-helps/{id}")]
-        public IActionResult NextStep(int id, [FromBody] HospitalHelpActionForm form)
-        {
-            CloseOldRequests();
-            using var transaction = db.Database.BeginTransaction(IsolationLevel.Serializable);
+        // The next three buttons change one help. id = the id of the help.
 
+        // POST: /HospitalRequests/MarkSent/3   → the blood left my hospital
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult MarkSent(int id)
+        {
+            var help = FindHelpISend(id);
+            if (help == null) return NotFound();
+            if (help.Status != HospitalHelpStatus.Accepted) return NotPossible();
+
+            help.Status = HospitalHelpStatus.OnTheWay;
+            help.SentAt = DateTime.UtcNow;
+            db.SaveChanges();
+
+            ShowMessage("Marked as sent. The other hospital was notified.");
+            return GoBack("/HospitalRequests");
+        }
+
+        // POST: /HospitalRequests/StopHelping/3   → "I can't help": the units are needed again
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult StopHelping(int id)
+        {
+            var help = FindHelpISend(id);
+            if (help == null) return NotFound();
+            if (help.Status != HospitalHelpStatus.Accepted) return NotPossible();
+
+            help.Status = HospitalHelpStatus.Cancelled;
+            db.SaveChanges();
+
+            ShowMessage("You are no longer helping with this request.");
+            return GoBack("/HospitalRequests", closeWindow: true);
+        }
+
+        // POST: /HospitalRequests/MarkReceived/3   → the blood arrived at my hospital
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult MarkReceived(int id)
+        {
+            using var transaction = db.Database.BeginTransaction(IsolationLevel.Serializable);
+            int me = MyOrgId;
             var help = db.HospitalHelps
                 .Include(h => h.HospitalRequest).ThenInclude(r => r.Helps)
-                .FirstOrDefault(h => h.Id == id);
-            if (help == null) return Error("This help was not found.", 404);
+                .FirstOrDefault(h => h.Id == id && h.HospitalRequest.OrganizationId == me);
+            if (help == null) return NotFound();
+            if (help.Status != HospitalHelpStatus.OnTheWay) return NotPossible();
 
-            int me = MyOrgId();
+            help.Status = HospitalHelpStatus.Received;
+            help.ReceivedAt = DateTime.UtcNow;
+
+            // Move the units from one stock to the other.
             var request = help.HospitalRequest;
-            bool iSend = help.OrganizationId == me;
-            bool iReceive = request.OrganizationId == me;
-            if (!iSend && !iReceive) return Error("This is not your request.", 403);
+            ChangeStock(help.OrganizationId, request.BloodType, -help.Units);
+            ChangeStock(request.OrganizationId, request.BloodType, help.Units);
 
-            if (form.Action == "sent" && iSend && help.Status == HospitalHelpStatus.Accepted)
-            {
-                help.Status = HospitalHelpStatus.OnTheWay;
-                help.SentAt = DateTime.UtcNow;
-            }
-            else if (form.Action == "cancel" && iSend && help.Status == HospitalHelpStatus.Accepted)
-            {
-                help.Status = HospitalHelpStatus.Cancelled;   // the units are needed again
-            }
-            else if (form.Action == "received" && iReceive && help.Status == HospitalHelpStatus.OnTheWay)
-            {
-                help.Status = HospitalHelpStatus.Received;
-                help.ReceivedAt = DateTime.UtcNow;
-
-                // Move the units from one stock to the other.
-                ChangeStock(help.OrganizationId, request.BloodType, -help.Units);
-                ChangeStock(request.OrganizationId, request.BloodType, help.Units);
-
-                int received = request.Helps.Where(h => h.Status == HospitalHelpStatus.Received).Sum(h => h.Units);
-                if (received >= request.Units) request.Status = HospitalRequestStatus.Completed;
-            }
-            else
-            {
-                return Error("This step is not possible now. Please refresh the page.", 409);
-            }
-
+            int received = request.Helps.Where(h => h.Status == HospitalHelpStatus.Received).Sum(h => h.Units);
+            if (received >= request.Units) request.Status = HospitalRequestStatus.Completed;
             db.SaveChanges();
             transaction.Commit();
-            return Json(new { ok = true });
+
+            ShowSuccess("Received. Your stock was updated.");
+            return GoBack("/HospitalRequests");
         }
 
-        // ---------------- Chat ----------------
+        // ---------------- Chat (JSON for hospital-requests.js, so new messages appear without a reload) ----------------
 
-        [HttpGet("/api/hospital/blood-helps/{id}/messages")]
+        // GET: /HospitalRequests/Messages/3
+        [HttpGet]
         public IActionResult Messages(int id)
         {
-            int me = MyOrgId();
+            int me = MyOrgId;
             if (!IsMyChat(id, me)) return Error("Chat not found.", 404);
 
             var messages = db.HospitalHelpMessages.Where(m => m.HospitalHelpId == id).OrderBy(m => m.SentAt).ToList();
@@ -251,16 +242,18 @@ namespace BloodLink.Controllers
                 message.ReadAt = DateTime.UtcNow;
             db.SaveChanges();
 
-            return Json(messages.Select(m => new { id = m.Id, mine = m.OrganizationId == me, text = m.Text, at = Format.Iso(m.SentAt) }));
+            return Json(messages.Select(m => new { mine = m.OrganizationId == me, text = m.Text, time = Format.When(m.SentAt) }));
         }
 
-        [HttpPost("/api/hospital/blood-helps/{id}/messages")]
-        public IActionResult SendMessage(int id, [FromBody] HospitalMessageForm form)
+        // POST: /HospitalRequests/SendMessage/3
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult SendMessage(int id, string? text)
         {
-            int me = MyOrgId();
+            int me = MyOrgId;
             if (!IsMyChat(id, me)) return Error("Chat not found.", 404);
 
-            string text = form.Text.Trim();
+            text = (text ?? "").Trim();
             if (text == "") return Error("Please write a message.");
             if (text.Length > 500) return Error("The message is too long.");
 
@@ -275,21 +268,51 @@ namespace BloodLink.Controllers
             return db.HospitalHelps.Any(h => h.Id == helpId && (h.OrganizationId == me || h.HospitalRequest.OrganizationId == me));
         }
 
-        // ---------------- Small helpers ----------------
+        // ---------------- Helpers ----------------
 
-        private int StockOf(int orgId, BloodType type)
+        private HospitalRequestsViewModel BuildPage(string tab, int page)
         {
-            return db.BloodInventory.Where(i => i.OrganizationId == orgId && i.BloodType == type).Select(i => i.Units).FirstOrDefault();
+            HospitalExchange.CloseOldRequests(db);
+            var me = db.Organizations.Find(MyOrgId)!;
+            var model = new HospitalRequestsViewModel
+            {
+                Me = me,
+                Tab = tab,
+                Incoming = HospitalExchange.Incoming(db, me),
+                Mine = HospitalExchange.Mine(db, me.Id)
+            };
+            foreach (string text in Format.BloodTypes)
+            {
+                var type = Format.ParseBlood(text)!.Value;
+                model.Stock[text] = HospitalExchange.StockOf(db, me.Id, type);
+                model.Spare[text] = HospitalExchange.SpareUnits(db, me.Id, type);
+            }
+
+            // Cut the list into pages. The page number must be between 1 and the last page.
+            var list = tab == "mine" ? model.Mine : model.Incoming;
+            model.TotalPages = Math.Max(1, (int)Math.Ceiling(list.Count / (double)PageSize));
+            model.Page = Math.Clamp(page, 1, model.TotalPages);
+            model.Rows = list.Skip((model.Page - 1) * PageSize).Take(PageSize).ToList();
+            return model;
         }
 
-        // Units a hospital can give = its stock − units it already promised − the minimum stock.
-        private int SpareUnits(int orgId, BloodType type)
+        // A help that MY hospital gives.
+        private HospitalHelp? FindHelpISend(int id)
         {
-            int promised = db.HospitalHelps
-                .Where(h => h.OrganizationId == orgId && h.HospitalRequest.BloodType == type
-                    && (h.Status == HospitalHelpStatus.Accepted || h.Status == HospitalHelpStatus.OnTheWay))
-                .Sum(h => h.Units);
-            return Math.Max(0, StockOf(orgId, type) - promised - MinimumStock);
+            HospitalExchange.CloseOldRequests(db);
+            int me = MyOrgId;
+            return db.HospitalHelps.FirstOrDefault(h => h.Id == id && h.OrganizationId == me);
+        }
+
+        private IActionResult Fail(string message)
+        {
+            ShowMessage(message);
+            return GoBack("/HospitalRequests");
+        }
+
+        private IActionResult NotPossible()
+        {
+            return Fail("This step is not possible now. Please refresh the page.");
         }
 
         private void ChangeStock(int orgId, BloodType type, int change)
@@ -302,92 +325,6 @@ namespace BloodLink.Controllers
             }
             row.Units = Math.Max(0, row.Units + change);
             row.UpdatedAt = DateTime.UtcNow;
-        }
-
-        // Units that no hospital covered yet.
-        private static int UnitsLeft(HospitalRequest request)
-        {
-            int covered = request.Helps.Where(h => h.Status != HospitalHelpStatus.Cancelled).Sum(h => h.Units);
-            return Math.Max(0, request.Units - covered);
-        }
-
-        private static HospitalHelp? MyHelp(HospitalRequest request, int me)
-        {
-            return request.Helps.FirstOrDefault(h => h.OrganizationId == me && h.Status != HospitalHelpStatus.Cancelled);
-        }
-
-        // Order of the list: blood I must send, requests that need help, blood on the way, finished.
-        private static int HelpOrder(HospitalHelp? myHelp)
-        {
-            if (myHelp == null) return 1;
-            if (myHelp.Status == HospitalHelpStatus.Accepted) return 0;
-            if (myHelp.Status == HospitalHelpStatus.OnTheWay) return 2;
-            return 3;
-        }
-
-        private static void CancelUnsentHelps(HospitalRequest request)
-        {
-            foreach (var help in request.Helps.Where(h => h.Status == HospitalHelpStatus.Accepted))
-                help.Status = HospitalHelpStatus.Cancelled;
-        }
-
-        // The deadline passed → help that was not sent is cancelled, and the request closes
-        // if it is not fully covered. Blood that is on the way can still be received.
-        private void CloseOldRequests()
-        {
-            var old = db.HospitalRequests.Include(r => r.Helps)
-                .Where(r => r.Status == HospitalRequestStatus.Open && r.NeedBy < DateTime.UtcNow)
-                .ToList();
-            foreach (var request in old)
-            {
-                CancelUnsentHelps(request);
-                if (UnitsLeft(request) > 0) request.Status = HospitalRequestStatus.Expired;
-            }
-            db.SaveChanges();
-        }
-
-        // Distance between two hospitals (centre of each city). Null when we don't know the city.
-        private static double? Km(Organization a, Organization b)
-        {
-            if (!Format.Cities.TryGetValue(a.City, out var p1) || !Format.Cities.TryGetValue(b.City, out var p2)) return null;
-            return Math.Round(Format.DistanceKm(p1.Lat, p1.Lng, p2.Lat, p2.Lng));
-        }
-
-        // A request for the page. The owner sees every help; another hospital sees only its own help.
-        private static object RequestJson(HospitalRequest r, Organization myOrg)
-        {
-            bool mine = r.OrganizationId == myOrg.Id;
-            return new
-            {
-                id = r.Id,
-                hospital = r.Organization.Name,
-                city = r.Organization.City,
-                km = Km(myOrg, r.Organization),
-                type = Format.Blood(r.BloodType),
-                units = r.Units,
-                left = UnitsLeft(r),
-                priority = r.Priority.ToString(),
-                status = r.Status.ToString(),
-                needBy = Format.Iso(r.NeedBy),
-                note = r.Note ?? "",
-                createdAt = Format.Iso(r.CreatedAt),
-                helps = r.Helps
-                    .Where(h => h.Status != HospitalHelpStatus.Cancelled && (mine || h.OrganizationId == myOrg.Id))
-                    .OrderBy(h => h.AcceptedAt)
-                    .Select(h => new
-                    {
-                        id = h.Id,
-                        // The name of the other hospital
-                        hospital = mine ? h.Organization.Name : r.Organization.Name,
-                        km = mine ? Km(myOrg, h.Organization) : Km(myOrg, r.Organization),
-                        units = h.Units,
-                        status = h.Status.ToString(),
-                        acceptedAt = Format.Iso(h.AcceptedAt),
-                        sentAt = Format.Iso(h.SentAt),
-                        receivedAt = Format.Iso(h.ReceivedAt),
-                        unread = h.Messages.Count(m => m.OrganizationId != myOrg.Id && m.ReadAt == null)
-                    })
-            };
         }
     }
 }

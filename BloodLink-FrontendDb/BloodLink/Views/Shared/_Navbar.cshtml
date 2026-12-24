@@ -54,10 +54,10 @@
     {
         label = "Hospital staff";
         links.Add(new("grid", "Dashboard", "", "/Hospital"));
-        links.Add(new("building", "Book a hall", "", "/Hospital#hall-browse"));
+        links.Add(new("building", "Book a hall", "", "/HallBookings/Halls"));
         links.Add(new("calendar", "Health events", "", "/Home/Ads"));
         menu.Add(new("grid", "Hospital dashboard", "Stock, appointments, ads", "/Hospital"));
-        menu.Add(new("list", "My hall bookings", "Track and pay bookings", "/Hospital#hall-bookings"));
+        menu.Add(new("list", "My hall bookings", "Track and pay bookings", "/HallBookings"));
         menu.Add(new("user", "My profile", "View your personal details", "/Account/Profile"));
     }
     else if (User.IsInRole("Admin"))

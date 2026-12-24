@@ -4,6 +4,7 @@ using BloodLink.Models.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace BloodLink.Controllers
 {
@@ -50,12 +51,17 @@ namespace BloodLink.Controllers
 
         // After a button (POST) we go back to the same page, with the same filters.
         // "Referer" = the address of the page that sent the form. Missing? Use the other page.
-        protected IActionResult GoBack(string otherPage)
+        // closeWindow: the page had a window open (?open=5&answer=decline) → remove these words, so it stays closed.
+        protected IActionResult GoBack(string otherPage, bool closeWindow = false)
         {
             string from = Request.Headers.Referer.ToString();
-            if (Uri.TryCreate(from, UriKind.Absolute, out var page) && page.Host == Request.Host.Host && Url.IsLocalUrl(page.PathAndQuery))
-                return Redirect(page.PathAndQuery);
-            return Redirect(otherPage);
+            if (!Uri.TryCreate(from, UriKind.Absolute, out var page) || page.Host != Request.Host.Host || !Url.IsLocalUrl(page.PathAndQuery))
+                return Redirect(otherPage);
+            if (!closeWindow) return Redirect(page.PathAndQuery);
+
+            var filters = QueryHelpers.ParseQuery(page.Query);
+            foreach (string word in new[] { "open", "answer", "help", "chat" }) filters.Remove(word);
+            return Redirect(QueryHelpers.AddQueryString(page.AbsolutePath, filters));
         }
 
         // Creates the cookie. From now on the user is signed in.

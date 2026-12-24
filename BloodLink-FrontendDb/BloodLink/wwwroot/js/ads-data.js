@@ -1,8 +1,8 @@
 /* =====================================================================
    BloodLink — shared advertisement data layer
-   Used by the hospital dashboard (hospital.js) and the public ads page (ads.js).
-   The ads are saved on the server (Controllers/Api/AdsController.cs).
-   A.fetchPublic() / A.fetchMine() load them, then A.load() returns the list.
+   Used by the preview in the hospital dashboard (hospital-ads.js) and the public ads page (ads.js).
+   The ads are saved on the server (Controllers/AdsController.cs).
+   A.fetchPublic() loads them, then A.load() returns the list.
    When the list arrives, the event "bloodlink:ads" is fired on window.
    ===================================================================== */
 (function(){
@@ -43,12 +43,6 @@
   window.dispatchEvent(new Event("bloodlink:ads"));
   return cache;
  }
- // Loads the signed-in hospital's own ads — GET /api/hospital/ads
- async function fetchMine(){
-  try{cache=await Api.get("/api/hospital/ads")}catch{cache=[]}
-  window.dispatchEvent(new Event("bloodlink:ads"));
-  return cache;
- }
  function load(){return cache}
  function nextId(list){const y=new Date().getFullYear();const n=Math.max(0,...list.map(a=>Number(String(a.id).split("-").pop())||0))+1;return `AD-${y}-${String(n).padStart(3,"0")}`}
  function formatDate(v,opts={day:"2-digit",month:"short",year:"numeric"}){if(!v)return "—";const d=new Date(v+"T12:00:00");return Number.isNaN(d.getTime())?v:d.toLocaleDateString("en-GB",opts)}
@@ -82,5 +76,5 @@
    <div class="ad-card-foot"><span class="sponsored">Sponsored</span>${ad.booking?'<span class="booking-chip">Booking required</span>':""}<button class="ad-more" type="button" data-ad="${esc(ad.id||"")}"${preview?" tabindex=\"-1\"":""}>Details <span>→</span></button></div>
   </article>`;
  }
- window.BloodLinkAds={KEY,VAT_RATE,CURRENCY,PLANS,DEPARTMENTS,CATEGORIES,ICONS,today,addDays,endDate,fees,money,status,load,fetchPublic,fetchMine,nextId,formatDate,formatTime,esc,cardHTML};
+ window.BloodLinkAds={KEY,VAT_RATE,CURRENCY,PLANS,DEPARTMENTS,CATEGORIES,ICONS,today,addDays,endDate,fees,money,status,load,fetchPublic,nextId,formatDate,formatTime,esc,cardHTML};
 })();

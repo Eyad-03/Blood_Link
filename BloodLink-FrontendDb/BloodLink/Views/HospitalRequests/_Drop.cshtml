@@ -1,0 +1,4 @@
+@* A blood drop with a text inside. Use it with:  <partial name="_Drop" model='("O+", "green")' />
+   The colour can be: "" (red), white, amber or green. *@
+@model (string Text, string Color)
+<span class="hr-drop @Model.Color"><svg viewBox="0 0 40 50" aria-hidden="true"><path d="M20 2S3 20 3 32a17 17 0 0034 0C37 20 20 2 20 2z"/></svg><b>@Model.Text</b></span>

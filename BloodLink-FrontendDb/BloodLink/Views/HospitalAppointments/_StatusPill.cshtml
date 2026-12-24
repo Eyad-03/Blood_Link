@@ -1,0 +1,13 @@
+@* The coloured status of an appointment. *@
+@model AppointmentStatus
+@{
+    var (color, text) = Model switch
+    {
+        AppointmentStatus.Approved => ("verified", "Confirmed"),
+        AppointmentStatus.Completed => ("matched", "Completed"),
+        AppointmentStatus.Declined => ("declined", "Declined"),
+        AppointmentStatus.Cancelled => ("stopped", "Cancelled"),
+        _ => ("pending", "Pending")
+    };
+}
+<span class="status-pill @color">@text</span>

@@ -64,6 +64,8 @@ namespace BloodLink.Controllers
             var ad = db.Advertisements.FirstOrDefault(a => a.Id == id && a.OrganizationId == orgId);
             if (ad == null) return Error("Ad not found.", 404);
             if (!ad.AwaitingPayment) return Error("This ad is already paid.");
+            if (ad.EventDate < DateOnly.FromDateTime(DateTime.Now)) return Error("The event date can't be in the past.");
+            AdRules.MoveToToday(ad);   // paid late? The days of the plan start today
 
             // The amount comes from the database, never from the page.
             var result = await Charge(form, ad.TotalPaid, "Ad #" + ad.Id);

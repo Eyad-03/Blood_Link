@@ -1,0 +1,163 @@
+@* The window of one appointment: the donor, the eligibility answers and the hospital's answer.
+   data-open = hospital.js opens the window when the page loads. *@
+@model HospitalAppointmentsViewModel
+@{
+    var a = Model.Selected!;
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    bool pending = a.Status == AppointmentStatus.Pending;
+    bool approved = a.Status == AppointmentStatus.Approved;
+    bool review = a.EligibilityState == EligibilityState.Review;
+    string type = Format.Blood(a.BloodType);
+
+    // Decline is for a new request, Cancel is for a confirmed appointment.
+    bool declining = pending && Model.Answer == "decline";
+    bool cancelling = approved && Model.Answer == "cancel";
+
+    // The date and time in the form: the confirmed ones, or what the donor asked for.
+    var date = a.ConfirmedDate ?? (a.RequestedDate < today ? today : a.RequestedDate);
+    var time = a.ConfirmedTime ?? a.RequestedTime;
+
+    // Every half hour between the opening and the closing time.
+    var times = new List<TimeOnly>();
+    for (var t = a.Organization.OpenTime; t < a.Organization.CloseTime; t = t.AddMinutes(30)) times.Add(t);
+    if (!times.Contains(time)) { times.Add(time); times.Sort(); }
+
+    // How many other donors are confirmed at each time:  { "2026-12-24 10:00": 2 }
+    var booked = Model.All
+        .Where(x => x.Id != a.Id && x.Status == AppointmentStatus.Approved)
+        .GroupBy(x => Format.Date(x.ConfirmedDate) + " " + Format.Time(x.ConfirmedTime))
+        .ToDictionary(g => g.Key, g => g.Count());
+
+    // One eligibility answer:  (question, answer, is it a warning?)
+    string YesNo(bool yes, string? detail = null) => !yes ? "No" : string.IsNullOrEmpty(detail) ? "Yes" : "Yes — " + detail;
+    var answers = new (string Question, string Answer, bool Warning)[]
+    {
+        ("Age", $"{a.Age} years", false),
+        ("Weight", $"{a.WeightKg.ToString("0.#")} kg", false),
+        ("Last donation", a.LastDonationDate == null ? "Never donated" : Format.ShortDay(a.LastDonationDate.Value), false),
+        ("Feeling well today", YesNo(a.FeelingWell), !a.FeelingWell),
+        ("Taking medication", YesNo(a.TakesMedication, a.MedicationDetail), a.TakesMedication),
+        ("Travelled abroad (3 months)", YesNo(a.TravelledAbroad, a.TravelDetail), a.TravelledAbroad),
+        ("Tattoo, surgery or dental (6 months)", YesNo(a.RecentProcedure), a.RecentProcedure)
+    };
+}
+<dialog class="checkout appt-dialog" data-open aria-labelledby="apptTitle">
+  <!-- One form. Every button at the end sends it to its own action. -->
+  <form class="checkout-inner" method="post" asp-action="Approve" asp-route-id="@a.Id">
+    <header class="ap-head">
+      <div class="ap-avatar" aria-hidden="true">@Format.Initials(a.DonorName)</div>
+      <div class="ap-head-text">
+        <span class="ap-kicker">Donation appointment · @a.Id</span>
+        <h2 id="apptTitle">@a.DonorName</h2>
+        <div class="ap-head-tags"><span class="ap-blood">@type</span><partial name="_StatusPill" model="a.Status" /></div>
+      </div>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    </header>
+
+    <div class="ap-body">
+      <div class="ap-contact">
+        <a href="tel:@a.DonorPhone"><i aria-hidden="true">☎</i><span><small>Phone</small><b>@a.DonorPhone</b></span></a>
+        @if (string.IsNullOrEmpty(a.DonorEmail))
+        {
+          <div><i aria-hidden="true">✉</i><span><small>Email</small><b>—</b></span></div>
+        }
+        else
+        {
+          <a href="mailto:@a.DonorEmail"><i aria-hidden="true">✉</i><span><small>Email</small><b>@a.DonorEmail</b></span></a>
+        }
+      </div>
+      <div class="ap-requested">
+        <i aria-hidden="true">📅</i><span><small>Donor asked for</small><b>@a.RequestedDate.ToString("dddd d MMMM yyyy") · @Format.Hour(a.RequestedTime)</b></span>
+        @if (!string.IsNullOrEmpty(a.Notes))
+        {
+          <p class="ap-notes">“@a.Notes”</p>
+        }
+      </div>
+
+      <section class="ap-card">
+        <div class="ap-card-head"><h3 class="ap-sec-title">Eligibility answers</h3><span class="ap-verdict @(review ? "review" : "ok")">@(review ? "! Needs review" : "✓ All good")</span></div>
+        <ul class="ap-answers">
+          @foreach (var x in answers)
+          {
+            <li class="@(x.Warning ? "warn" : "")"><i aria-hidden="true">@(x.Warning ? "!" : "✓")</i><span>@x.Question</span><b>@x.Answer</b></li>
+          }
+        </ul>
+      </section>
+
+      @if (pending || approved)
+      {
+        <section class="ap-card">
+          <div class="ap-card-head"><h3 class="ap-sec-title">@(pending ? "Confirm a date and time" : "Confirmed appointment")</h3></div>
+          <div class="ap-decide">
+            <label class="ap-field"><span class="ap-label">Date</span><input type="date" id="apptDate" name="date" min="@Format.Date(today)" value="@Format.Date(date)"></label>
+            <label class="ap-field"><span class="ap-label">Time</span>
+              <select id="apptTime" name="time">
+                @foreach (var t in times)
+                {
+                  <option value="@Format.Time(t)" selected="@(t == time)">@Format.Hour(t)</option>
+                }
+              </select>
+            </label>
+            <!-- hospital-appointments.js writes how many donors are booked at this time -->
+            <p class="ap-cap" id="apptCap" data-booked="@System.Text.Json.JsonSerializer.Serialize(booked)" data-capacity="@a.Organization.SlotCapacity"></p>
+            <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">@a.HospitalNote</textarea></label>
+            @if (approved)
+            {
+              <label class="ap-option wide"><input type="checkbox" name="addStock" value="true" checked><span class="ap-option-box" aria-hidden="true"></span><span class="ap-option-text"><b>Add to blood stock when completed</b><small>Adds 1 unit to the @type stock and creates a donation record.</small></span></label>
+            }
+            @if (declining || cancelling)
+            {
+              <label class="ap-field wide ap-reason">
+                <span class="ap-label">@(declining ? "Reason for declining" : "Reason for cancelling") <small class="field-hint">shown to the donor</small></span>
+                <textarea name="reason" rows="3" minlength="3" maxlength="160" required autofocus placeholder="@(declining ? "e.g. Please wait 2 weeks after finishing antibiotics." : "e.g. We are closed that day due to maintenance.")"></textarea>
+              </label>
+            }
+          </div>
+        </section>
+      }
+      else if (a.Status == AppointmentStatus.Completed)
+      {
+        <div class="ap-summary-done done">Completed. Donation took place on <b>@Format.ShortDay(a.ConfirmedDate ?? a.RequestedDate)</b> at <b>@Format.Hour(a.ConfirmedTime ?? a.RequestedTime)</b>.</div>
+      }
+      else if (a.Status == AppointmentStatus.Declined)
+      {
+        <div class="ap-summary-done closed">Declined. Reason sent to the donor: <b>@(a.DeclineReason ?? "—")</b></div>
+      }
+      else
+      {
+        <div class="ap-summary-done closed">
+          <span>@(a.CancelledBy == "donor" ? "Cancelled by the donor." : "Cancelled by the hospital.")</span>
+          @if (!string.IsNullOrEmpty(a.DeclineReason))
+          {
+            <span>Reason:</span> <b>@a.DeclineReason</b>
+          }
+        </div>
+      }
+    </div>
+
+    <footer class="ap-dialog-actions">
+      @if (declining || cancelling)
+      {
+        <a class="secondary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">← Back</a>
+        <button class="primary-button ap-danger-fill" asp-action="@(declining ? "Decline" : "Cancel")" asp-route-id="@a.Id">@(declining ? "Confirm decline" : "Confirm cancellation")</button>
+      }
+      else if (pending)
+      {
+        <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="decline">Decline…</a>
+        <button class="primary-button" asp-action="Approve" asp-route-id="@a.Id">Approve &amp; notify donor <span>→</span></button>
+      }
+      else if (approved)
+      {
+        <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
+        <div class="ap-foot-right">
+          <button class="secondary-button ap-complete" asp-action="Complete" asp-route-id="@a.Id">✓ Mark completed</button>
+          <button class="primary-button" asp-action="Approve" asp-route-id="@a.Id">Update time &amp; notify <span>→</span></button>
+        </div>
+      }
+      else
+      {
+        <a class="primary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search">Close</a>
+      }
+    </footer>
+  </form>
+</dialog>

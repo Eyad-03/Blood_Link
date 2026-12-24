@@ -1,34 +1,17 @@
 using BloodLink.Data;
 using BloodLink.Helpers;
 using BloodLink.Models.Entities;
-using BloodLink.Models.Forms;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BloodLink.Controllers
 {
-    // Hospital advertisements.
-    //   GET  /api/ads                     all ads (public Ads page + home page)
+    // The advertisements for the public pages (Ads page + home page).
+    //   GET  /api/ads                     all the paid ads
     //   POST /api/ads/{id}/view           count one view
-    //   GET  /api/hospital/ads            my hospital's ads
-    //   POST /api/hospital/ads            create an ad
-    //   PUT  /api/hospital/ads/{id}/stop  stop an ad
-    //
-    // PAYMENT: a new ad is saved with AwaitingPayment = true, so it is hidden until it is paid.
-    // The payment step is POST /api/payments/ad/{id} (PaymentsController.cs).
-    // When the payment succeeds it sets: ad.AwaitingPayment = false.
+    // The hospital creates and stops its ads in HospitalAdsController.cs.
     public class AdsController : BaseController
     {
-        // Same plans as ads-data.js: days on the page and price in JOD.
-        private static readonly Dictionary<string, (int Days, decimal Price)> Plans = new()
-        {
-            ["basic"] = (7, 25),
-            ["featured"] = (14, 50),
-            ["premium"] = (30, 90)
-        };
-        private const decimal VatRate = 0.16m;
-
         public AdsController(BloodLinkDbContext db) : base(db) { }
 
         [HttpGet("/api/ads")]
@@ -46,80 +29,6 @@ namespace BloodLink.Controllers
             var ad = db.Advertisements.Find(id);
             if (ad == null) return Error("Ad not found.", 404);
             ad.Views++;
-            db.SaveChanges();
-            return Json(new { ok = true });
-        }
-
-        [Authorize(Roles = "Hospital")]
-        [ActiveHospital]
-        [HttpGet("/api/hospital/ads")]
-        public IActionResult Mine()
-        {
-            int orgId = CurrentUser()?.OrganizationId ?? 0;
-            var ads = db.Advertisements.Include(a => a.Organization)
-                .Where(a => a.OrganizationId == orgId && !a.AwaitingPayment)
-                .OrderByDescending(a => a.CreatedAt).ToList();
-            return Json(ads.Select(ToJson));
-        }
-
-        [Authorize(Roles = "Hospital")]
-        [ActiveHospital]
-        [HttpPost("/api/hospital/ads")]
-        public IActionResult Create([FromBody] AdForm form)
-        {
-            int orgId = CurrentUser()?.OrganizationId ?? 0;
-            var org = db.Organizations.Find(orgId);
-            if (org == null) return Error("Hospital not found.", 404);
-
-            string planName = Plans.ContainsKey(form.Plan) ? form.Plan : "basic";
-            var startDate = Format.ParseDate(form.StartDate) ?? DateOnly.FromDateTime(DateTime.Now);
-            var eventDate = Format.ParseDate(form.EventDate);
-            if (string.IsNullOrWhiteSpace(form.Title) || eventDate == null)
-                return Error("Please fill in all required fields.");
-            if (eventDate < startDate)
-                return Error("The ad must go live on or before the event date.");
-
-            var plan = Plans[planName];
-            decimal vat = Math.Round(plan.Price * VatRate, 2);
-
-            var ad = new Advertisement
-            {
-                OrganizationId = orgId,
-                Title = form.Title.Trim(),
-                Department = form.Department,
-                Category = form.Category,
-                Badge = form.Badge,
-                Description = form.Description,
-                EventDate = eventDate.Value,
-                StartTime = Format.ParseTime(form.StartTime),
-                EndTime = Format.ParseTime(form.EndTime),
-                Location = form.Location,
-                Phone = form.Phone,
-                BookingRequired = form.Booking,
-                Plan = Enum.Parse<AdPlan>(planName, ignoreCase: true),
-                StartDate = startDate,
-                EndDate = startDate.AddDays(plan.Days - 1),
-                Fee = plan.Price,
-                Vat = vat,
-                TotalPaid = plan.Price + vat,
-                AwaitingPayment = true   // hidden until it is paid (payment comes later)
-            };
-            db.Advertisements.Add(ad);
-            db.SaveChanges();
-
-            ad.Organization = org;
-            return Json(ToJson(ad));
-        }
-
-        [Authorize(Roles = "Hospital")]
-        [ActiveHospital]
-        [HttpPut("/api/hospital/ads/{id}/stop")]
-        public IActionResult Stop(int id)
-        {
-            int orgId = CurrentUser()?.OrganizationId ?? 0;
-            var ad = db.Advertisements.FirstOrDefault(a => a.Id == id && a.OrganizationId == orgId);
-            if (ad == null) return Error("Ad not found.", 404);
-            ad.IsCancelled = true;
             db.SaveChanges();
             return Json(new { ok = true });
         }

@@ -1,0 +1,47 @@
+@* One donation record on a paper page. The print window opens by itself. *@
+@model DonationRecord
+@{
+    Layout = null;
+    string status = Model.Status == DonationRecordStatus.Verified ? "Verified" : "Pending verification";
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Donation Verification @Model.Id</title>
+<style>
+  body{font-family:Arial,sans-serif;color:#222;padding:36px;max-width:760px;margin:auto}
+  .brand{font-size:24px;font-weight:bold;color:#c91835}.sub{color:#666;font-size:12px}
+  .rule{height:3px;background:#c91835;margin:18px 0 26px}.title{font-size:22px;margin-bottom:6px}
+  .badge{display:inline-block;border:1px solid #16835b;color:#16835b;padding:6px 9px;border-radius:5px;font-size:12px;font-weight:bold}
+  table{border-collapse:collapse;width:100%;margin-top:22px}td{border:1px solid #ddd;padding:12px;font-size:13px}
+  td:first-child{width:36%;background:#f8f8fa;font-weight:bold}
+  .note{margin-top:20px;padding:13px;background:#f8f8fa;font-size:12px}
+  .signatures{display:flex;gap:50px;margin-top:65px}.signatures div{flex:1;border-top:1px solid #999;padding-top:9px;font-size:11px;color:#555}
+  .foot{margin-top:45px;border-top:1px solid #ddd;padding-top:12px;font-size:10px;color:#777}
+</style>
+<partial name="_Language" />
+</head>
+<body>
+<div class="brand">♥ BloodLink</div>
+<div class="sub">HOSPITAL DONATION DOCUMENTATION</div>
+<div class="rule"></div>
+<h1 class="title">Donation Verification Record</h1>
+<p><span>Record ID:</span> <b>@Model.Id</b> &nbsp; <span class="badge">@status</span></p>
+<p class="sub">Generated on @DateTime.Now.ToString("dd MMMM yyyy")</p>
+<table>
+  <tr><td>Donor full name</td><td>@Model.DonorName</td></tr>
+  <tr><td>Donor email</td><td>@(Model.DonorEmail ?? "—")</td></tr>
+  <tr><td>Recipient / patient</td><td>@Model.RecipientName</td></tr>
+  <tr><td>Recipient email</td><td>@(Model.RecipientEmail ?? "—")</td></tr>
+  <tr><td>Blood type</td><td>@Format.Blood(Model.BloodType)</td></tr>
+  <tr><td>Units documented</td><td>@Model.Units</td></tr>
+  <tr><td>Donation date</td><td>@Format.Day(Model.DonationDate)</td></tr>
+  <tr><td>Verification status</td><td>@status</td></tr>
+</table>
+<div class="note"><b>Hospital notes</b><br><span>@(string.IsNullOrEmpty(Model.Notes) ? "No additional notes provided." : Model.Notes)</span></div>
+<div class="signatures"><div>Authorized hospital staff</div><div>Recipient / authorized representative</div></div>
+<div class="foot">BloodLink demo record. Official use requires verification by authorized hospital personnel and secure storage in the hospital system.</div>
+<script>window.onload = () => window.print();</script>
+</body>
+</html>

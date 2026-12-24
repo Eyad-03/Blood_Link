@@ -1,0 +1,99 @@
+@model HospitalAppointmentsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Donation appointments";
+    ViewData["Section"] = "appointments";
+
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var pending = Model.All.Where(a => a.Status == AppointmentStatus.Pending).ToList();
+    var approved = Model.All.Where(a => a.Status == AppointmentStatus.Approved).ToList();
+
+    // The filter → the text on the page
+    var filters = new Dictionary<string, string>
+    {
+        ["All"] = "All", ["Pending"] = "Pending", ["Approved"] = "Confirmed", ["Completed"] = "Completed", ["Closed"] = "Declined / cancelled"
+    };
+}
+<section class="page-section" id="appointments">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">DONOR VISITS</span><h1>Donation appointments</h1><p>Review booking requests from donors, check their eligibility answers, then confirm a date and time.</p></div>
+  </div>
+  <div class="metrics-grid record-metrics">
+    <article class="metric-card"><div class="metric-label">AWAITING APPROVAL</div><div class="metric-value">@pending.Count</div><div class="metric-foot"><span class="trend warning">Needs a reply</span></div></article>
+    <article class="metric-card"><div class="metric-label">UPCOMING CONFIRMED</div><div class="metric-value">@approved.Count(a => a.ConfirmedDate >= today)</div><div class="metric-foot"><span class="trend positive">✓ Scheduled</span><span>donor visits</span></div></article>
+    <article class="metric-card"><div class="metric-label">TODAY</div><div class="metric-value">@approved.Count(a => a.ConfirmedDate == today)</div><div class="metric-foot">Donors expected today</div></article>
+    <article class="metric-card"><div class="metric-label">NEEDS ELIGIBILITY REVIEW</div><div class="metric-value">@pending.Count(a => a.EligibilityState == EligibilityState.Review)</div><div class="metric-foot"><span class="trend warning">Flagged answers</span></div></article>
+  </div>
+
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading">
+      <div><span class="section-kicker">BOOKING REQUESTS</span><h2>Appointments <span class="small-count">@Model.Rows.Count</span></h2><p>Open a request to see the donor's answers, then approve a time or decline with a reason.</p></div>
+      <form asp-action="Index" method="get">
+        <input type="hidden" name="status" value="@Model.Status">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, phone or ID…" aria-label="Search">
+      </form>
+    </div>
+    <div class="ap-filters"><div class="ap-tabs" role="group" aria-label="Filter appointments">
+      @foreach (var (status, text) in filters)
+      {
+        int count = status == "All" ? Model.All.Count : Model.All.Count(a => HospitalAppointmentsViewModel.GroupOf(a) == status);
+        <a class="ap-tab @(status == Model.Status ? "active" : "")" asp-action="Index" asp-route-status="@status" asp-route-search="@Model.Search">@text <span>@count</span></a>
+      }
+    </div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>REQUEST</th><th>DONOR</th><th>BLOOD</th><th>DATE &amp; TIME</th><th>ELIGIBILITY</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @foreach (var a in Model.Rows)
+        {
+          bool confirmed = a.Status == AppointmentStatus.Approved;
+          bool waiting = a.Status == AppointmentStatus.Pending;
+          <tr>
+            <td><span class="request-id">@a.Id</span></td>
+            <td><b>@a.DonorName</b><small class="cell-subtext">@a.DonorPhone</small></td>
+            <td><span class="blood-type">@Format.Blood(a.BloodType)</span></td>
+            @if (confirmed)
+            {
+              <td><b>@Format.ShortDay(a.ConfirmedDate!.Value)</b><small class="cell-subtext">Confirmed · @Format.Hour(a.ConfirmedTime)</small></td>
+            }
+            else
+            {
+              <td><b>@Format.ShortDay(a.RequestedDate)</b><small class="cell-subtext">Requested · @Format.Hour(a.RequestedTime)</small></td>
+            }
+            <td>
+              @if (a.EligibilityState == EligibilityState.Ok)
+              {
+                <span class="status-pill fulfilled">Eligible</span>
+              }
+              else if (a.EligibilityState == EligibilityState.Review)
+              {
+                <span class="status-pill pending">Needs review</span>
+              }
+              else
+              {
+                <span class="status-pill stopped">—</span>
+              }
+            </td>
+            <td><partial name="_StatusPill" model="a.Status" /></td>
+            <td><div class="record-actions">
+              <a class="record-action @(waiting ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">@(waiting ? "Review" : confirmed ? "Manage" : "View")</a>
+            </div></td>
+          </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+          <tr><td colspan="7" class="empty-records">No appointment requests here yet.</td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+</section>
+
+@section Windows {
+  @if (Model.Selected != null)
+  {
+    <partial name="_AppointmentWindow" />
+  }
+}
+@section Scripts {
+  <script src="/js/hospital-appointments.js" asp-append-version="true"></script>
+}
