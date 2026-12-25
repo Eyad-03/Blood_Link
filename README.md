@@ -13,7 +13,7 @@ Graduation project, Orange Coding Academy (Irbid, Cohort 6), by **Eyad Mansur**.
 |------|----------------|----------|
 | **Documentation** (Word) | Requirements, system design, database diagrams, test cases and known issues | [BloodLink_Documentation.docx](docs/BloodLink_Documentation.docx?raw=true) |
 | **Presentation** (PowerPoint) | 17 slides that explain the idea and how the website works | [BloodLink_Presentation.pptx](docs/BloodLink_Presentation.pptx?raw=true) |
-| **Developer guide** (Arabic) | Demo accounts, project folders, sign-in and payment | [BloodLink-FrontendDb/README.md](BloodLink-FrontendDb/README.md) |
+
 
 ## 💡 The idea
 
