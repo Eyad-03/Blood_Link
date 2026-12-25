@@ -9,7 +9,6 @@
   bool received = help?.Status == HospitalHelpStatus.Received;
   int left = HospitalExchange.UnitsLeft(r);
   int news = help == null ? 0 : Model.NewMessages(help);
-  double? km = HospitalExchange.Km(Model.Me, r.Organization);
 
   <article class="hr-row @(urgent ? "urgent" : "") @(received ? "closed" : "")">
     <partial name="_Drop" model='(type, received ? "green" : "")' />
@@ -22,13 +21,7 @@
           <em class="hr-tag new">@(news == 1 ? "1 new message" : news + " new messages")</em>
         }
       </b>
-      <small>
-        <span>@r.Organization.City</span>
-        @if (km > 0)
-        {
-          <text>· <span>@HospitalExchange.Distance(km)</span></text>
-        }
-      </small>
+      <small>@r.Organization.City</small>
     </div>
     <div class="hr-left">
       @if (help != null)
