@@ -17,11 +17,13 @@ namespace BloodLink.Controllers
         }
 
         // GET: /AdminBookings?status=Paid&search=zaha&open=4&doc=10
-        public IActionResult Index(HallBookingStatus? status, string? search, int? open, int? doc)
+        public IActionResult Index(HallBookingStatus? status, string? search, int? open, int? doc, int page = 1)
         {
             // The bookings in progress come first.
-            return View(BookingList.Load(db, env, status, search, open, doc,
-                HallBookingStatus.PendingApproval, HallBookingStatus.Approved, HallBookingStatus.Paid));
+            var model = BookingList.Load(db, env, status, search, open, doc,
+                HallBookingStatus.PendingApproval, HallBookingStatus.Approved, HallBookingStatus.Paid);
+            model.Rows = OnePage(model.Rows, page);
+            return View(model);
         }
     }
 }

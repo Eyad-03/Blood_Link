@@ -19,7 +19,7 @@ namespace BloodLink.Controllers
         public HospitalWalkInsController(BloodLinkDbContext db) : base(db) { }
 
         // GET: /HospitalWalkIns?status=Accepted&search=omar&open=5&answer=missed
-        public IActionResult Index(string status = "All", string? search = null, int? open = null, string? answer = null)
+        public IActionResult Index(string status = "All", string? search = null, int? open = null, string? answer = null, int page = 1)
         {
             var all = MyWalkIns().ToList();
             var model = new HospitalWalkInsViewModel { All = all, Draws = DrawRules.ByRequest(db, MyOrgId), Doctors = DrawRules.Doctors(db, MyOrgId) };
@@ -30,10 +30,11 @@ namespace BloodLink.Controllers
 
             // The doctor finished → confirm them first. Then the donors on the way (the most urgent, then who accepted first).
             // Then the newest of the others.
-            model.Rows = rows.Where(r => r.Status == BloodRequestStatus.Accepted)
+            var sorted = rows.Where(r => r.Status == BloodRequestStatus.Accepted)
                     .OrderByDescending(r => model.GroupOf(r) == "Ready").ThenByDescending(r => r.Priority).ThenBy(r => r.RespondedAt)
                 .Concat(rows.Where(r => r.Status != BloodRequestStatus.Accepted).OrderByDescending(r => r.RespondedAt))
                 .ToList();
+            model.Rows = OnePage(sorted, page);
             model.Status = status;
             model.Search = search;
             model.Selected = all.FirstOrDefault(r => r.Id == open);

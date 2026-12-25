@@ -7,7 +7,7 @@ namespace BloodLink.Models.ViewModels
     public class HallBookingsViewModel
     {
         public List<HallBooking> All { get; set; } = new();    // for the numbers
-        public List<HallBooking> Rows { get; set; } = new();   // after the filters
+        public List<HallBooking> Rows { get; set; } = new();   // after the filters, only this page
         public string Status { get; set; } = "All";
         public string Sort { get; set; } = "newest";
         public string? Search { get; set; }

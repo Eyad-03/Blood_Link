@@ -7,7 +7,7 @@ namespace BloodLink.Models.ViewModels
     public class HospitalWalkInsViewModel
     {
         public List<BloodRequest> All { get; set; } = new();    // for the numbers
-        public List<BloodRequest> Rows { get; set; } = new();   // after the filters
+        public List<BloodRequest> Rows { get; set; } = new();   // after the filters, only this page
         public string Status { get; set; } = "All";
         public string? Search { get; set; }
 

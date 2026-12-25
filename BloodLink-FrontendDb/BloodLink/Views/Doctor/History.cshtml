@@ -3,7 +3,6 @@
     Layout = "_DoctorLayout";
     ViewData["Title"] = "My history";
     ViewData["Section"] = "history";
-    int from = (Model.Page - 1) * DoctorHistoryViewModel.PageSize + 1;
 }
 <section class="page-section" id="my-history">
   <div class="subpage-heading">
@@ -17,22 +16,6 @@
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading"><div><span class="section-kicker">HISTORY</span><h2>Finished donors <span class="small-count">@Model.Total</span></h2></div></div>
     <partial name="_DrawsTable" model="Model.Rows" />
-    @if (Model.TotalPages > 1)
-    {
-      <div class="table-pages">
-        <span>Showing @from–@(from + Model.Rows.Count - 1) of @Model.Total</span>
-        <nav aria-label="History pages">
-          @if (Model.Page > 1)
-          {
-            <a aria-label="Previous page" asp-action="History" asp-route-page="@(Model.Page - 1)">‹</a>
-          }
-          <a class="active" aria-current="page" asp-action="History" asp-route-page="@Model.Page">@Model.Page</a>
-          @if (Model.Page < Model.TotalPages)
-          {
-            <a aria-label="Next page" asp-action="History" asp-route-page="@(Model.Page + 1)">›</a>
-          }
-        </nav>
-      </div>
-    }
+    <partial name="_Pager" />
   </section>
 </section>

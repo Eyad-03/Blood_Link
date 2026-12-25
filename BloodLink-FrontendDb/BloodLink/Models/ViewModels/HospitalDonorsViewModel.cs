@@ -4,7 +4,8 @@ namespace BloodLink.Models.ViewModels
     public class HospitalDonorsViewModel
     {
         public int Total { get; set; }                            // all the donors, without the filters
-        public List<HospitalDonor> Rows { get; set; } = new();    // after the filters
+        public int Available { get; set; }                        // after the filters: who can donate now (on all the pages)
+        public List<HospitalDonor> Rows { get; set; } = new();    // after the filters, only this page
         public string? Type { get; set; }
         public string? Availability { get; set; }                 // Available | Resting
         public string? Search { get; set; }

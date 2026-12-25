@@ -15,7 +15,7 @@ namespace BloodLink.Controllers
         // GET: /HospitalAppointments?status=Pending&search=lina&open=5&answer=decline
         // open   = the appointment that is shown in the window
         // answer = "decline" or "cancel": the window also asks for the reason
-        public IActionResult Index(string status = "All", string? search = null, int? open = null, string? answer = null)
+        public IActionResult Index(string status = "All", string? search = null, int? open = null, string? answer = null, int page = 1)
         {
             int orgId = MyOrgId;
             var all = db.DonationAppointments
@@ -34,7 +34,7 @@ namespace BloodLink.Controllers
             var waiting = rows.Where(a => a.Status == AppointmentStatus.Pending).OrderBy(a => a.RequestedDate).ThenBy(a => a.RequestedTime);
             var others = rows.Where(a => a.Status != AppointmentStatus.Pending && model.GroupOf(a) != "Ready").OrderByDescending(a => a.UpdatedAt);
 
-            model.Rows = ready.Concat(waiting).Concat(others).ToList();
+            model.Rows = OnePage(ready.Concat(waiting).Concat(others).ToList(), page);
             model.Status = status;
             model.Search = search;
             model.Selected = all.FirstOrDefault(a => a.Id == open);

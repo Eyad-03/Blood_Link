@@ -34,7 +34,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">FROM PATIENT REQUESTS</span><h2>Donors <span class="small-count">@Model.Rows.Count</span></h2><p>When a donor arrives, assign a doctor. Then confirm the donation.</p></div>
+      <div><span class="section-kicker">FROM PATIENT REQUESTS</span><h2>Donors <span class="small-count">@ViewBag.Pager.TotalRows</span></h2><p>When a donor arrives, assign a doctor. Then confirm the donation.</p></div>
       <form asp-action="Index" method="get">
         <input type="hidden" name="status" value="@Model.Status">
         <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, patient or ID…" aria-label="Search">
@@ -83,7 +83,7 @@
               }
             </td>
             <td><div class="record-actions">
-              <a class="record-action @(ready ? "go" : needsDoctor ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">@(ready ? "Confirm" : needsDoctor ? "Assign" : waiting ? "Manage" : "View")</a>
+              <a class="record-action @(ready ? "go" : needsDoctor ? "review" : "print")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">@(ready ? "Confirm" : needsDoctor ? "Assign" : waiting ? "Manage" : "View")</a>
             </div></td>
           </tr>
         }
@@ -93,6 +93,7 @@
         }
       </tbody>
     </table></div>
+    <partial name="_Pager" />
   </section>
 </section>
 

@@ -44,7 +44,7 @@
         <h2 id="drawTitle">@d.DonorName</h2>
         <div class="ap-head-tags"><span class="ap-blood">@Format.Blood(d.BloodType)</span><partial name="_DrawPill" model="d.Status" /></div>
       </div>
-      <a class="checkout-close" data-close asp-action="Index" aria-label="Close">×</a>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" aria-label="Close">×</a>
     </header>
 
     <div class="ap-body">
@@ -111,27 +111,27 @@
     <footer class="ap-dialog-actions">
       @if (failing)
       {
-        <a class="secondary-button" asp-action="Index" asp-route-open="@d.Id">← Back</a>
+        <a class="secondary-button" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-open="@d.Id">← Back</a>
         <button class="primary-button ap-danger-fill" asp-action="Fail" asp-route-id="@d.Id">Tell the hospital</button>
       }
       else if (finishing)
       {
         @if (drawing)
         {
-          <a class="secondary-button danger" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
+          <a class="secondary-button danger" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
         }
         <button class="primary-button" asp-action="Finish" asp-route-id="@d.Id">@(drawing ? "✓ Blood drawn, tell the hospital" : "Save changes")</button>
       }
       else if (waiting)
       {
-        <a class="secondary-button danger" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
+        <a class="secondary-button danger" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
         <button class="primary-button go" asp-action="Start" asp-route-id="@d.Id">Start the draw</button>
       }
       else
       {
         @if (canCorrect)
         {
-          <a class="secondary-button" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="finish">Correct the result</a>
+          <a class="secondary-button" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-open="@d.Id" asp-route-answer="finish">Correct the result</a>
         }
         <a class="primary-button" asp-action="Index">Close</a>
       }

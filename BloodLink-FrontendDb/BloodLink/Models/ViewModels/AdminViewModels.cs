@@ -37,7 +37,7 @@ namespace BloodLink.Models.ViewModels
     public class AdminUsersViewModel
     {
         public List<UserRow> All { get; set; } = new();    // for the numbers
-        public List<UserRow> Rows { get; set; } = new();   // after the filters
+        public List<UserRow> Rows { get; set; } = new();   // after the filters, only this page
         public string Role { get; set; } = "all";
         public string? Search { get; set; }
 

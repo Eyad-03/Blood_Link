@@ -17,10 +17,10 @@ namespace BloodLink.Controllers
         public HospitalAdsController(BloodLinkDbContext db) : base(db) { }
 
         // GET: /HospitalAds?status=Active&pay=5   (pay = the ad in the payment window)
-        public IActionResult Index(string? status, int? pay)
+        public IActionResult Index(string? status, int? pay, int page = 1)
         {
             var form = new NewAdViewModel { Phone = db.Organizations.Find(MyOrgId)!.Phone ?? "" };
-            var model = BuildPage(status, form);
+            var model = BuildPage(status, form, page);
 
             model.PayAd = model.All.FirstOrDefault(a => a.Id == pay && AdRules.Status(a) == "Unpaid");
             if (model.PayAd != null) AdRules.MoveToToday(model.PayAd);   // only for showing (see AsNoTracking below)
@@ -113,16 +113,17 @@ namespace BloodLink.Controllers
             return db.Advertisements.FirstOrDefault(a => a.Id == id && a.OrganizationId == orgId);
         }
 
-        private HospitalAdsViewModel BuildPage(string? status, NewAdViewModel form)
+        private HospitalAdsViewModel BuildPage(string? status, NewAdViewModel form, int page = 1)
         {
             int orgId = MyOrgId;
             // AsNoTracking = only for reading. Changes to these ads are never saved.
             var all = db.Advertisements.AsNoTracking().Where(a => a.OrganizationId == orgId).OrderByDescending(a => a.CreatedAt).ToList();
+            var rows = string.IsNullOrEmpty(status) ? all : all.Where(a => AdRules.Status(a) == status).ToList();
             return new HospitalAdsViewModel
             {
                 HospitalName = db.Organizations.Find(orgId)!.Name,
                 All = all,
-                Rows = string.IsNullOrEmpty(status) ? all : all.Where(a => AdRules.Status(a) == status).ToList(),
+                Rows = OnePage(rows, page),
                 Status = status,
                 NewAd = form
             };

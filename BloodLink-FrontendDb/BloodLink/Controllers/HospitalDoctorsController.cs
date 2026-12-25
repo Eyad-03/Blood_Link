@@ -16,9 +16,9 @@ namespace BloodLink.Controllers
 
         // GET: /HospitalDoctors?search=rana&answer=add      (the empty window)
         // GET: /HospitalDoctors?open=5                      (the window with the details of this doctor)
-        public IActionResult Index(string? search = null, int? open = null, string? answer = null)
+        public IActionResult Index(string? search = null, int? open = null, string? answer = null, int page = 1)
         {
-            var model = LoadPage(search);
+            var model = LoadPage(search, page);
             if (answer == "add") model.Form = new DoctorForm();
 
             var doctor = FindMine(open);
@@ -103,7 +103,7 @@ namespace BloodLink.Controllers
             return db.Users.FirstOrDefault(u => u.Id == id && u.OrganizationId == orgId && u.Role == UserRole.Doctor);
         }
 
-        private HospitalDoctorsViewModel LoadPage(string? search)
+        private HospitalDoctorsViewModel LoadPage(string? search, int page = 1)
         {
             int orgId = MyOrgId;
             var open = DrawRules.OpenDraws(db, orgId);
@@ -116,10 +116,11 @@ namespace BloodLink.Controllers
                 .ToList();
 
             string word = (search ?? "").Trim();
+            var found = all.Where(r => $"{r.Doctor.FullName} {r.Doctor.Email} {r.Doctor.Phone}".Contains(word, StringComparison.OrdinalIgnoreCase)).ToList();
             return new HospitalDoctorsViewModel
             {
                 All = all,
-                Rows = all.Where(r => $"{r.Doctor.FullName} {r.Doctor.Email} {r.Doctor.Phone}".Contains(word, StringComparison.OrdinalIgnoreCase)).ToList(),
+                Rows = OnePage(found, page),
                 Search = search
             };
         }

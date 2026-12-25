@@ -117,20 +117,13 @@ namespace BloodLink.Controllers
             if (status == "Pending") rows = found.Where(r => r.Status == DonationRecordStatus.PendingVerification).ToList();
             if (status == "Verified") rows = found.Where(r => r.Status == DonationRecordStatus.Verified).ToList();
 
-            // 3. The page. The number must be between 1 and the last page.
-            int totalPages = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)HospitalRecordsViewModel.PageSize));
-            page = Math.Clamp(page, 1, totalPages);
-
             return View("Index", new HospitalRecordsViewModel
             {
                 All = all,
                 Found = found,
-                Rows = rows.Skip((page - 1) * HospitalRecordsViewModel.PageSize).Take(HospitalRecordsViewModel.PageSize).ToList(),
+                Rows = OnePage(rows, page),
                 Status = status,
                 Search = search,
-                Page = page,
-                TotalPages = totalPages,
-                TotalRows = rows.Count,
                 NewRecord = form
             });
         }

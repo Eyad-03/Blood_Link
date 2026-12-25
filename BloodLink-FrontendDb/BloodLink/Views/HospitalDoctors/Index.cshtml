@@ -19,7 +19,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">ACCOUNTS</span><h2>Your doctors <span class="small-count">@Model.Rows.Count</span></h2><p>A stopped doctor can't sign in, but the old work stays saved.</p></div>
+      <div><span class="section-kicker">ACCOUNTS</span><h2>Your doctors <span class="small-count">@ViewBag.Pager.TotalRows</span></h2><p>A stopped doctor can't sign in, but the old work stays saved.</p></div>
       <form asp-action="Index" method="get">
         <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search name or email…" aria-label="Search">
       </form>
@@ -37,7 +37,7 @@
             <td><span class="status-pill @(r.Active ? "fulfilled" : "stopped")">@(r.Active ? "Active" : "Stopped")</span></td>
             <td>
               <form class="record-actions" asp-action="@(r.Active ? "Stop" : "TurnOn")" asp-route-id="@r.Doctor.Id" method="post">
-                <a class="record-action" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@r.Doctor.Id">Edit</a>
+                <a class="record-action" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-search="@Model.Search" asp-route-open="@r.Doctor.Id">Edit</a>
                 <button class="record-action @(r.Active ? "print" : "verify")">@(r.Active ? "Stop" : "Turn on")</button>
               </form>
             </td>
@@ -49,6 +49,7 @@
         }
       </tbody>
     </table></div>
+    <partial name="_Pager" />
   </section>
 </section>
 

@@ -45,7 +45,7 @@
               <partial name="_AccountPill" model="o.Status.ToString()" />
             }
           </td>
-          <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id">@(pending ? "Review" : "View")</a></td>
+          <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id">@(pending ? "Review" : "View")</a></td>
         </tr>
       }
       @if (Model.Rows.Count == 0)
@@ -53,7 +53,9 @@
         <tr><td colspan="7" class="empty-records">@(string.IsNullOrEmpty(Model.Search) ? "No accounts here." : "No accounts match your search.")</td></tr>
       }
     </tbody>
-  </table></div></section>
+  </table></div>
+    <partial name="_Pager" />
+  </section>
 </section>
 
 @section Windows {
@@ -63,7 +65,7 @@
   }
   @if (Model.Document != null)
   {
-    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, open = Model.Selected!.Id })!;
+    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, page = ViewBag.Page, open = Model.Selected!.Id })!;
     <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
   }
 }

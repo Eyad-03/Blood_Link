@@ -1,0 +1,40 @@
+@* The page numbers under a table: "Showing 1–8 of 20   ‹ 1 2 3 ›".
+   The controller calls OnePage(rows, page) (BaseController), and the view writes <partial name="_Pager" /> under the table.
+   Nothing is shown when all the rows fit in one page. *@
+@{
+    var pager = (PagerViewModel)ViewBag.Pager;
+
+    // The links keep the filters of the address (status, search...), but not the open window.
+    string[] windowWords = { "page", "open", "doc", "answer", "pay" };
+    var filters = Context.Request.Query
+        .Where(q => !windowWords.Contains(q.Key))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+
+    string Link(int page)
+    {
+        string address = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(pager.Address, filters);
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(address, "page", page.ToString());
+    }
+}
+@if (pager.TotalPages > 1)
+{
+  <div class="table-pages">
+    <span>Showing @pager.From–@pager.To of @pager.TotalRows</span>
+    <nav aria-label="Table pages">
+      <a class="@(pager.Page == 1 ? "off" : "")" aria-label="Previous page" href="@Link(pager.Page - 1)">‹</a>
+      @for (int p = 1; p <= pager.TotalPages; p++)
+      {
+        // the first page, the last page and the pages around the open one. "…" for the others.
+        if (p == 1 || p == pager.TotalPages || Math.Abs(p - pager.Page) <= 1)
+        {
+          <a class="@(p == pager.Page ? "active" : "")" aria-current="@(p == pager.Page ? "page" : null)" href="@Link(p)">@p</a>
+        }
+        else if (Math.Abs(p - pager.Page) == 2)
+        {
+          <span>…</span>
+        }
+      }
+      <a class="@(pager.Page == pager.TotalPages ? "off" : "")" aria-label="Next page" href="@Link(pager.Page + 1)">›</a>
+    </nav>
+  </div>
+}

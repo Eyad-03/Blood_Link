@@ -44,7 +44,7 @@
             }
             else
             {
-              <a class="record-action print" asp-action="Index" asp-route-role="@Model.Role" asp-route-search="@Model.Search" asp-route-open="@u.Id">View</a>
+              <a class="record-action print" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-role="@Model.Role" asp-route-search="@Model.Search" asp-route-open="@u.Id">View</a>
             }
           </td>
         </tr>
@@ -54,7 +54,9 @@
         <tr><td colspan="8" class="empty-records">@(string.IsNullOrEmpty(Model.Search) ? "No users here." : "No users match your search.")</td></tr>
       }
     </tbody>
-  </table></div></section>
+  </table></div>
+    <partial name="_Pager" />
+  </section>
 </section>
 
 @section Windows {

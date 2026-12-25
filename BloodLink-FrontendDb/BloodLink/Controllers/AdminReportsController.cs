@@ -20,13 +20,14 @@ namespace BloodLink.Controllers
 
         // GET: /AdminReports?tab=unread&search=page&open=3&doc=1
         // open = the report on the right side,   doc = the file that is open over the page
-        public IActionResult Index(string tab = "unread", string? search = null, int? open = null, int? doc = null)
+        public IActionResult Index(string tab = "unread", string? search = null, int? open = null, int? doc = null, int page = 1)
         {
             var all = db.Reports.Include(r => r.Attachments).ToList();
 
             var rows = all.Where(r => tab == "read" ? r.Status == ReportStatus.Resolved : r.Status != ReportStatus.Resolved);
             if (!string.IsNullOrWhiteSpace(search)) rows = rows.Where(r => Matches(r, search.Trim()));
-            var list = rows.OrderByDescending(r => r.Priority).ThenByDescending(r => r.CreatedAt).ToList();   // high priority first
+            var sorted = rows.OrderByDescending(r => r.Priority).ThenByDescending(r => r.CreatedAt).ToList();   // high priority first
+            var list = OnePage(sorted, page);
 
             // Nothing is chosen → show the first report.
             var selected = all.FirstOrDefault(r => r.Id == open) ?? list.FirstOrDefault();

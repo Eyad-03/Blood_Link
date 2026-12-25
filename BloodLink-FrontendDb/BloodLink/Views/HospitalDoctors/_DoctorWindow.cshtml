@@ -14,7 +14,7 @@
         <h2 id="doctorTitle">@(isNew ? "Add a doctor" : "Edit doctor")</h2>
         <small class="dr-hint">The doctor signs in with this email and password.</small>
       </div>
-      <a class="checkout-close" data-close asp-action="Index" asp-route-search="@Model.Search" aria-label="Close">×</a>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-search="@Model.Search" aria-label="Close">×</a>
     </header>
     <div class="ap-body">
       <div class="ap-decide">

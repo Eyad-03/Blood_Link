@@ -17,13 +17,15 @@ namespace BloodLink.Controllers
         }
 
         // GET: /HospitalDonors?type=A%2B&availability=Available&search=irbid
-        public IActionResult Index(string? type, string? availability, string? search)
+        public IActionResult Index(string? type, string? availability, string? search, int page = 1)
         {
             var all = MyDonors();
+            var found = Filter(all, type, availability, search);
             return View(new HospitalDonorsViewModel
             {
                 Total = all.Count,
-                Rows = Filter(all, type, availability, search),
+                Available = found.Count(d => d.Available),
+                Rows = OnePage(found, page),
                 Type = type,
                 Availability = availability,
                 Search = search

@@ -6,7 +6,7 @@
 }
 <dialog class="drawer" data-open aria-labelledby="drawerTitle">
   <form method="post">
-    <a class="drawer-close" data-close asp-action="Index" asp-route-role="@Model.Role" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <a class="drawer-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-role="@Model.Role" asp-route-search="@Model.Search" aria-label="Close">×</a>
     <div class="drawer-body">
       <header class="drawer-head">
         <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>

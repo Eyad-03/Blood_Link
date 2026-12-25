@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using BloodLink.Data;
 using BloodLink.Models.Entities;
+using BloodLink.Models.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -70,6 +71,36 @@ namespace BloodLink.Controllers
             var filters = QueryHelpers.ParseQuery(page.Query);
             foreach (string word in new[] { "open", "doc", "answer", "help", "chat" }) filters.Remove(word);
             return Redirect(QueryHelpers.AddQueryString(page.AbsolutePath, filters));
+        }
+
+        // ---------------- The pages of a table ----------------
+
+        protected const int RowsPerPage = 8;
+
+        // Returns only the rows of one page (8 rows), and saves the numbers for Views/Shared/_Pager.cshtml.
+        // The view writes <partial name="_Pager" /> under the table.
+        protected List<T> OnePage<T>(List<T> rows, int page)
+        {
+            // The number must be between 1 and the last page.
+            int totalPages = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)RowsPerPage));
+            page = Math.Clamp(page, 1, totalPages);
+
+            int skip = (page - 1) * RowsPerPage;
+            var onePage = rows.Skip(skip).Take(RowsPerPage).ToList();
+
+            ViewBag.Pager = new PagerViewModel
+            {
+                // After a form with an error the address is the one of the form, so use the page "Index".
+                Address = HttpMethods.IsGet(Request.Method) ? Request.Path.ToString() : Url.Action("Index")!,
+                Page = page,
+                TotalPages = totalPages,
+                TotalRows = rows.Count,
+                From = skip + 1,
+                To = skip + onePage.Count
+            };
+            // The links that open or close a window use it, so the user stays on the same page.
+            ViewBag.Page = page > 1 ? page : (int?)null;
+            return onePage;
         }
 
         // Creates the cookie. From now on the user is signed in.

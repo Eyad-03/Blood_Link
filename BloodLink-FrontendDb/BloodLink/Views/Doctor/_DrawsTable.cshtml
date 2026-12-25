@@ -1,5 +1,9 @@
 @* The table of the finished donors ("Finished today" and "My history"). *@
 @model List<BloodDraw>
+@{
+    // "View" opens the window on "My donors". Keep the page number only when we are already there.
+    int? tablePage = (string?)ViewData["Section"] == "donors" ? ViewBag.Page : null;
+}
 <div class="table-wrap"><table>
   <thead><tr><th>DONOR</th><th>BLOOD</th><th>TYPE</th><th>FINISHED</th><th>UNITS</th><th>RESULT</th><th>ACTION</th></tr></thead>
   <tbody>
@@ -12,7 +16,7 @@
         <td>@Format.Friendly(d.FinishedAt!.Value)</td>
         <td>@(d.Units == null ? "—" : Format.Units(d.Units.Value))</td>
         <td><partial name="_DrawPill" model="d.Status" /></td>
-        <td><a class="record-action print" asp-action="Index" asp-route-open="@d.Id">View</a></td>
+        <td><a class="record-action print" asp-action="Index" asp-route-page="@tablePage" asp-route-open="@d.Id">View</a></td>
       </tr>
     }
     @if (Model.Count == 0)

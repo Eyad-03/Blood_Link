@@ -35,7 +35,7 @@
     <div class="panel inbox-list">
       @foreach (var item in Model.Rows)
       {
-        <a class="report-item @(item.Id == r?.Id ? "active" : "")" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@item.Id">
+        <a class="report-item @(item.Id == r?.Id ? "active" : "")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@item.Id">
           <span class="r-ic @item.Priority.ToString().ToLower()"><partial name="_Icon" model="IconOf(item)" /></span>
           <div>
             <div class="r-top"><b translate="no">@item.Title</b><time>@Format.Ago(item.CreatedAt)</time></div>
@@ -52,6 +52,7 @@
       {
         <div class="list-empty">No reports in this view.</div>
       }
+      <partial name="_Pager" />
     </div>
 
     <!-- The open report -->
@@ -81,7 +82,7 @@
           <div class="rd-attach">
             @foreach (var file in r.Attachments)
             {
-              <a asp-action="Index" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-doc="@file.Id" translate="no">📎 @System.IO.Path.GetFileName(file.FilePath)</a>
+              <a asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-doc="@file.Id" translate="no">📎 @System.IO.Path.GetFileName(file.FilePath)</a>
             }
           </div>
         }
@@ -103,7 +104,7 @@
 @section Windows {
   @if (Model.Document != null)
   {
-    string back = Url.Action("Index", new { tab = Model.Tab, search = Model.Search, open = r!.Id })!;
+    string back = Url.Action("Index", new { tab = Model.Tab, search = Model.Search, page = ViewBag.Page, open = r!.Id })!;
     <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
   }
 }

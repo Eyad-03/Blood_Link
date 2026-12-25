@@ -139,7 +139,7 @@
               <form class="record-actions" method="post">
                 @if (status == "Unpaid")
                 {
-                  <a class="record-action print" asp-action="Index" asp-route-pay="@a.Id">Pay now</a>
+                  <a class="record-action print" asp-action="Index" asp-route-status="@Model.Status" asp-route-page="@ViewBag.Page" asp-route-pay="@a.Id">Pay now</a>
                   <button class="record-action stop" asp-action="Delete" asp-route-id="@a.Id" data-question="Delete this unpaid ad?" onclick="return confirm(this.dataset.question)">Delete</button>
                 }
                 else
@@ -160,6 +160,7 @@
         }
       </tbody>
     </table></div>
+    <partial name="_Pager" />
   </section>
 </section>
 
@@ -176,7 +177,7 @@
         ItemInfo = $"{ad.Plan} plan · {days} days · live from {Format.Day(ad.StartDate)}",
         Total = ad.TotalPaid.ToString("0.00") + " JOD",
         PayUrl = "/api/payments/ad/" + ad.Id,
-        CloseUrl = "/HospitalAds",
+        CloseUrl = Url.Action("Index", new { status = Model.Status, page = ViewBag.Page })!,
         Terms = "I confirm this ad is accurate and agree that the posting fee is non-refundable once the ad is live.",
         TermsError = "Please confirm the ad details and fee terms.",
         SuccessTitle = "Your ad is booked",

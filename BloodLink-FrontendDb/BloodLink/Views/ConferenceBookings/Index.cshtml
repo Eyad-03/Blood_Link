@@ -23,7 +23,7 @@
   }
   @if (Model.Document != null)
   {
-    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, open = Model.Selected!.Id })!;
+    string back = Url.Action("Index", new { status = Model.Status, search = Model.Search, page = ViewBag.Page, open = Model.Selected!.Id })!;
     <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
   }
 }

@@ -9,10 +9,11 @@ namespace BloodLink.Controllers
     {
         public ConferenceHallsController(BloodLinkDbContext db) : base(db) { }
 
-        // GET: /ConferenceHalls
-        public IActionResult Index()
+        // GET: /ConferenceHalls?page=2
+        public IActionResult Index(int page = 1)
         {
-            return View(db.Halls.Include(h => h.Bookings).OrderBy(h => h.Id).ToList());
+            var halls = db.Halls.Include(h => h.Bookings).OrderBy(h => h.Id).ToList();
+            return View(OnePage(halls, page));
         }
     }
 }

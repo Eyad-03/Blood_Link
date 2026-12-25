@@ -44,7 +44,7 @@
           <td>@b.Attendees</td>
           <td><b>@b.Price.ToString("#,0.##")</b> JOD</td>
           <td><partial name="_BookingPill" model="b.Status" /></td>
-          <td><a class="record-action @(review ? "verify" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@b.Id">@(review ? "Review" : "View")</a></td>
+          <td><a class="record-action @(review ? "verify" : "print")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@b.Id">@(review ? "Review" : "View")</a></td>
         </tr>
       }
       @if (Model.Rows.Count == 0)
@@ -53,4 +53,5 @@
       }
     </tbody>
   </table></div>
+  <partial name="_Pager" />
 </section>

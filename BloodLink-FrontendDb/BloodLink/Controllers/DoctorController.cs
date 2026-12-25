@@ -48,7 +48,7 @@ namespace BloodLink.Controllers
 
         // GET: /Doctor?open=5&answer=finish
         // open = the donor in the window,   answer = "finish" (units and note) or "fail" (the reason)
-        public IActionResult Index(int? open = null, string? answer = null)
+        public IActionResult Index(int? open = null, string? answer = null, int page = 1)
         {
             var mine = MyDraws();
             var today = DateOnly.FromDateTime(DateTime.Now);
@@ -61,7 +61,7 @@ namespace BloodLink.Controllers
                 // Urgent donors come first, then who was assigned first.
                 Waiting = mine.Where(d => d.IsActive && d.Status == DrawStatus.Assigned)
                     .OrderByDescending(d => d.Priority).ThenBy(d => d.AssignedAt).ToList(),
-                Finished = done.Where(d => DrawRules.DayOf(d) == today).ToList(),
+                Finished = OnePage(done.Where(d => DrawRules.DayOf(d) == today).ToList(), page),
                 DrawnToday = drawn.Count(d => DrawRules.DayOf(d) == today),
                 DrawnThisMonth = drawn.Count(d => DrawRules.DayOf(d).Year == today.Year && DrawRules.DayOf(d).Month == today.Month),
                 Selected = mine.FirstOrDefault(d => d.Id == open),
@@ -153,18 +153,13 @@ namespace BloodLink.Controllers
         public IActionResult History(int page = 1)
         {
             var done = MyDraws().Where(d => d.FinishedAt != null).OrderByDescending(d => d.FinishedAt).ToList();
-            int size = DoctorHistoryViewModel.PageSize;
-            int totalPages = Math.Max(1, (int)Math.Ceiling(done.Count / (double)size));
-            page = Math.Clamp(page, 1, totalPages);
 
             return View(new DoctorHistoryViewModel
             {
-                Rows = done.Skip((page - 1) * size).Take(size).ToList(),
+                Rows = OnePage(done, page),
                 Total = done.Count,
                 Drawn = done.Count(d => d.Status == DrawStatus.Drawn),
-                Units = done.Where(d => d.Status == DrawStatus.Drawn).Sum(d => d.Units ?? 0),
-                Page = page,
-                TotalPages = totalPages
+                Units = done.Where(d => d.Status == DrawStatus.Drawn).Sum(d => d.Units ?? 0)
             });
         }
 

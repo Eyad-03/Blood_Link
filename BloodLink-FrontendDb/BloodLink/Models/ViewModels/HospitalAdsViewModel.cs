@@ -8,7 +8,7 @@ namespace BloodLink.Models.ViewModels
     {
         public string HospitalName { get; set; } = "";
         public List<Advertisement> All { get; set; } = new();    // for the numbers
-        public List<Advertisement> Rows { get; set; } = new();   // after the status filter
+        public List<Advertisement> Rows { get; set; } = new();   // after the status filter, only this page
         public string? Status { get; set; }
         public NewAdViewModel NewAd { get; set; } = new();
         public Advertisement? PayAd { get; set; }                // the ad in the payment window

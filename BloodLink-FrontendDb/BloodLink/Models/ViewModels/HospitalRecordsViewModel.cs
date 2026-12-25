@@ -6,17 +6,12 @@ namespace BloodLink.Models.ViewModels
     // Everything the page Views/HospitalRecords/Index.cshtml needs.
     public class HospitalRecordsViewModel
     {
-        public const int PageSize = 8;   // records per page
-
         public List<DonationRecord> All { get; set; } = new();    // for the numbers
         public List<DonationRecord> Found { get; set; } = new();  // after the search (for the numbers on the tabs)
         public List<DonationRecord> Rows { get; set; } = new();   // the chosen tab and page
         public string Status { get; set; } = "Verified";          // the tab: Verified, Pending or All
         public string? Search { get; set; }
 
-        public int Page { get; set; } = 1;
-        public int TotalPages { get; set; } = 1;
-        public int TotalRows { get; set; }                        // in the chosen tab, on all the pages
         public NewRecordViewModel NewRecord { get; set; } = new();
     }
 

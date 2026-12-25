@@ -27,7 +27,7 @@
             <td>@v.Capacity people</td>
             <td><b>@v.Price.ToString("#,0.##")</b> JOD</td>
             <td><partial name="_VenuePill" model="v.Status" /></td>
-            <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@v.Id">@(pending ? "Review" : "View")</a></td>
+            <td><a class="record-action @(pending ? "verify" : "print")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-search="@Model.Search" asp-route-open="@v.Id">@(pending ? "Review" : "View")</a></td>
           </tr>
         }
         @if (Model.Rows.Count == 0)
@@ -36,6 +36,7 @@
         }
       </tbody>
     </table></div>
+    <partial name="_Pager" />
   </section>
 </section>
 
@@ -46,7 +47,7 @@
   }
   @if (Model.Document != null)
   {
-    string back = Url.Action("Index", new { search = Model.Search, open = Model.Selected!.Id })!;
+    string back = Url.Action("Index", new { search = Model.Search, page = ViewBag.Page, open = Model.Selected!.Id })!;
     <partial name="_DocumentWindow" model="Model.Document" view-data='new ViewDataDictionary(ViewData) { ["Back"] = back }' />
   }
 }

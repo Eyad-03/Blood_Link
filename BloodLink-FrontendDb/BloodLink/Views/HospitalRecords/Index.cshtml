@@ -31,7 +31,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">REGISTER</span><h2>Donation records <span class="small-count">@Model.TotalRows</span></h2><p>Verify pending transfers, then print a record for hospital documentation or audit.</p></div>
+      <div><span class="section-kicker">REGISTER</span><h2>Donation records <span class="small-count">@ViewBag.Pager.TotalRows</span></h2><p>Verify pending transfers, then print a record for hospital documentation or audit.</p></div>
       <form asp-action="Index" method="get"><input type="hidden" name="status" value="@Model.Status"><input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, recipient or ID…" aria-label="Search"></form>
     </div>
     <div class="ap-filters"><div class="ap-tabs" role="group" aria-label="Filter records">
@@ -74,28 +74,6 @@
         }
       </tbody>
     </table></div>
-    @if (Model.TotalPages > 1)
-    {
-      int from = (Model.Page - 1) * HospitalRecordsViewModel.PageSize + 1;
-      <div class="table-pages">
-        <span>Showing @from–@(from + Model.Rows.Count - 1) of @Model.TotalRows</span>
-        <nav aria-label="Records pages">
-          <a class="@(Model.Page == 1 ? "off" : "")" aria-label="Previous page" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">‹</a>
-          @for (int p = 1; p <= Model.TotalPages; p++)
-          {
-            // the first page, the last page and the pages around the open one. "…" for the others.
-            if (p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 1)
-            {
-              <a class="@(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
-            }
-            else if (Math.Abs(p - Model.Page) == 2)
-            {
-              <span>…</span>
-            }
-          }
-          <a class="@(Model.Page == Model.TotalPages ? "off" : "")" aria-label="Next page" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">›</a>
-        </nav>
-      </div>
-    }
+    <partial name="_Pager" />
   </section>
 </section>

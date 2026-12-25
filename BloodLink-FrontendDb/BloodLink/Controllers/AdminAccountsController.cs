@@ -21,7 +21,7 @@ namespace BloodLink.Controllers
         // GET: /AdminAccounts?status=Pending&search=zarqa&open=5&doc=13
         // status = Pending | Active | Rejected | all
         // open   = the account in the window,   doc = the document that is open over the window
-        public IActionResult Index(string status = "Pending", string? search = null, int? open = null, int? doc = null)
+        public IActionResult Index(string status = "Pending", string? search = null, int? open = null, int? doc = null, int page = 1)
         {
             var all = db.Organizations.Include(o => o.Documents).ToList();
 
@@ -38,7 +38,7 @@ namespace BloodLink.Controllers
             return View(new AdminAccountsViewModel
             {
                 All = all,
-                Rows = waiting.Concat(others).ToList(),
+                Rows = OnePage(waiting.Concat(others).ToList(), page),
                 Status = status,
                 Search = search,
                 Selected = selected,

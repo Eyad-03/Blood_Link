@@ -27,7 +27,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">BOOKING REQUESTS</span><h2>Appointments <span class="small-count">@Model.Rows.Count</span></h2><p>Open a request to see the donor's answers, then approve a time. When the donor arrives, assign a doctor.</p></div>
+      <div><span class="section-kicker">BOOKING REQUESTS</span><h2>Appointments <span class="small-count">@ViewBag.Pager.TotalRows</span></h2><p>Open a request to see the donor's answers, then approve a time. When the donor arrives, assign a doctor.</p></div>
       <form asp-action="Index" method="get">
         <input type="hidden" name="status" value="@Model.Status">
         <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, phone or ID…" aria-label="Search">
@@ -97,7 +97,7 @@
               }
             </td>
             <td><div class="record-actions">
-              <a class="record-action @(ready ? "go" : waiting || needsDoctor ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">@(waiting ? "Review" : ready ? "Complete" : needsDoctor ? "Assign" : confirmed ? "Manage" : "View")</a>
+              <a class="record-action @(ready ? "go" : waiting || needsDoctor ? "review" : "print")" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">@(waiting ? "Review" : ready ? "Complete" : needsDoctor ? "Assign" : confirmed ? "Manage" : "View")</a>
             </div></td>
           </tr>
         }
@@ -107,6 +107,7 @@
         }
       </tbody>
     </table></div>
+    <partial name="_Pager" />
   </section>
 </section>
 

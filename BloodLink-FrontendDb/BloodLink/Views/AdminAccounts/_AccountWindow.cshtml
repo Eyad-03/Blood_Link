@@ -10,7 +10,7 @@
 }
 <dialog class="drawer" data-open aria-labelledby="drawerTitle">
   <form method="post">
-    <a class="drawer-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <a class="drawer-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
     <div class="drawer-body">
       <header class="drawer-head">
         <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
@@ -51,7 +51,7 @@
               </div>
               @if (uploaded)
               {
-                <a class="record-action print" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id" asp-route-doc="@d.Id">Open</a>
+                <a class="record-action print" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@o.Id" asp-route-doc="@d.Id">Open</a>
               }
               @if (uploaded && pending)
               {

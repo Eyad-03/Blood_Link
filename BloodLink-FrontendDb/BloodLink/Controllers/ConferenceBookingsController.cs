@@ -25,10 +25,12 @@ namespace BloodLink.Controllers
 
         // GET: /ConferenceBookings?status=Paid&search=zaha&open=4&doc=10
         // open = the booking in the window,   doc = the document that is open over the window
-        public IActionResult Index(HallBookingStatus? status, string? search, int? open, int? doc)
+        public IActionResult Index(HallBookingStatus? status, string? search, int? open, int? doc, int page = 1)
         {
             // The bookings that wait for the supervisor come first.
-            return View(BookingList.Load(db, env, status, search, open, doc, HallBookingStatus.PendingApproval, HallBookingStatus.Paid));
+            var model = BookingList.Load(db, env, status, search, open, doc, HallBookingStatus.PendingApproval, HallBookingStatus.Paid);
+            model.Rows = OnePage(model.Rows, page);
+            return View(model);
         }
 
         // The window has one form with several buttons. Every button sends the form to one of these actions.

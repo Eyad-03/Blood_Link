@@ -4,7 +4,7 @@
     ViewData["Title"] = "Donor directory";
     ViewData["Section"] = "donors";
 
-    int available = Model.Rows.Count(d => d.Available);
+    int available = Model.Available;   // on all the pages
     string need = string.IsNullOrEmpty(Model.Type) ? "" : $" for {Model.Type}";
     string question = $"Send a blood donation request{need} to {available} available {(available == 1 ? "donor" : "donors")}?";
 }
@@ -41,10 +41,10 @@
           <option value="Resting" selected="@(Model.Availability == "Resting")">Not active</option>
         </select>
       </label>
-      <div class="donor-results-count"><b>@Model.Rows.Count</b><span>donors shown</span></div>
+      <div class="donor-results-count"><b>@ViewBag.Pager.TotalRows</b><span>donors found</span></div>
       <button class="primary-button" form="emailForm" disabled="@(available == 0)" data-question="@question" onclick="return confirm(this.dataset.question)">✉ Send to All Email</button>
     </div>
-    <p class="demo-note">Donors who gave blood at your hospital (from your verified donation records). "Send to All Email" emails every donor shown who is available — each donor gets their own email. Choose a blood type above to say which blood you need.</p>
+    <p class="demo-note">Donors who gave blood at your hospital (from your verified donation records). "Send to All Email" emails every donor in the list (all the pages) who is available — each donor gets their own email. Choose a blood type above to say which blood you need.</p>
   </div>
 
   <div class="panel table-panel donor-directory-panel"><div class="table-wrap"><table>
@@ -74,5 +74,7 @@
         <tr><td colspan="7" class="empty-records">@(Model.Total > 0 ? "No donors match your filters." : "No donors yet. Donors appear here after you save a donation record with their email.")</td></tr>
       }
     </tbody>
-  </table></div></div>
+  </table></div>
+    <partial name="_Pager" />
+  </div>
 </section>

@@ -15,7 +15,7 @@
     };
 
     // Closing a window goes back to the same filters.
-    string back = Url.Action("Index", new { status = Model.Status, sort = Model.Sort, search = Model.Search })!;
+    string back = Url.Action("Index", new { status = Model.Status, sort = Model.Sort, search = Model.Search, page = ViewBag.Page })!;
 }
 <section class="page-section" id="hall-bookings">
   <div class="subpage-heading">
@@ -50,7 +50,7 @@
   <div class="hb-layout">
     <section class="panel table-panel hb-table-panel">
       <div class="panel-heading">
-        <div><span class="section-kicker">REQUEST HISTORY</span><h2>Booking requests <span class="small-count">@Model.Rows.Count</span></h2><p>Search, filter and open a request. Approved bookings can be paid right here.</p></div>
+        <div><span class="section-kicker">REQUEST HISTORY</span><h2>Booking requests <span class="small-count">@ViewBag.Pager.TotalRows</span></h2><p>Search, filter and open a request. Approved bookings can be paid right here.</p></div>
         <form asp-action="Index" method="get" id="filters">
           <input type="hidden" name="status" value="@Model.Status">
           <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search hall, organization or ID…" aria-label="Search">
@@ -84,9 +84,9 @@
               <td><div class="record-actions">
                 @if (payable)
                 {
-                  <a class="record-action hb-pay-action" asp-action="Index" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-pay="@b.Id">Pay now</a>
+                  <a class="record-action hb-pay-action" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-pay="@b.Id">Pay now</a>
                 }
-                <a class="record-action" asp-action="Index" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-open="@b.Id">Details</a>
+                <a class="record-action" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-open="@b.Id">Details</a>
               </div></td>
             </tr>
           }
@@ -96,6 +96,7 @@
           }
         </tbody>
       </table></div>
+      <partial name="_Pager" />
     </section>
 
     <aside class="hb-side">

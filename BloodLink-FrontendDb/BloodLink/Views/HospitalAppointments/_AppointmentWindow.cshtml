@@ -80,7 +80,7 @@
           }
         </div>
       </div>
-      <a class="checkout-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
     </header>
 
     <div class="ap-body">
@@ -167,19 +167,19 @@
     <footer class="ap-dialog-actions">
       @if (declining || cancelling)
       {
-        <a class="secondary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">← Back</a>
+        <a class="secondary-button" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">← Back</a>
         <button class="primary-button ap-danger-fill" asp-action="@(declining ? "Decline" : "Cancel")" asp-route-id="@a.Id">@(declining ? "Confirm decline" : "Confirm cancellation")</button>
       }
       else if (pending)
       {
-        <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="decline">Decline…</a>
+        <a class="secondary-button danger" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="decline">Decline…</a>
         <button class="primary-button" asp-action="Approve" asp-route-id="@a.Id">Approve &amp; notify donor <span>→</span></button>
       }
       else if (approved)
       {
         @if (!DrawRules.HasStarted(draw))
         {
-          <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
+          <a class="secondary-button danger" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
         }
         <div class="ap-foot-right">
           @if (canChangeTime)

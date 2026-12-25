@@ -26,7 +26,7 @@ namespace BloodLink.Controllers
 
         // GET: /HallBookings?status=Approved&sort=newest&search=zaha&open=5&pay=5
         // open = the booking in the details window, pay = the booking in the payment window
-        public IActionResult Index(string status = "All", string sort = "newest", string? search = null, int? open = null, int? pay = null)
+        public IActionResult Index(string status = "All", string sort = "newest", string? search = null, int? open = null, int? pay = null, int page = 1)
         {
             var all = db.HallBookings
                 .Include(b => b.Hall).Include(b => b.Documents)
@@ -45,7 +45,7 @@ namespace BloodLink.Controllers
             return View(new HallBookingsViewModel
             {
                 All = all,
-                Rows = rows,
+                Rows = OnePage(rows, page),
                 Status = status,
                 Sort = sort,
                 Search = search,

@@ -14,7 +14,7 @@ namespace BloodLink.Controllers
 
         // GET: /AdminUsers?role=donor&search=lina&open=5
         // role = all | donor | hospital | center | suspended,   open = the user in the window
-        public IActionResult Index(string role = "all", string? search = null, int? open = null)
+        public IActionResult Index(string role = "all", string? search = null, int? open = null, int page = 1)
         {
             var all = AllUsers();
             var rows = all.Where(u => IsInTab(u, role));
@@ -23,7 +23,7 @@ namespace BloodLink.Controllers
             var model = new AdminUsersViewModel
             {
                 All = all,
-                Rows = rows.OrderByDescending(u => u.JoinedAt).ToList(),
+                Rows = OnePage(rows.OrderByDescending(u => u.JoinedAt).ToList(), page),
                 Role = role,
                 Search = search
             };

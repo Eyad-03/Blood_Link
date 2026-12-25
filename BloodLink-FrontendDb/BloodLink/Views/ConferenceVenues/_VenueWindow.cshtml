@@ -12,7 +12,7 @@
 }
 <dialog class="drawer" data-open aria-labelledby="drawerTitle">
   <form method="post">
-    <a class="drawer-close" data-close asp-action="Index" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    <a class="drawer-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-search="@Model.Search" aria-label="Close">×</a>
     <div class="drawer-body">
       <header class="drawer-head">
         <svg class="hero-ecg ecg" data-cycles="4" viewBox="0 0 600 60" preserveAspectRatio="none"><path class="ecg-base"/><path class="ecg-trace"/></svg>
@@ -67,7 +67,7 @@
             <div class="doc-row">
               <span class="doc-ic"><partial name="_Icon" model='"doc"' /></span>
               <div><b>@d.Label</b><small translate="no">@System.IO.Path.GetFileName(d.FilePath)</small></div>
-              <a class="record-action print" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@v.Id" asp-route-doc="@d.Id">Open</a>
+              <a class="record-action print" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-search="@Model.Search" asp-route-open="@v.Id" asp-route-doc="@d.Id">Open</a>
             </div>
           }
           @if (v.Documents.Count == 0)

@@ -33,9 +33,9 @@ namespace BloodLink.Controllers
         }
 
         // GET: /Conference/Schedule
-        public IActionResult Schedule()
+        public IActionResult Schedule(int page = 1)
         {
-            return View(BookingList.Upcoming(db));
+            return View(OnePage(BookingList.Upcoming(db), page));
         }
     }
 }

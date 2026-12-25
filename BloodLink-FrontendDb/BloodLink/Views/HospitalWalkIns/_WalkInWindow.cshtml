@@ -41,7 +41,7 @@
           }
         </div>
       </div>
-      <a class="checkout-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
     </header>
 
     <div class="ap-body">
@@ -95,14 +95,14 @@
     <footer class="ap-dialog-actions">
       @if (missed)
       {
-        <a class="secondary-button" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">← Back</a>
+        <a class="secondary-button" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">← Back</a>
         <button class="primary-button ap-danger-fill" asp-action="Missed" asp-route-id="@r.Id">@(failed ? "Yes, close the request" : "Yes, the donor didn't come")</button>
       }
       else if (waiting)
       {
         @if (!DrawRules.HasStarted(draw))
         {
-          <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-answer="missed">@(failed ? "Close the request…" : "Didn't come…")</a>
+          <a class="secondary-button danger" asp-action="Index" asp-route-page="@ViewBag.Page" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id" asp-route-answer="missed">@(failed ? "Close the request…" : "Didn't come…")</a>
         }
         <!-- Works only after the doctor finished. The controller checks it too. -->
         <button class="@(ready ? "primary-button go" : "secondary-button ap-complete")" disabled="@(!ready)" asp-action="Confirm" asp-route-id="@r.Id">✓ Confirm donation</button>

@@ -30,7 +30,7 @@ namespace BloodLink.Models.ViewModels
     public class HospitalDoctorsViewModel
     {
         public List<DoctorRow> All { get; set; } = new();    // for the numbers
-        public List<DoctorRow> Rows { get; set; } = new();   // after the search
+        public List<DoctorRow> Rows { get; set; } = new();   // after the search, only this page
         public string? Search { get; set; }
         public DoctorForm? Form { get; set; }                // not null = the "Add / Edit doctor" window is open
     }
@@ -96,14 +96,10 @@ namespace BloodLink.Models.ViewModels
     // Everything the page Views/Doctor/History.cshtml needs.
     public class DoctorHistoryViewModel
     {
-        public const int PageSize = 8;
-
         public List<BloodDraw> Rows { get; set; } = new();   // only this page
         public int Total { get; set; }
         public int Drawn { get; set; }
         public int Units { get; set; }
-        public int Page { get; set; } = 1;
-        public int TotalPages { get; set; } = 1;
     }
 
     // "My account" of the doctor: the name, the phone, and a new password.

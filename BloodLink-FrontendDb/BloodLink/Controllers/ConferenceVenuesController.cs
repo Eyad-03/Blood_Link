@@ -25,7 +25,7 @@ namespace BloodLink.Controllers
 
         // GET: /ConferenceVenues?search=amman&open=3&doc=7
         // open = the request in the window,   doc = the document that is open over the window
-        public IActionResult Index(string? search, int? open, int? doc)
+        public IActionResult Index(string? search, int? open, int? doc, int page = 1)
         {
             var all = db.VenueRequests.Include(v => v.Documents).ToList();
             var rows = all.Where(v => string.IsNullOrWhiteSpace(search) || Matches(v, search.Trim()));
@@ -35,7 +35,7 @@ namespace BloodLink.Controllers
 
             return View(new ConferenceVenuesViewModel
             {
-                Rows = rows.OrderByDescending(v => v.Status == VenueRequestStatus.Pending).ThenByDescending(v => v.CreatedAt).ToList(),
+                Rows = OnePage(rows.OrderByDescending(v => v.Status == VenueRequestStatus.Pending).ThenByDescending(v => v.CreatedAt).ToList(), page),
                 Search = search,
                 Selected = selected,
                 HallSharePercent = StripeApi.HallSharePercent(config),
