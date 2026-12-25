@@ -73,7 +73,7 @@
           </div>
           @if (!sent)
           {
-            <p class="hint">@(string.IsNullOrEmpty(b.Hall.StripeAccountId) ? "The hall is not connected to Stripe yet — connect it in Halls first." : "The transfer to the hall failed.")</p>
+            <p class="hint">@(string.IsNullOrEmpty(b.Hall.StripeAccountId) ? "The hall is not connected to Stripe yet. It will be connected when you send its share." : "The transfer to the hall failed.")</p>
             <button class="record-action verify" asp-action="SendHallShare" asp-route-id="@b.Id">Send @hallPercent% to the hall</button>
           }
         </section>

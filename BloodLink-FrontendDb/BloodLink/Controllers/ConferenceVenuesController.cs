@@ -93,7 +93,7 @@ namespace BloodLink.Controllers
             db.SaveChanges();
 
             // ---- 3. Give the hall a Stripe account, so its part of every booking is sent to it ----
-            // If Stripe says no, the hall is still listed. The supervisor can try again from the page "Halls".
+            // If Stripe says no, the hall is still listed. It is connected later, when the supervisor sends its first share.
             var (accountId, error) = await StripeApi.CreateHallAccount(httpFactory, config, hall,
                 request.ContactName, request.Email, HttpContext.Connection.RemoteIpAddress?.ToString());
             hall.StripeAccountId = accountId;
@@ -101,7 +101,7 @@ namespace BloodLink.Controllers
 
             ShowSuccess(accountId != null
                 ? $"{hall.Name} is now listed and connected to Stripe."
-                : $"{hall.Name} is listed, but it is not connected to Stripe yet ({error}). Use “Connect to Stripe” in Halls.");
+                : $"{hall.Name} is listed, but it is not connected to Stripe yet ({error}). It will be connected when you send its first share.");
             return GoBack("/ConferenceVenues?open=" + id);
         }
 

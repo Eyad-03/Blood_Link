@@ -96,6 +96,20 @@ namespace BloodLink.Controllers
             if (booking.Status != HallBookingStatus.Paid && booking.Status != HallBookingStatus.Completed)
                 return Back(id, "Only paid bookings can be sent to the hall.");
 
+            // The hall has no Stripe account yet → create it first, so it can receive the money.
+            if (string.IsNullOrEmpty(booking.Hall.StripeAccountId) && !string.IsNullOrEmpty(booking.PaymentIntentId))
+            {
+                // The contact person of the hall (the first halls of the site have none)
+                var request = db.VenueRequests.FirstOrDefault(v => v.HallId == booking.HallId);
+                var (accountId, problem) = await StripeApi.CreateHallAccount(httpFactory, config, booking.Hall,
+                    request?.ContactName ?? booking.Hall.Name, request?.Email ?? $"hall{booking.HallId}@bloodlink.test",
+                    HttpContext.Connection.RemoteIpAddress?.ToString());
+                if (accountId == null) return Back(id, "Stripe: " + problem);
+
+                booking.Hall.StripeAccountId = accountId;
+                db.SaveChanges();
+            }
+
             string? error = await StripeApi.SendHallShare(httpFactory, config, booking);
             if (error != null) return Back(id, "Stripe: " + error);
 
