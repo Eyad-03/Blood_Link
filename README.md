@@ -34,6 +34,7 @@ BloodLink puts the patient, the donor and the hospital in one place:
 | **Donor** | Answer requests, book a donation visit, turn availability on or off |
 | **Recipient** | Search for donors, send requests, follow their progress and chat |
 | **Hospital** | Manage blood stock, appointments, walk-in donors, donation records and campaigns |
+| **Doctor** | Draw the blood from the donors the hospital assigns, and write the result |
 | **Conference supervisor** | Manage halls, venue requests and hall bookings |
 | **Admin** | Verify hospitals, manage users and read reports |
 
