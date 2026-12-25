@@ -1,0 +1,34 @@
+@* The window "Add a doctor" (Id = 0) and "Edit doctor".
+   data-open = dashboard.js opens the window when the page loads. *@
+@model HospitalDoctorsViewModel
+@{
+    bool isNew = Model.Form!.Id == 0;
+}
+<dialog class="checkout appt-dialog dr-dialog" data-open aria-labelledby="doctorTitle">
+  <form class="checkout-inner" method="post" asp-action="Save" autocomplete="off">
+    <input type="hidden" asp-for="Form!.Id">
+    <header class="ap-head">
+      <div class="ap-avatar" aria-hidden="true">@(isNew ? "+" : Format.Initials(Model.Form.FullName ?? ""))</div>
+      <div class="ap-head-text">
+        <span class="ap-kicker">@(isNew ? "New account" : "Doctor account")</span>
+        <h2 id="doctorTitle">@(isNew ? "Add a doctor" : "Edit doctor")</h2>
+        <small class="dr-hint">The doctor signs in with this email and password.</small>
+      </div>
+      <a class="checkout-close" data-close asp-action="Index" asp-route-search="@Model.Search" aria-label="Close">×</a>
+    </header>
+    <div class="ap-body">
+      <div class="ap-decide">
+        <label class="ap-field wide"><span class="ap-label">Full name</span><input asp-for="Form!.FullName" required maxlength="80" placeholder="e.g. Dr. Rana Khatib"><span class="field-error" asp-validation-for="Form!.FullName"></span></label>
+        <label class="ap-field"><span class="ap-label">Email</span><input asp-for="Form!.Email" type="email" required maxlength="256" placeholder="doctor@hospital.jo"><span class="field-error" asp-validation-for="Form!.Email"></span></label>
+        <label class="ap-field"><span class="ap-label">Phone <small class="field-hint">optional</small></span><input asp-for="Form!.Phone" type="tel" maxlength="30" placeholder="+962 7 9000 0000"><span class="field-error" asp-validation-for="Form!.Phone"></span></label>
+        <label class="ap-field"><span class="ap-label">@(isNew ? "Password" : "New password")</span><input asp-for="Form!.Password" type="password" minlength="8" required="@isNew" autocomplete="new-password"><span class="field-error" asp-validation-for="Form!.Password"></span></label>
+        <label class="ap-field"><span class="ap-label">Repeat the password</span><input asp-for="Form!.ConfirmPassword" type="password" required="@isNew" autocomplete="new-password"><span class="field-error" asp-validation-for="Form!.ConfirmPassword"></span></label>
+        <p class="ap-cap">@(isNew ? "At least 8 characters. Give the email and the password to the doctor." : "Leave the password empty to keep the old one.")</p>
+      </div>
+    </div>
+    <footer class="ap-dialog-actions">
+      <a class="secondary-button" asp-action="Index" asp-route-search="@Model.Search">Cancel</a>
+      <button class="primary-button">@(isNew ? "Create account" : "Save changes")</button>
+    </footer>
+  </form>
+</dialog>

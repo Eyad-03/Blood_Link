@@ -1,0 +1,23 @@
+@* The table of the finished donors ("Finished today" and "My history"). *@
+@model List<BloodDraw>
+<div class="table-wrap"><table>
+  <thead><tr><th>DONOR</th><th>BLOOD</th><th>TYPE</th><th>FINISHED</th><th>UNITS</th><th>RESULT</th><th>ACTION</th></tr></thead>
+  <tbody>
+    @foreach (var d in Model)
+    {
+      <tr>
+        <td><b>@d.DonorName</b></td>
+        <td><span class="blood-type">@Format.Blood(d.BloodType)</span></td>
+        <td>@(d.AppointmentId != null ? "Booked visit" : "Walk-in")</td>
+        <td>@Format.Friendly(d.FinishedAt!.Value)</td>
+        <td>@(d.Units == null ? "—" : Format.Units(d.Units.Value))</td>
+        <td><partial name="_DrawPill" model="d.Status" /></td>
+        <td><a class="record-action print" asp-action="Index" asp-route-open="@d.Id">View</a></td>
+      </tr>
+    }
+    @if (Model.Count == 0)
+    {
+      <tr><td colspan="7" class="empty-records">Nothing here yet.</td></tr>
+    }
+  </tbody>
+</table></div>

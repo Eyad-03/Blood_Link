@@ -8,7 +8,7 @@
   bool accepted = r.Status == BloodRequestStatus.Accepted;
   bool completed = r.Status == BloodRequestStatus.Completed;
   bool cancelled = r.Status == BloodRequestStatus.Cancelled;
-  bool missed = cancelled && r.RespondedAt != null;   // accepted, then the hospital said that the donor didn't come
+  bool missed = cancelled && r.RespondedAt != null;   // accepted, then the hospital closed it (the donor didn't come, or the blood couldn't be drawn)
 
   <a class="dr-scrim show" asp-action="Requests" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort" asp-route-search="@Model.Search" asp-route-page="@Model.Page" aria-label="Close details" tabindex="-1"></a>
   <aside class="dr-drawer" aria-label="Request details">

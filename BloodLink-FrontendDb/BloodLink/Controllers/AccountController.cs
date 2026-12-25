@@ -202,6 +202,7 @@ namespace BloodLink.Controllers
             if (User.IsInRole("Donor")) return RedirectToAction("Requests", "Donor");
             if (User.IsInRole("Recipient")) return RedirectToAction("Search", "Donor");
             if (User.IsInRole("Hospital")) return RedirectToAction("Index", "Hospital");
+            if (User.IsInRole("Doctor")) return RedirectToAction("Index", "Doctor");
             if (User.IsInRole("ConferenceSupervisor")) return RedirectToAction("Index", "Conference");
             return RedirectToAction("Index", "Admin");
         }

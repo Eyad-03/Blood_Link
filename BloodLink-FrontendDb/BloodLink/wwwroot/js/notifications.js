@@ -6,6 +6,7 @@
        and we add the bell next to the profile menu.
      - Hospital dashboard: the bell is already in _HospitalLayout.cshtml
      - Conference dashboard: the bell is already in _ConferenceLayout.cshtml
+     - Doctor pages: the bell is already in _DoctorLayout.cshtml
 
    One notification (item) looks like this:
      {
@@ -176,10 +177,10 @@
   // =====================================================================
   const user = window.currentUser;
 
-  // The dashboards: HospitalNotificationsController / ConferenceNotificationsController make the list.
+  // The dashboards: HospitalNotificationsController / ConferenceNotificationsController / DoctorController make the list.
   const dashboardBell = document.getElementById("notificationButton");
-  if (dashboardBell && (user?.role === "Hospital" || user?.role === "ConferenceSupervisor")) {
-    const address = user.role === "Hospital" ? "/HospitalNotifications" : "/ConferenceNotifications";
+  if (dashboardBell && ["Hospital", "ConferenceSupervisor", "Doctor"].includes(user?.role)) {
+    const address = { Hospital: "/HospitalNotifications", ConferenceSupervisor: "/ConferenceNotifications", Doctor: "/Doctor/Notifications" }[user.role];
     attach(dashboardBell, async () => (await fetch(address)).json());
     return;
   }

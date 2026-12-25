@@ -14,6 +14,8 @@
 |-----------|-----------------------|-----------------|
 | Admin     | admin@bloodlink.jo    | Admin@123       |
 | Hospital  | hospital@alhayat.jo   | Hospital@123    |
+| Doctor (Al Hayat) | rana@alhayat.jo (و majd@alhayat.jo) | Doctor@123 |
+| Doctor (Jerash Family) | sami@jerashfamily.jo | Doctor@123 |
 | Conference supervisor | conference@bloodlink.jo | Conference@123 |
 | Recipient | ahmad@example.com     | Recipient@123   |
 | Donor     | lina@example.com (و omar@, zaid@, noor@ … @example.com) | Donor@123 |
@@ -35,6 +37,8 @@ BloodLink/
     HospitalAppointmentsController, HospitalDonorsController,
     HospitalRequestsController, HospitalAdsController, HallBookingsController,
     HospitalWalkInsController (متبرعون بدون موعد)
+    HospitalDoctorsController (المستشفى بينشئ حسابات الدكاترة)
+    DoctorController     ← صفحات الدكتور اللي بيسحب الدم (متبرعيّ، سجلي، حسابي)
     OnboardingController ← توثيق المستشفى الجديد (قبل موافقة الأدمن)
     HospitalBaseController ← الأب لكل صفحات المستشفى (MyOrgId + أرقام القائمة الجانبية)
     AdminController, AdminUsersController,                   ← لوحة الأدمن
@@ -51,7 +55,7 @@ BloodLink/
     HospitalNotificationsController, PaymentsController,       للجافاسكربت
     ConferenceNotificationsController, AssistantController
   Data/              BloodLinkDbContext + Migrations + بيانات تجريبية
-  Helpers/           Format, DonationRules, HospitalExchange, BookingList, AdRules, EventLook, EmailSender, UploadStorage
+  Helpers/           Format, DonationRules, DrawRules, HospitalExchange, BookingList, AdRules, EventLook, EmailSender, UploadStorage
   wwwroot/           css + js + images
   Program.cs
 Database/BloodLink.sql   سكربت SQL كامل لإنشاء الداتابيس (اختياري)
@@ -69,6 +73,14 @@ controllers الصفحات بترجّع `View()`، و controllers البيانا
 5. المتصفح بيبعث الـ Cookie لحاله مع كل طلب، فـ `[Authorize]` و `[Authorize(Roles = "Admin")]` بيشتغلوا.
 6. الإعدادات في `Program.cs` (`AddCookie`): صفحة الدخول، ومدة الـ Cookie (7 أيام).
 
+## رحلة سحب الدم (المستشفى ← الدكتور ← المستشفى)
+
+1. المتبرع بيوصل، والمستشفى بيفتح الموعد (أو المتبرع بدون موعد) وبيعمل **Assign** لدكتور.
+2. الدكتور بيضغط **Start**، وبعدها **Finish** (كم وحدة: 1 أو 2) أو **Couldn't draw** مع السبب.
+3. المستشفى بيشوف النتيجة، وبس وقتها بيشتغل زر **Mark completed** أو **Confirm donation**.
+
+كل خطوة محفوظة بجدول `BloodDraws`، والقواعد كلها بملف `Helpers/DrawRules.cs`.
+
 ## وين في جافاسكربت بينادي على السيرفر؟
 
 كل الصفحات والأزرار والفلاتر **فورم أو رابط عادي**. الجافاسكربت بينادي على السيرفر بس بالأشياء اللي لازم تشتغل بدون تحميل الصفحة:
@@ -77,7 +89,7 @@ controllers الصفحات بترجّع `View()`، و controllers البيانا
 |----|-------|----------------|
 | المحادثة | `chat.js` | `ChatController` |
 | محادثة طلبات الدم بين المستشفيات، والمستشفيات اللي بتقدر تساعد | `hospital-requests.js` | `HospitalRequestsController` |
-| جرس الإشعارات | `notifications.js` | `NotificationsController`, `HospitalNotificationsController`, `ConferenceNotificationsController` |
+| جرس الإشعارات | `notifications.js` | `NotificationsController`, `HospitalNotificationsController`, `ConferenceNotificationsController`, `DoctorController` |
 | الدفع بالبطاقة | `stripe-pay.js` | `PaymentsController` |
 | المساعد (Chatbot) | `assistant.js` | `AssistantController` |
 

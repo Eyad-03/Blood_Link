@@ -1,0 +1,12 @@
+@* The coloured status of the doctor's work. *@
+@model DrawStatus
+@{
+    var (color, text) = Model switch
+    {
+        DrawStatus.Assigned => ("pending", "Waiting for the doctor"),
+        DrawStatus.Drawing => ("pending", "Drawing blood"),
+        DrawStatus.Drawn => ("matched", "Blood drawn"),
+        _ => ("declined", "Couldn't draw")
+    };
+}
+<span class="status-pill @color">@text</span>

@@ -960,3 +960,449 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    CREATE TABLE [VenueRequests] (
+        [Id] int NOT NULL IDENTITY,
+        [RequestedById] int NULL,
+        [Name] nvarchar(150) NOT NULL,
+        [OwnerName] nvarchar(150) NOT NULL,
+        [EntityType] nvarchar(60) NOT NULL,
+        [Governorate] nvarchar(60) NOT NULL,
+        [Location] nvarchar(200) NOT NULL,
+        [Capacity] int NOT NULL,
+        [Price] decimal(10,2) NOT NULL,
+        [SupportedEvents] nvarchar(300) NULL,
+        [Features] nvarchar(300) NULL,
+        [Description] nvarchar(1000) NULL,
+        [ContactName] nvarchar(100) NOT NULL,
+        [ContactRole] nvarchar(100) NULL,
+        [Email] nvarchar(256) NOT NULL,
+        [Phone] nvarchar(30) NOT NULL,
+        [PhotoPath] nvarchar(260) NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [SupervisorNote] nvarchar(500) NULL,
+        [HallId] int NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [ReviewedAt] datetime2 NULL,
+        CONSTRAINT [PK_VenueRequests] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_VenueRequests_Users_RequestedById] FOREIGN KEY ([RequestedById]) REFERENCES [Users] ([Id]) ON DELETE SET NULL
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    CREATE TABLE [VenueRequestDocuments] (
+        [Id] int NOT NULL IDENTITY,
+        [VenueRequestId] int NOT NULL,
+        [Label] nvarchar(120) NOT NULL,
+        [FilePath] nvarchar(260) NOT NULL,
+        CONSTRAINT [PK_VenueRequestDocuments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_VenueRequestDocuments_VenueRequests_VenueRequestId] FOREIGN KEY ([VenueRequestId]) REFERENCES [VenueRequests] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    CREATE INDEX [IX_VenueRequestDocuments_VenueRequestId] ON [VenueRequestDocuments] ([VenueRequestId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    CREATE INDEX [IX_VenueRequests_RequestedById] ON [VenueRequests] ([RequestedById]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    CREATE INDEX [IX_VenueRequests_Status] ON [VenueRequests] ([Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206184815_VenueRequests'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261206184815_VenueRequests', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [VenueRequests] ADD [BankAccountHolder] nvarchar(100) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [VenueRequests] ADD [BankName] nvarchar(100) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [VenueRequests] ADD [Iban] nvarchar(34) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [VenueRequests] ADD [SwiftCode] nvarchar(11) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [Halls] ADD [BankAccountHolder] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [Halls] ADD [BankName] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [Halls] ADD [Iban] nvarchar(34) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [Halls] ADD [StripeAccountId] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [Halls] ADD [SwiftCode] nvarchar(11) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [HallBookings] ADD [HallShare] decimal(10,2) NOT NULL DEFAULT 0.0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [HallBookings] ADD [PlatformFee] decimal(10,2) NOT NULL DEFAULT 0.0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    ALTER TABLE [HallBookings] ADD [StripeTransferId] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 1;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 2;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 3;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 4;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 5;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    EXEC(N'UPDATE [Halls] SET [BankAccountHolder] = NULL, [BankName] = NULL, [Iban] = NULL, [StripeAccountId] = NULL, [SwiftCode] = NULL
+    WHERE [Id] = 6;
+    SELECT @@ROWCOUNT');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175916_HallPayoutSplit'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214175916_HallPayoutSplit', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE TABLE [HospitalRequests] (
+        [Id] int NOT NULL IDENTITY,
+        [OrganizationId] int NOT NULL,
+        [BloodType] nvarchar(3) NOT NULL,
+        [Units] int NOT NULL,
+        [Priority] nvarchar(20) NOT NULL,
+        [NeedBy] datetime2 NOT NULL,
+        [Note] nvarchar(300) NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_HospitalRequests] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_HospitalRequests_Units] CHECK ([Units] > 0),
+        CONSTRAINT [FK_HospitalRequests_Organizations_OrganizationId] FOREIGN KEY ([OrganizationId]) REFERENCES [Organizations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE TABLE [HospitalHelps] (
+        [Id] int NOT NULL IDENTITY,
+        [HospitalRequestId] int NOT NULL,
+        [OrganizationId] int NOT NULL,
+        [Units] int NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [AcceptedAt] datetime2 NOT NULL,
+        [SentAt] datetime2 NULL,
+        [ReceivedAt] datetime2 NULL,
+        CONSTRAINT [PK_HospitalHelps] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_HospitalHelps_Units] CHECK ([Units] > 0),
+        CONSTRAINT [FK_HospitalHelps_HospitalRequests_HospitalRequestId] FOREIGN KEY ([HospitalRequestId]) REFERENCES [HospitalRequests] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_HospitalHelps_Organizations_OrganizationId] FOREIGN KEY ([OrganizationId]) REFERENCES [Organizations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE TABLE [HospitalHelpMessages] (
+        [Id] int NOT NULL IDENTITY,
+        [HospitalHelpId] int NOT NULL,
+        [OrganizationId] int NOT NULL,
+        [Text] nvarchar(500) NOT NULL,
+        [SentAt] datetime2 NOT NULL,
+        [ReadAt] datetime2 NULL,
+        CONSTRAINT [PK_HospitalHelpMessages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_HospitalHelpMessages_HospitalHelps_HospitalHelpId] FOREIGN KEY ([HospitalHelpId]) REFERENCES [HospitalHelps] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_HospitalHelpMessages_Organizations_OrganizationId] FOREIGN KEY ([OrganizationId]) REFERENCES [Organizations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalHelpMessages_HospitalHelpId] ON [HospitalHelpMessages] ([HospitalHelpId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalHelpMessages_OrganizationId] ON [HospitalHelpMessages] ([OrganizationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalHelps_HospitalRequestId] ON [HospitalHelps] ([HospitalRequestId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalHelps_OrganizationId] ON [HospitalHelps] ([OrganizationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalRequests_OrganizationId] ON [HospitalRequests] ([OrganizationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    CREATE INDEX [IX_HospitalRequests_Status_NeedBy] ON [HospitalRequests] ([Status], [NeedBy]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261224094423_HospitalBloodRequests'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261224094423_HospitalBloodRequests', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    CREATE TABLE [BloodDraws] (
+        [Id] int NOT NULL IDENTITY,
+        [OrganizationId] int NOT NULL,
+        [DoctorId] int NOT NULL,
+        [AppointmentId] int NULL,
+        [BloodRequestId] int NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [Units] int NULL,
+        [Note] nvarchar(300) NULL,
+        [AssignedAt] datetime2 NOT NULL,
+        [StartedAt] datetime2 NULL,
+        [FinishedAt] datetime2 NULL,
+        CONSTRAINT [PK_BloodDraws] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_BloodDraws_Units] CHECK ([Units] IS NULL OR [Units] > 0),
+        CONSTRAINT [FK_BloodDraws_BloodRequests_BloodRequestId] FOREIGN KEY ([BloodRequestId]) REFERENCES [BloodRequests] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BloodDraws_DonationAppointments_AppointmentId] FOREIGN KEY ([AppointmentId]) REFERENCES [DonationAppointments] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BloodDraws_Organizations_OrganizationId] FOREIGN KEY ([OrganizationId]) REFERENCES [Organizations] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BloodDraws_Users_DoctorId] FOREIGN KEY ([DoctorId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    CREATE INDEX [IX_BloodDraws_AppointmentId] ON [BloodDraws] ([AppointmentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    CREATE INDEX [IX_BloodDraws_BloodRequestId] ON [BloodDraws] ([BloodRequestId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    CREATE INDEX [IX_BloodDraws_DoctorId_Status] ON [BloodDraws] ([DoctorId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    CREATE INDEX [IX_BloodDraws_OrganizationId] ON [BloodDraws] ([OrganizationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225065305_BloodDraws'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225065305_BloodDraws', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

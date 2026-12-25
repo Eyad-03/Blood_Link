@@ -324,6 +324,12 @@ namespace BloodLink.Controllers
                 return RedirectToAction("MyAppointments", new { id });
             }
 
+            if (DrawRules.HasStarted(DrawRules.OfAppointment(db, id)))   // the doctor already started
+            {
+                ShowMessage("The doctor already started, so this appointment can't be cancelled.");
+                return RedirectToAction("MyAppointments", new { id });
+            }
+
             string oldStatus = visit.Status.ToString();
             visit.Status = AppointmentStatus.Cancelled;
             visit.CancelledBy = "donor";

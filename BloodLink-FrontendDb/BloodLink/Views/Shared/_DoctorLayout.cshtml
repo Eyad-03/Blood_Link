@@ -1,0 +1,84 @@
+@* The frame of every doctor page: the sidebar, the top bar and the footer.
+   A page uses it with:   Layout = "_DoctorLayout";
+   and gives it:
+     ViewData["Title"]    the name of the page (also in the top bar)
+     ViewData["Section"]  the link that is active in the sidebar
+     section Styles / Windows / Scripts   (optional) extra CSS, dialogs and JavaScript *@
+@{
+    DoctorSidebar side = ViewBag.Sidebar;                // DoctorController fills it
+    string userName = User.Identity!.Name ?? "";
+    string section = ViewData["Section"] as string ?? "";
+    string Active(string name) => name == section ? "nav-item active" : "nav-item";
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14151f">
+<meta name="description" content="BloodLink pages for the doctors who draw blood">
+<title>@ViewData["Title"] | BloodLink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/doctor.css" asp-append-version="true">
+@await RenderSectionAsync("Styles", required: false)
+<partial name="_Language" />
+</head>
+<body data-celebrate="@TempData["Celebrate"]">
+<partial name="_CurrentUser" />
+
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/Doctor">
+    <span class="brand-mark"><svg viewBox="0 0 200 256"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg></span>
+    <span>Blood<span>Link</span><small>Doctor portal</small></span>
+  </a>
+  <span class="side-pill" aria-hidden="true"></span>
+  <div class="nav-caption">Workspace</div>
+  <nav class="side-nav">
+    <a class="@Active("donors")" href="/Doctor"><span><svg viewBox="0 0 24 24"><path d="M12 3s-6 6.6-6 10.800a6 6 0 0012 0C18 9.6 12 3 12 3z"/></svg></span> My donors <b class="nav-count" hidden="@(side.Donors == 0)">@side.Donors</b></a>
+    <a class="@Active("history")" href="/Doctor/History"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span> My history</a>
+  </nav>
+  <div class="nav-caption management-caption">Account</div>
+  <nav class="side-nav">
+    <a class="@Active("account")" href="/Doctor/Account"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.500c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg></span> My account</a>
+  </nav>
+  <div class="side-account">
+    <span class="side-avatar" aria-hidden="true">@Format.Initials(userName)</span>
+    <div><b title="@userName">@userName</b><small>@side.HospitalName</small></div>
+    <button class="logout" id="logoutButton" type="submit" form="logoutForm" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button>
+  </div>
+</aside>
+<div class="sidebar-backdrop" aria-hidden="true"></div>
+
+<main class="main">
+<header class="topbar">
+  <button class="icon-button menu-button" id="menuButton" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <div class="page-crumb"><span>Doctor portal</span><span class="crumb-sep">/</span><b>@ViewData["Title"]</b></div>
+  <div class="top-actions">
+    <partial name="_LanguageButton" model='""' />
+    <button class="icon-button notification-button" id="notificationButton" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 004 0"/></svg><i></i></button>
+    <div class="user-divider"></div>
+    <div class="user-info"><b>@userName</b><small>Doctor</small></div>
+    <div class="user-avatar">@Format.Initials(userName)</div>
+  </div>
+</header>
+
+<div class="page-content">
+@RenderBody()
+<footer class="footer"><span>© 2026 BloodLink Doctor Portal</span><span>Made for a more connected care community <b class="footer-heart">♥</b></span></footer>
+</div>
+</main>
+</div>
+
+<!-- The windows (dialogs) of the page -->
+@await RenderSectionAsync("Windows", required: false)
+
+<partial name="_Message" />
+<script src="/js/api.js" asp-append-version="true"></script>
+<script src="/js/notifications.js" asp-append-version="true"></script>
+<script src="/js/sidebar.js" asp-append-version="true"></script>
+<script src="/js/dashboard.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

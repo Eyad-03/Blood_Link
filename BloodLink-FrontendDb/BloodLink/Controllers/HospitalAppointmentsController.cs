@@ -22,24 +22,25 @@ namespace BloodLink.Controllers
                 .Include(a => a.Organization)
                 .Where(a => a.OrganizationId == orgId)
                 .ToList();
+            var model = new HospitalAppointmentsViewModel { All = all, Draws = DrawRules.ByAppointment(db, orgId) };
 
             // The filters
-            var rows = all.Where(a => status == "All" || HospitalAppointmentsViewModel.GroupOf(a) == status);
+            var rows = all.Where(a => status == "All" || model.GroupOf(a) == status);
             if (!string.IsNullOrWhiteSpace(search)) rows = rows.Where(a => Matches(a, search.Trim()));
 
-            // Requests that wait for an answer come first (the nearest date), then the others (the last change).
+            // The doctor finished → complete them first. Then the requests that wait for an answer (the nearest date),
+            // then the others (the last change).
+            var ready = rows.Where(a => model.GroupOf(a) == "Ready").OrderBy(a => a.ConfirmedDate).ThenBy(a => a.ConfirmedTime);
             var waiting = rows.Where(a => a.Status == AppointmentStatus.Pending).OrderBy(a => a.RequestedDate).ThenBy(a => a.RequestedTime);
-            var others = rows.Where(a => a.Status != AppointmentStatus.Pending).OrderByDescending(a => a.UpdatedAt);
+            var others = rows.Where(a => a.Status != AppointmentStatus.Pending && model.GroupOf(a) != "Ready").OrderByDescending(a => a.UpdatedAt);
 
-            return View(new HospitalAppointmentsViewModel
-            {
-                All = all,
-                Rows = waiting.Concat(others).ToList(),
-                Status = status,
-                Search = search,
-                Selected = all.FirstOrDefault(a => a.Id == open),
-                Answer = answer
-            });
+            model.Rows = ready.Concat(waiting).Concat(others).ToList();
+            model.Status = status;
+            model.Search = search;
+            model.Selected = all.FirstOrDefault(a => a.Id == open);
+            model.Doctors = DrawRules.Doctors(db, orgId);
+            model.Answer = answer;
+            return View(model);
         }
 
         // The window has one form with several buttons. Every button sends the form to one of these actions.
@@ -52,6 +53,8 @@ namespace BloodLink.Controllers
             var a = FindMine(id);
             if (a == null) return NotFound();
             if (a.Status != AppointmentStatus.Pending && a.Status != AppointmentStatus.Approved) return Fail("This appointment is already closed.");
+            var draw = DrawRules.OfAppointment(db, id);
+            if (DrawRules.WithDoctor(draw) || DrawRules.IsDrawn(draw)) return Fail("The donor is already with the doctor, so the time can't change.");
             if (form.Date == null || form.Time == null) return Fail("Please choose a date and time.");
             if (form.Date < Today) return Fail("The date can't be in the past.");
             if (form.Date.Value.DayOfWeek == DayOfWeek.Friday) return Fail("Fridays are closed. Please choose another day.");
@@ -88,6 +91,7 @@ namespace BloodLink.Controllers
             var a = FindMine(id);
             if (a == null) return NotFound();
             if (a.Status != AppointmentStatus.Approved) return Fail("Only confirmed appointments can be cancelled.");
+            if (DrawRules.HasStarted(DrawRules.OfAppointment(db, id))) return Fail("The doctor already started, so this appointment can't be cancelled.");
             if ((form.Reason ?? "").Trim().Length < 3) return Fail("Please write a short reason for the donor.");
 
             a.Status = AppointmentStatus.Cancelled;
@@ -96,21 +100,38 @@ namespace BloodLink.Controllers
             return Save(a, $"Appointment {id} cancelled. The donor was notified.");
         }
 
-        // POST: /HospitalAppointments/Complete/5   → the donor came and donated
+        // POST: /HospitalAppointments/Assign/5   → the donor arrived, and this doctor will draw the blood
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Complete(int id, AppointmentAnswerForm form)
+        public IActionResult Assign(int id, int? doctorId)
+        {
+            var a = FindMine(id);
+            if (a == null) return NotFound();
+            if (a.Status != AppointmentStatus.Approved) return Fail("Only confirmed appointments can go to a doctor.");
+
+            var donor = db.Users.Find(a.DonorId)!;
+            string? problem = DrawRules.Assign(db, a.OrganizationId, doctorId, donor, DrawRules.OfAppointment(db, id), appointmentId: id);
+            if (problem != null) return Fail(problem);
+
+            db.SaveChanges();
+            ShowMessage($"{a.DonorName} was sent to {db.Users.Find(doctorId)!.FullName}.");
+            return GoBack("/HospitalAppointments", closeWindow: true);
+        }
+
+        // POST: /HospitalAppointments/Complete/5   → the doctor drew the blood, and the hospital confirms it
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Complete(int id)
         {
             var a = FindMine(id);
             if (a == null) return NotFound();
             if (a.Status != AppointmentStatus.Approved) return Fail("Only confirmed appointments can be completed.");
-            if (form.Units == null || form.Units < 1 || form.Units > AppointmentAnswerForm.MaxUnits)
-                return Fail("Please choose how many units were taken.");
-            int units = form.Units.Value;
+            var draw = DrawRules.OfAppointment(db, id);
+            if (!DrawRules.IsDrawn(draw)) return Fail("You can complete it after the doctor finishes the draw.");
+            int units = draw!.Units!.Value;         // the doctor wrote it
+            var date = DrawRules.DayOf(draw);       // the real day, even if the donor came early or late
 
             a.Status = AppointmentStatus.Completed;
-            var date = a.ConfirmedDate ?? Today;
-            if (date > Today) date = Today;   // the donor came before the day of the appointment
 
             // 1. The donor rests for 3 months.
             var donor = db.Users.Find(a.DonorId);

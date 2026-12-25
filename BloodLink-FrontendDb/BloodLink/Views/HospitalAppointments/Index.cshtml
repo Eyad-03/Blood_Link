@@ -11,7 +11,7 @@
     // The filter → the text on the page
     var filters = new Dictionary<string, string>
     {
-        ["All"] = "All", ["Pending"] = "Pending", ["Approved"] = "Confirmed", ["Completed"] = "Completed", ["Closed"] = "Declined / cancelled"
+        ["All"] = "All", ["Pending"] = "Pending", ["Approved"] = "Confirmed", ["WithDoctor"] = "With the doctor", ["Ready"] = "Ready to complete", ["Completed"] = "Completed", ["Closed"] = "Declined / cancelled"
     };
 }
 <section class="page-section" id="appointments">
@@ -27,7 +27,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">BOOKING REQUESTS</span><h2>Appointments <span class="small-count">@Model.Rows.Count</span></h2><p>Open a request to see the donor's answers, then approve a time or decline with a reason.</p></div>
+      <div><span class="section-kicker">BOOKING REQUESTS</span><h2>Appointments <span class="small-count">@Model.Rows.Count</span></h2><p>Open a request to see the donor's answers, then approve a time. When the donor arrives, assign a doctor.</p></div>
       <form asp-action="Index" method="get">
         <input type="hidden" name="status" value="@Model.Status">
         <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, phone or ID…" aria-label="Search">
@@ -36,17 +36,20 @@
     <div class="ap-filters"><div class="ap-tabs" role="group" aria-label="Filter appointments">
       @foreach (var (status, text) in filters)
       {
-        int count = status == "All" ? Model.All.Count : Model.All.Count(a => HospitalAppointmentsViewModel.GroupOf(a) == status);
+        int count = status == "All" ? Model.All.Count : Model.All.Count(a => Model.GroupOf(a) == status);
         <a class="ap-tab @(status == Model.Status ? "active" : "")" asp-action="Index" asp-route-status="@status" asp-route-search="@Model.Search">@text <span>@count</span></a>
       }
     </div></div>
     <div class="table-wrap"><table>
-      <thead><tr><th>REQUEST</th><th>DONOR</th><th>BLOOD</th><th>DATE &amp; TIME</th><th>ELIGIBILITY</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <thead><tr><th>REQUEST</th><th>DONOR</th><th>BLOOD</th><th>DATE &amp; TIME</th><th>ELIGIBILITY</th><th>DOCTOR</th><th>STATUS</th><th>ACTION</th></tr></thead>
       <tbody>
         @foreach (var a in Model.Rows)
         {
           bool confirmed = a.Status == AppointmentStatus.Approved;
           bool waiting = a.Status == AppointmentStatus.Pending;
+          var draw = Model.DrawOf(a);                            // its doctor (null = not yet)
+          bool ready = confirmed && DrawRules.IsDrawn(draw);     // the doctor finished
+          bool needsDoctor = confirmed && !ready && !DrawRules.WithDoctor(draw);
           <tr>
             <td><span class="request-id">@a.Id</span></td>
             <td><b>@a.DonorName</b><small class="cell-subtext">@a.DonorPhone</small></td>
@@ -73,15 +76,34 @@
                 <span class="status-pill stopped">—</span>
               }
             </td>
-            <td><partial name="_StatusPill" model="a.Status" /></td>
+            <td>
+              @if (draw != null)
+              {
+                <b>@draw.Doctor.FullName</b>
+              }
+              else
+              {
+                <span class="dr-none">@(confirmed ? "Not assigned" : "—")</span>
+              }
+            </td>
+            <td>
+              @if (confirmed && draw != null)
+              {
+                <partial name="_DrawPill" model="draw.Status" />
+              }
+              else
+              {
+                <partial name="_StatusPill" model="a.Status" />
+              }
+            </td>
             <td><div class="record-actions">
-              <a class="record-action @(waiting ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">@(waiting ? "Review" : confirmed ? "Manage" : "View")</a>
+              <a class="record-action @(ready ? "go" : waiting || needsDoctor ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id">@(waiting ? "Review" : ready ? "Complete" : needsDoctor ? "Assign" : confirmed ? "Manage" : "View")</a>
             </div></td>
           </tr>
         }
         @if (Model.Rows.Count == 0)
         {
-          <tr><td colspan="7" class="empty-records">No appointment requests here yet.</td></tr>
+          <tr><td colspan="8" class="empty-records">No appointment requests here yet.</td></tr>
         }
       </tbody>
     </table></div>

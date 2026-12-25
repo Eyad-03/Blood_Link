@@ -9,16 +9,32 @@
     bool review = a.EligibilityState == EligibilityState.Review;
     string type = Format.Blood(a.BloodType);
 
+    // The doctor's part
+    var draw = Model.DrawOf(a);
+    bool ready = DrawRules.IsDrawn(draw);                               // the doctor finished
+    bool noDoctor = !ready && !DrawRules.WithDoctor(draw);              // nobody yet, or the last doctor couldn't draw
+    bool canChangeTime = pending || (approved && noDoctor);
+    var doctorStep = new DoctorStepViewModel
+    {
+        Id = a.Id,
+        Completed = a.Status == AppointmentStatus.Completed,
+        Draw = draw,
+        Doctors = Model.Doctors,
+        Changing = Model.Answer == "doctor",
+        ChangeLink = Url.Action("Index", new { status = Model.Status, search = Model.Search, open = a.Id, answer = "doctor" })!,
+        StockText = $"{type} · {Format.Units(draw?.Units ?? 0)}"
+    };
+
     // Decline is for a new request, Cancel is for a confirmed appointment.
     bool declining = pending && Model.Answer == "decline";
-    bool cancelling = approved && Model.Answer == "cancel";
+    bool cancelling = approved && Model.Answer == "cancel" && !DrawRules.HasStarted(draw);
 
     // The date and time in the form: the confirmed ones, or what the donor asked for.
     var date = a.ConfirmedDate ?? (a.RequestedDate < today ? today : a.RequestedDate);
     var time = a.ConfirmedTime ?? a.RequestedTime;
 
     // The first day the date box allows. If the visit was before today we must allow that day too,
-    // or the browser blocks "Mark completed" and "Cancel". (The controller still refuses a new date in the past.)
+    // or the browser blocks "Assign" and "Cancel". (The controller still refuses a new date in the past.)
     var firstDay = date < today ? date : today;
 
     // Every half hour between the opening and the closing time.
@@ -53,12 +69,25 @@
       <div class="ap-head-text">
         <span class="ap-kicker">Donation appointment · @a.Id</span>
         <h2 id="apptTitle">@a.DonorName</h2>
-        <div class="ap-head-tags"><span class="ap-blood">@type</span><partial name="_StatusPill" model="a.Status" /></div>
+        <div class="ap-head-tags"><span class="ap-blood">@type</span>
+          @if (approved && draw != null)
+          {
+            <partial name="_DrawPill" model="draw.Status" />
+          }
+          else
+          {
+            <partial name="_StatusPill" model="a.Status" />
+          }
+        </div>
       </div>
       <a class="checkout-close" data-close asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" aria-label="Close">×</a>
     </header>
 
     <div class="ap-body">
+      @if ((approved && !cancelling) || (doctorStep.Completed && draw != null))
+      {
+        <partial name="_DoctorStep" model="doctorStep" />
+      }
       <div class="ap-contact">
         <a href="tel:@a.DonorPhone"><i aria-hidden="true">☎</i><span><small>Phone</small><b>@a.DonorPhone</b></span></a>
         @if (string.IsNullOrEmpty(a.DonorEmail))
@@ -88,7 +117,7 @@
         </ul>
       </section>
 
-      @if (pending || approved)
+      @if (canChangeTime || cancelling)
       {
         <section class="ap-card">
           <div class="ap-card-head"><h3 class="ap-sec-title">@(pending ? "Confirm a date and time" : "Confirmed appointment")</h3></div>
@@ -105,19 +134,6 @@
             <!-- hospital-appointments.js writes how many donors are booked at this time -->
             <p class="ap-cap" id="apptCap" data-booked="@System.Text.Json.JsonSerializer.Serialize(booked)" data-capacity="@a.Organization.SlotCapacity"></p>
             <label class="ap-field wide"><span class="ap-label">Message to the donor <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="160" placeholder="e.g. Please bring your ID and arrive 10 minutes early.">@a.HospitalNote</textarea></label>
-            @if (approved && !cancelling)
-            {
-              <!-- hospital-appointments.js turns on "Mark completed" when a number is chosen -->
-              <div class="ap-units wide" role="radiogroup" aria-labelledby="apptUnits">
-                <span class="ap-option-text"><b id="apptUnits">Units taken from the donor</b><small>Choose the number to turn on “Mark completed”. It is added to the @type stock.</small></span>
-                <div class="ap-units-list">
-                  @for (int n = 1; n <= AppointmentAnswerForm.MaxUnits; n++)
-                  {
-                    <label><input type="radio" name="units" value="@n"><span>@Format.Units(n)</span></label>
-                  }
-                </div>
-              </div>
-            }
             @if (declining || cancelling)
             {
               <label class="ap-field wide ap-reason">
@@ -130,7 +146,7 @@
       }
       else if (a.Status == AppointmentStatus.Completed)
       {
-        <div class="ap-summary-done done">Completed. Donation took place on <b>@Format.ShortDay(a.ConfirmedDate ?? a.RequestedDate)</b> at <b>@Format.Hour(a.ConfirmedTime ?? a.RequestedTime)</b>.</div>
+        <div class="ap-summary-done done">Completed. The appointment was on <b>@Format.ShortDay(a.ConfirmedDate ?? a.RequestedDate)</b> at <b>@Format.Hour(a.ConfirmedTime ?? a.RequestedTime)</b>.</div>
       }
       else if (a.Status == AppointmentStatus.Declined)
       {
@@ -161,10 +177,17 @@
       }
       else if (approved)
       {
-        <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
+        @if (!DrawRules.HasStarted(draw))
+        {
+          <a class="secondary-button danger" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@a.Id" asp-route-answer="cancel">Cancel appointment…</a>
+        }
         <div class="ap-foot-right">
-          <button class="secondary-button ap-complete" id="apptComplete" disabled asp-action="Complete" asp-route-id="@a.Id">✓ Mark completed</button>
-          <button class="primary-button" asp-action="Approve" asp-route-id="@a.Id">Update time &amp; notify <span>→</span></button>
+          @if (canChangeTime)
+          {
+            <button class="secondary-button" asp-action="Approve" asp-route-id="@a.Id">Update time &amp; notify</button>
+          }
+          <!-- Works only after the doctor finished. The controller checks it too. -->
+          <button class="@(ready ? "primary-button go" : "secondary-button ap-complete")" disabled="@(!ready)" asp-action="Complete" asp-route-id="@a.Id">✓ Mark completed</button>
         </div>
       }
       else

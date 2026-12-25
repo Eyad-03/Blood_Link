@@ -3,7 +3,8 @@ namespace BloodLink.Models.Entities
     // All enums are stored in the database as text (see BloodLinkDbContext).
 
     // ConferenceSupervisor = "Conference supervisor": receives the hall booking requests and approves / rejects them.
-    public enum UserRole { Donor, Recipient, Hospital, Admin, ConferenceSupervisor }
+    // Doctor = draws the blood. The hospital creates the account (Hospital → Doctors).
+    public enum UserRole { Donor, Recipient, Hospital, Admin, ConferenceSupervisor, Doctor }
 
     public enum AccountStatus { Active, Suspended }
 
@@ -26,6 +27,9 @@ namespace BloodLink.Models.Entities
     public enum ChatSender { System, Donor, Recipient }
 
     public enum AppointmentStatus { Pending, Approved, Declined, Completed, Cancelled }
+
+    // The doctor's work with one donor: waiting, drawing now, blood drawn, couldn't draw.
+    public enum DrawStatus { Assigned, Drawing, Drawn, Failed }
 
     public enum EligibilityState { Idle, Ok, Review, Blocked }
 

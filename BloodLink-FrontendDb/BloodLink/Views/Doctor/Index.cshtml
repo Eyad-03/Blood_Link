@@ -1,0 +1,103 @@
+@model DoctorHomeViewModel
+@{
+    Layout = "_DoctorLayout";
+    ViewData["Title"] = "My donors";
+    ViewData["Section"] = "donors";
+
+    int hour = DateTime.Now.Hour;
+    string greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    DoctorSidebar side = ViewBag.Sidebar ?? new DoctorSidebar();
+    var now = Model.Current;
+}
+<section class="page-section" id="my-donors">
+  <div class="welcome-row hero dr-hero">
+    <div class="hero-cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="hero-copy">
+      <div class="eyebrow"><i></i> <span>@side.HospitalName</span></div>
+      <h1><span class="dr-hello">@greeting,</span> <span>@User.Identity!.Name</span></h1>
+      <p>The hospital assigned these donors to you.</p>
+    </div>
+    <div class="dr-nums">
+      <div><b>@(Model.Waiting.Count + (now == null ? 0 : 1))</b><small>With you now</small></div>
+      <div><b>@Model.DrawnToday</b><small>Drawn today</small></div>
+      <div><b>@Model.DrawnThisMonth</b><small>This month</small></div>
+    </div>
+  </div>
+
+  <div class="dr-grid">
+    <section class="panel">
+      <div class="panel-heading">
+        <div><span class="section-kicker">NOW WITH YOU</span><h2>Current donor</h2></div>
+        @if (now != null)
+        {
+          <partial name="_DrawPill" model="now.Status" />
+        }
+      </div>
+      @if (now != null)
+      {
+        <div class="dr-now">
+          <div class="dr-drop">
+            <span class="dr-drop-shape"><svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg><b>@Format.Blood(now.BloodType)</b></span>
+            <small><span>Started</span> <span>@Format.Friendly(now.StartedAt!.Value)</span></small>
+          </div>
+          <div>
+            <h3>@now.DonorName</h3>
+            <partial name="_DonorFacts" model="now" />
+            <div class="dr-btns">
+              <a class="primary-button" asp-action="Index" asp-route-open="@now.Id" asp-route-answer="finish">✓ Finish the draw</a>
+              <a class="secondary-button" asp-action="Index" asp-route-open="@now.Id" asp-route-answer="fail">Couldn't draw…</a>
+            </div>
+          </div>
+        </div>
+      }
+      else
+      {
+        <div class="dr-empty">
+          <svg viewBox="0 0 200 256" aria-hidden="true"><path d="M100 6C76 52 18 108 18 164a82 82 0 0 0 164 0C182 108 124 52 100 6Z"/></svg>
+          <b>No donor with you now</b>
+          <p>@(Model.Waiting.Count > 0 ? "Press Start next to the donor who is ready." : "New donors appear here when the hospital assigns them to you.")</p>
+        </div>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div><span class="section-kicker">NEXT IN LINE</span><h2 data-ar="بانتظارك">Waiting for you <span class="small-count">@Model.Waiting.Count</span></h2></div>
+      </div>
+      <div class="dr-queue">
+        @foreach (var d in Model.Waiting)
+        {
+          <form class="dr-row" method="post" asp-action="Start" asp-route-id="@d.Id">
+            <span class="dr-type">@Format.Blood(d.BloodType)</span>
+            <a class="dr-row-text" asp-action="Index" asp-route-open="@d.Id"><b>@d.DonorName</b><small>@(d.Appointment != null ? "Booked visit · " + Format.Hour(d.Appointment.ConfirmedTime) : "Walk-in · for a patient")</small></a>
+            @if (d.Priority != RequestPriority.Normal)
+            {
+              <span class="priority @d.Priority.ToString().ToLower()">@d.Priority</span>
+            }
+            <button class="record-action go">Start</button>
+          </form>
+        }
+        @if (Model.Waiting.Count == 0)
+        {
+          <p class="empty-records">No donors are waiting.</p>
+        }
+      </div>
+      <p class="demo-note">Urgent donors come first, then who was assigned first.</p>
+    </section>
+  </div>
+
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading">
+      <div><span class="section-kicker">TODAY</span><h2>Finished today <span class="small-count">@Model.Finished.Count</span></h2></div>
+      <a class="panel-link" asp-action="History">My history →</a>
+    </div>
+    <partial name="_DrawsTable" model="Model.Finished" />
+  </section>
+</section>
+
+@section Windows {
+  @if (Model.Selected != null)
+  {
+    <partial name="_DrawWindow" />
+  }
+}

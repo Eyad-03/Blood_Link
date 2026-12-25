@@ -1,0 +1,60 @@
+@model HospitalDoctorsViewModel
+@{
+    Layout = "_HospitalLayout";
+    ViewData["Title"] = "Doctors";
+    ViewData["Section"] = "doctors";
+    int active = Model.All.Count(r => r.Active);
+}
+<section class="page-section" id="doctors">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">YOUR TEAM</span><h1>Doctors</h1><p>The doctors who draw blood at your hospital. Each one signs in with their own account.</p></div>
+    <a class="primary-button" asp-action="Index" asp-route-answer="add">+ Add a doctor</a>
+  </div>
+  <div class="metrics-grid record-metrics">
+    <article class="metric-card"><div class="metric-label">DOCTORS</div><div class="metric-value">@Model.All.Count</div><div class="metric-foot"><span class="trend positive">@active</span><span>active accounts</span></div></article>
+    <article class="metric-card"><div class="metric-label">FREE NOW</div><div class="metric-value">@Model.All.Count(r => r.Active && r.DonorsNow == 0)</div><div class="metric-foot">No donors waiting for them</div></article>
+    <article class="metric-card"><div class="metric-label">DONORS WITH DOCTORS</div><div class="metric-value">@Model.All.Sum(r => r.DonorsNow)</div><div class="metric-foot">Assigned and not finished</div></article>
+    <article class="metric-card"><div class="metric-label">DRAWN THIS MONTH</div><div class="metric-value">@Model.All.Sum(r => r.ThisMonth)</div><div class="metric-foot">By all your doctors</div></article>
+  </div>
+
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading">
+      <div><span class="section-kicker">ACCOUNTS</span><h2>Your doctors <span class="small-count">@Model.Rows.Count</span></h2><p>A stopped doctor can't sign in, but the old work stays saved.</p></div>
+      <form asp-action="Index" method="get">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search name or email…" aria-label="Search">
+      </form>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>DOCTOR</th><th>PHONE</th><th>DONORS NOW</th><th>THIS MONTH</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @foreach (var r in Model.Rows)
+        {
+          <tr>
+            <td><div class="dr-person"><span class="dr-ava" aria-hidden="true">@Format.Initials(r.Doctor.FullName)</span><div><b>@r.Doctor.FullName</b><small class="cell-subtext">@r.Doctor.Email</small></div></div></td>
+            <td>@(string.IsNullOrEmpty(r.Doctor.Phone) ? "—" : r.Doctor.Phone)</td>
+            <td><b>@r.DonorsNow</b></td>
+            <td>@r.ThisMonth</td>
+            <td><span class="status-pill @(r.Active ? "fulfilled" : "stopped")">@(r.Active ? "Active" : "Stopped")</span></td>
+            <td>
+              <form class="record-actions" asp-action="@(r.Active ? "Stop" : "TurnOn")" asp-route-id="@r.Doctor.Id" method="post">
+                <a class="record-action" asp-action="Index" asp-route-search="@Model.Search" asp-route-open="@r.Doctor.Id">Edit</a>
+                <button class="record-action @(r.Active ? "print" : "verify")">@(r.Active ? "Stop" : "Turn on")</button>
+              </form>
+            </td>
+          </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+          <tr><td colspan="6" class="empty-records">@(Model.All.Count == 0 ? "No doctors yet. Add the first one." : "No doctors match your search.")</td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+</section>
+
+@section Windows {
+  @if (Model.Form != null)
+  {
+    <partial name="_DoctorWindow" />
+  }
+}

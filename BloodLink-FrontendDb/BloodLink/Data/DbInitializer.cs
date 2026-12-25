@@ -10,6 +10,7 @@ namespace BloodLink.Data
     //   Conference supervisor  conference@bloodlink.jo / Conference@123
     //   Hospital   hospital@alhayat.jo     / Hospital@123   (Al Hayat Hospital)
     //              hospital@jerashfamily.jo / Hospital@123  (Jerash Family Hospital, to try the blood requests)
+    //   Doctors    rana@alhayat.jo, majd@alhayat.jo (Al Hayat), sami@jerashfamily.jo (Jerash Family) / Doctor@123
     //   Recipient  ahmad@example.com       / Recipient@123
     //   Donors     lina@example.com, omar@example.com, ...  / Donor@123
     public static class DbInitializer
@@ -19,6 +20,7 @@ namespace BloodLink.Data
             AddDemoData(db);
             AddConferenceSupervisor(db);   // runs every time, adds the account only if it is missing
             AddSecondHospital(db);         // same: only once
+            AddDoctors(db);                // same: only once
             RemoveWaitingRecords(db);
         }
 
@@ -125,6 +127,28 @@ namespace BloodLink.Data
             var user = new User { FullName = "Conference Supervisor", Email = email, Role = UserRole.ConferenceSupervisor, Status = AccountStatus.Active };
             user.PasswordHash = new PasswordHasher<User>().HashPassword(user, "Conference@123");
             db.Users.Add(user);
+            db.SaveChanges();
+        }
+
+        // The demo doctors. A hospital that already has a doctor does not get them,
+        // so a doctor that the hospital changed is not added again.
+        private static void AddDoctors(BloodLinkDbContext db)
+        {
+            var doctors = new (string Name, string Email, string Phone, int Hospital)[]
+            {
+                ("Dr. Rana Khatib", "rana@alhayat.jo", "+962 7 9000 3001", 1),
+                ("Dr. Majd Samara", "majd@alhayat.jo", "+962 7 9000 3002", 1),
+                ("Dr. Sami Odeh", "sami@jerashfamily.jo", "+962 7 9000 3003", 2)
+            };
+            var ready = db.Users.Where(u => u.Role == UserRole.Doctor).Select(u => u.OrganizationId).ToList();
+            foreach (var d in doctors)
+            {
+                if (ready.Contains(d.Hospital) || db.Users.Any(u => u.Email == d.Email) || !db.Organizations.Any(o => o.Id == d.Hospital)) continue;
+
+                var user = new User { FullName = d.Name, Email = d.Email, Phone = d.Phone, Role = UserRole.Doctor, Status = AccountStatus.Active, OrganizationId = d.Hospital };
+                user.PasswordHash = new PasswordHasher<User>().HashPassword(user, "Doctor@123");
+                db.Users.Add(user);
+            }
             db.SaveChanges();
         }
 

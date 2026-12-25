@@ -1,12 +1,11 @@
 /* =====================================================================
    BloodLink — appointment window
-   1. How many donors are booked at the chosen time?
-      The view writes the numbers in data-booked:  { "2026-12-24 10:00": 2 }
-   2. "Mark completed" works only after the hospital chooses the units.
+   How many donors are booked at the chosen time?
+   The view writes the numbers in data-booked:  { "2026-12-24 10:00": 2 }
    ===================================================================== */
 (function () {
   const hint = document.getElementById("apptCap");
-  if (!hint) return;   // no window is open, or this appointment is closed
+  if (!hint) return;   // no window is open, or the time can't change any more
   const date = document.getElementById("apptDate"), time = document.getElementById("apptTime");
   const booked = JSON.parse(hint.dataset.booked), capacity = Number(hint.dataset.capacity);
 
@@ -22,12 +21,4 @@
   date.addEventListener("change", show);
   time.addEventListener("change", show);
   show();
-
-  // ---------- 2. The units ----------
-  const complete = document.getElementById("apptComplete");
-  if (!complete) return;   // only a confirmed appointment has this button
-  const units = document.querySelectorAll('.ap-units input');
-  const check = () => { complete.disabled = !document.querySelector(".ap-units input:checked"); };
-  units.forEach(input => input.addEventListener("change", check));
-  check();
 })();

@@ -158,6 +158,63 @@ namespace BloodLink.Data.Migrations
                     b.ToTable("Advertisements");
                 });
 
+            modelBuilder.Entity("BloodLink.Models.Entities.BloodDraw", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AppointmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("BloodRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("Units")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("BloodRequestId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("DoctorId", "Status");
+
+                    b.ToTable("BloodDraws", t =>
+                        {
+                            t.HasCheckConstraint("CK_BloodDraws_Units", "[Units] IS NULL OR [Units] > 0");
+                        });
+                });
+
             modelBuilder.Entity("BloodLink.Models.Entities.BloodInventory", b =>
                 {
                     b.Property<int>("Id")
@@ -1619,6 +1676,39 @@ namespace BloodLink.Data.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("BloodLink.Models.Entities.BloodDraw", b =>
+                {
+                    b.HasOne("BloodLink.Models.Entities.DonationAppointment", "Appointment")
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BloodLink.Models.Entities.BloodRequest", "BloodRequest")
+                        .WithMany()
+                        .HasForeignKey("BloodRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BloodLink.Models.Entities.User", "Doctor")
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BloodLink.Models.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("BloodRequest");
+
+                    b.Navigation("Doctor");
 
                     b.Navigation("Organization");
                 });

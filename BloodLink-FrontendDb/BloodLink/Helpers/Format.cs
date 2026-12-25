@@ -87,9 +87,10 @@ namespace BloodLink.Helpers
             return DateTime.SpecifyKind(value.Value, DateTimeKind.Utc).ToString("o");
         }
 
-        // "Lina Khalil" -> "LK"
+        // "Lina Khalil" -> "LK"     "Dr. Rana Khatib" -> "RK"
         public static string Initials(string name)
         {
+            if (name.StartsWith("Dr. ")) name = name[4..];
             var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) return "?";
             string result = parts[0][0].ToString();

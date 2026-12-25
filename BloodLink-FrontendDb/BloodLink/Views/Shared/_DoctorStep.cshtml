@@ -1,0 +1,76 @@
+@* The doctor part of the two hospital windows (appointments and walk-in donors).
+   It is inside the form of the window, so the "Assign" button sends the chosen doctor to the action Assign. *@
+@model DoctorStepViewModel
+@{
+    var draw = Model.Draw;
+    bool withDoctor = DrawRules.WithDoctor(draw);
+    bool drawn = DrawRules.IsDrawn(draw);
+    bool choose = !Model.Completed && !drawn && (!withDoctor || Model.Changing);   // show the list of doctors
+
+    // How many steps are done:  1 = confirmed, 2 = has a doctor, 3 = blood drawn, 4 = completed
+    int done = Model.Completed ? 4 : drawn ? 3 : withDoctor ? 2 : 1;
+    string[] steps = { Model.FirstStep, "Doctor assigned", "Blood drawn", "Completed" };
+}
+<ol class="dw-steps">
+  @for (int i = 0; i < steps.Length; i++)
+  {
+    <li class="@(i < done ? "ok" : i == done ? "on" : "")"><i aria-hidden="true">@(i < done ? "✓" : (i + 1).ToString())</i><span>@steps[i]</span></li>
+  }
+</ol>
+
+@if (draw != null && draw.Status == DrawStatus.Failed && !Model.Completed)
+{
+  <div class="ap-summary-done dw-failed"><b>@draw.Doctor.FullName</b> <span>couldn't draw the blood. Reason:</span> <b>@draw.Note</b></div>
+}
+
+@if (choose)
+{
+  <section class="ap-card">
+    <div class="ap-card-head"><h3 class="ap-sec-title">@(withDoctor ? "Change the doctor" : "Assign a doctor")</h3></div>
+    @if (Model.Doctors.Count == 0)
+    {
+      <p class="ap-cap warn">Your hospital has no doctors yet. <a class="dw-link" href="/HospitalDoctors?answer=add">Add a doctor</a></p>
+    }
+    else
+    {
+      <div class="dw-assign">
+        <label class="ap-field"><span class="ap-label">The donor arrived. Who will draw the blood?</span>
+          <select name="doctorId">
+            @foreach (var d in Model.Doctors)
+            {
+              <option value="@d.Id" selected="@(withDoctor && d.Id == draw!.DoctorId)">@d.Name · @(d.DonorsNow == 0 ? "free now" : d.DonorsNow == 1 ? "1 donor now" : d.DonorsNow + " donors now")</option>
+            }
+          </select>
+        </label>
+        <button class="primary-button" asp-action="Assign" asp-route-id="@Model.Id">Assign</button>
+      </div>
+    }
+  </section>
+}
+else if (withDoctor)
+{
+  <section class="ap-card">
+    <div class="ap-card-head"><h3 class="ap-sec-title">Doctor</h3><partial name="_DrawPill" model="draw!.Status" /></div>
+    <div class="dw-doc">
+      <span class="dr-ava" aria-hidden="true">@Format.Initials(draw.Doctor.FullName)</span>
+      <div><b>@draw.Doctor.FullName</b><small><span>Assigned</span> · <span>@Format.Friendly(draw.AssignedAt)</span></small></div>
+      <a class="record-action" href="@Model.ChangeLink">Change</a>
+    </div>
+  </section>
+  <p class="ap-cap warn">You can complete it after the doctor finishes the draw.</p>
+}
+else
+{
+  <section class="ap-card dw-result">
+    <div class="ap-card-head"><h3 class="ap-sec-title">Result from the doctor</h3><partial name="_DrawPill" model="draw!.Status" /></div>
+    <div class="dw-doc">
+      <span class="dr-ava" aria-hidden="true">@Format.Initials(draw.Doctor.FullName)</span>
+      <div><b>@draw.Doctor.FullName</b><small><span>Finished</span> · <span>@Format.Friendly(draw.FinishedAt!.Value)</span></small></div>
+    </div>
+    <div class="dw-facts">
+      <div><small>Units taken</small><b>@Format.Units(draw.Units ?? 0)</b></div>
+      <div><small>@(Model.Completed ? "Added to your stock" : "Will go to your stock")</small><b>@Model.StockText</b></div>
+      <div><small>Note</small><b translate="@(draw.Note == null ? null : "no")">@(draw.Note ?? "No note")</b></div>
+    </div>
+  </section>
+}

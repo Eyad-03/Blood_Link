@@ -1,0 +1,22 @@
+@model DoctorAccountViewModel
+@using System.Security.Claims
+@{
+    Layout = "_DoctorLayout";
+    ViewData["Title"] = "My account";
+    ViewData["Section"] = "account";
+}
+<section class="page-section" id="my-account">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">ACCOUNT</span><h1>My account</h1><p>Your name, your phone and your password.</p></div>
+    <button class="primary-button" form="accountForm">Save changes</button>
+  </div>
+  <form class="panel profile-form" id="accountForm" asp-action="Account" method="post">
+    <label>Full name<input asp-for="FullName" required maxlength="80"><span class="field-error" asp-validation-for="FullName"></span></label>
+    <label>Phone number<input asp-for="Phone" type="tel" maxlength="30"><span class="field-error" asp-validation-for="Phone"></span></label>
+    <label class="wide-label">Email<input value="@User.FindFirstValue(ClaimTypes.Email)" disabled></label>
+    <label class="wide-label">Current password<input asp-for="CurrentPassword" autocomplete="current-password"><span class="field-error" asp-validation-for="CurrentPassword"></span></label>
+    <label>New password<input asp-for="NewPassword" minlength="8" autocomplete="new-password"><span class="field-error" asp-validation-for="NewPassword"></span></label>
+    <label>Repeat the password<input asp-for="ConfirmPassword" autocomplete="new-password"><span class="field-error" asp-validation-for="ConfirmPassword"></span></label>
+    <p class="demo-note">Leave the three password boxes empty to keep your password. Only the hospital can change your email.</p>
+  </form>
+</section>

@@ -26,9 +26,11 @@ namespace BloodLink.Helpers
         }
 
         // The donor of a blood request donated: close the request and save the donation.
+        // draw = what the doctor wrote (null when the patient did not choose a hospital).
         // The caller must load request.Donor and request.Recipient, and call SaveChanges.
-        public static void CompleteRequest(BloodRequest request, BloodLinkDbContext db)
+        public static void CompleteRequest(BloodRequest request, BloodLinkDbContext db, BloodDraw? draw = null)
         {
+            var day = draw == null ? Today : DrawRules.DayOf(draw);
             request.Status = BloodRequestStatus.Completed;
             request.CompletedAt = DateTime.UtcNow;
             db.ChatMessages.Add(new ChatMessage
@@ -48,13 +50,13 @@ namespace BloodLink.Helpers
                 RecipientName = request.Recipient.FullName,
                 RecipientEmail = request.Recipient.Email,
                 BloodType = request.BloodType,
-                Units = request.Units,
-                DonationDate = Today,
+                Units = draw?.Units ?? request.Units,
+                DonationDate = day,
                 Status = DonationRecordStatus.Verified,
                 BloodRequestId = request.Id,
                 Notes = "Blood request #" + request.Id
             });
-            MarkDonated(request.Donor, Today);   // the donor rests for 3 months now
+            MarkDonated(request.Donor, day);   // the donor rests for 3 months now
         }
 
         // Is the donor still in the 3-month rest period?

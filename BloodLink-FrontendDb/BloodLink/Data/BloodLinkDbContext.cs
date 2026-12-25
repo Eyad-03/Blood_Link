@@ -19,6 +19,7 @@ namespace BloodLink.Data
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
         public DbSet<ChatReadState> ChatReadStates => Set<ChatReadState>();
         public DbSet<DonationAppointment> DonationAppointments => Set<DonationAppointment>();
+        public DbSet<BloodDraw> BloodDraws => Set<BloodDraw>();
         public DbSet<DonationRecord> DonationRecords => Set<DonationRecord>();
         public DbSet<Certificate> Certificates => Set<Certificate>();
         public DbSet<Hall> Halls => Set<Hall>();
@@ -44,6 +45,7 @@ namespace BloodLink.Data
             builder.Properties<HospitalHelpStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<ChatSender>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<AppointmentStatus>().HaveConversion<string>().HaveMaxLength(20);
+            builder.Properties<DrawStatus>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<EligibilityState>().HaveConversion<string>().HaveMaxLength(20);
             builder.Properties<DonationRecordStatus>().HaveConversion<string>().HaveMaxLength(30);
             builder.Properties<HallBookingStatus>().HaveConversion<string>().HaveMaxLength(20);
@@ -145,6 +147,18 @@ namespace BloodLink.Data
                 e.HasOne(a => a.Organization).WithMany(o => o.Appointments).HasForeignKey(a => a.OrganizationId);
                 e.Property(a => a.WeightKg).HasPrecision(5, 1);
                 e.HasIndex(a => new { a.OrganizationId, a.Status, a.RequestedDate });
+            });
+            // A donor who is assigned to a doctor
+            b.Entity<BloodDraw>(e =>
+            {
+                e.HasOne(d => d.Doctor).WithMany().HasForeignKey(d => d.DoctorId);
+                e.HasOne(d => d.Organization).WithMany().HasForeignKey(d => d.OrganizationId);
+                e.HasOne(d => d.Appointment).WithMany().HasForeignKey(d => d.AppointmentId);
+                e.HasOne(d => d.BloodRequest).WithMany().HasForeignKey(d => d.BloodRequestId);
+                e.HasIndex(d => new { d.DoctorId, d.Status });
+                e.Ignore(d => d.BloodType);
+                e.Ignore(d => d.Priority);
+                e.ToTable(t => t.HasCheckConstraint("CK_BloodDraws_Units", "[Units] IS NULL OR [Units] > 0"));
             });
             b.Entity<DonationRecord>(e =>
             {

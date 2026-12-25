@@ -18,6 +18,7 @@ namespace BloodLink.Controllers
         // GET: /HospitalNotifications
         public IActionResult Index()
         {
+            AddDoctors();
             AddStock();
             AddAppointments();
             AddWalkIns();
@@ -30,6 +31,24 @@ namespace BloodLink.Controllers
         private void Add(string id, string icon, string tone, string title, string text, string href, DateTime? time = null)
         {
             items.Add(new NotificationItem { Id = id, Icon = icon, Tone = tone, Title = title, Text = text, Href = href, Time = Format.Iso(time) });
+        }
+
+        // 0. The doctor finished (or couldn't draw): the hospital has to continue.
+        private void AddDoctors()
+        {
+            var visits = DrawRules.ByAppointment(db, MyOrgId).Values.Select(d => d.Id);
+            var walkIns = DrawRules.ByRequest(db, MyOrgId).Values.Select(d => d.Id);
+            var newest = visits.Concat(walkIns).ToList();   // an old "couldn't draw" is not news any more
+
+            var done = DrawRules.WithDetails(db).Where(d => newest.Contains(d.Id) && d.FinishedAt != null).OrderByDescending(d => d.FinishedAt).ToList();
+            foreach (var d in done.Where(d => d.IsActive))
+            {
+                bool drawn = d.Status == DrawStatus.Drawn;
+                string page = d.AppointmentId != null ? $"/HospitalAppointments?open={d.AppointmentId}" : $"/HospitalWalkIns?open={d.BloodRequestId}";
+                Add($"draw-{d.Id}-{d.Status}", drawn ? "✓" : "✕", drawn ? "green" : "red",
+                    drawn ? $"{d.DonorName}'s blood is drawn" : $"{d.DonorName}'s blood couldn't be drawn",
+                    drawn ? $"{d.Doctor.FullName} · {Format.Units(d.Units ?? 0)}" : d.Doctor.FullName, page, d.FinishedAt);
+            }
         }
 
         // 1. Blood types with less than 15 units.

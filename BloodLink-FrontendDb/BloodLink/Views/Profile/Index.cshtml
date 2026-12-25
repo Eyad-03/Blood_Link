@@ -8,7 +8,7 @@
     var me = Model.Me;
     bool isDonor = User.IsInRole("Donor");           // the donations part is only for donors
     string role = isDonor ? "Blood donor" : User.IsInRole("Recipient") ? "Blood seeker" : User.IsInRole("Hospital") ? "Hospital staff"
-        : User.IsInRole("Admin") ? "Administrator" : "Conference supervisor";
+        : User.IsInRole("Admin") ? "Administrator" : User.IsInRole("Doctor") ? "Doctor" : "Conference supervisor";
     string account = isDonor ? "DONOR ACCOUNT" : User.IsInRole("Recipient") ? "SEEKER ACCOUNT" : "BLOODLINK ACCOUNT";
 
     // How much of the profile is filled

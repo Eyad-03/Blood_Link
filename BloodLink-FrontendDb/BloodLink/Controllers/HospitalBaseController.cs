@@ -31,12 +31,14 @@ namespace BloodLink.Controllers
             int id = MyOrgId;
             var me = db.Organizations.Find(id)!;
             HospitalExchange.CloseOldRequests(db);
+            // Confirmed visits where the doctor finished: they wait for "Mark completed".
+            int drawn = db.BloodDraws.Count(d => d.OrganizationId == id && d.Status == DrawStatus.Drawn && d.Appointment!.Status == AppointmentStatus.Approved);
             ViewBag.Sidebar = new HospitalSidebar
             {
                 HospitalName = me.Name,
                 Records = db.DonationRecords.Count(r => r.OrganizationId == id),
                 BloodRequests = HospitalExchange.Incoming(db, me).Count(r => HospitalExchange.WaitsForMe(db, r, id)),
-                Appointments = db.DonationAppointments.Count(a => a.OrganizationId == id && a.Status == AppointmentStatus.Pending),
+                Appointments = db.DonationAppointments.Count(a => a.OrganizationId == id && a.Status == AppointmentStatus.Pending) + drawn,
                 WalkIns = db.BloodRequests.Count(r => r.HospitalId == id && r.Status == BloodRequestStatus.Accepted && r.RespondedAt != null),
                 HallsToPay = db.HallBookings.Count(b => b.RequestedById == CurrentUserId && b.Status == HallBookingStatus.Approved),
                 ActiveAds = db.Advertisements.Where(a => a.OrganizationId == id).ToList().Count(a => AdRules.Status(a) == "Active")

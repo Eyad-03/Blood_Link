@@ -1,0 +1,140 @@
+@* The window of one donor: the health answers, and what the doctor can do now.
+   data-open = dashboard.js opens the window when the page loads. *@
+@model DoctorHomeViewModel
+@{
+    var d = Model.Selected!;
+    var a = d.Appointment;
+    var r = d.BloodRequest;
+    bool waiting = d.IsActive && d.Status == DrawStatus.Assigned;
+    bool drawing = d.IsActive && d.Status == DrawStatus.Drawing;
+    bool canCorrect = d.IsActive && d.Status == DrawStatus.Drawn;      // until the hospital completes the donation
+
+    bool failing = (waiting || drawing) && Model.Answer == "fail";
+    bool finishing = (drawing && !failing) || (canCorrect && Model.Answer == "finish");
+    bool review = a?.EligibilityState == EligibilityState.Review;
+
+    // One line:  (question, answer, is it a warning?)
+    string YesNo(bool yes, string? detail = null) => !yes ? "No" : string.IsNullOrEmpty(detail) ? "Yes" : "Yes — " + detail;
+    var lines = new List<(string Question, string Answer, bool Warning)>();
+    if (a != null)
+    {
+        lines.Add(("Age", $"{a.Age} years", false));
+        lines.Add(("Weight", $"{a.WeightKg.ToString("0.#")} kg", false));
+        lines.Add(("Last donation", a.LastDonationDate == null ? "Never donated" : Format.ShortDay(a.LastDonationDate.Value), false));
+        lines.Add(("Feeling well today", YesNo(a.FeelingWell), !a.FeelingWell));
+        lines.Add(("Taking medication", YesNo(a.TakesMedication, a.MedicationDetail), a.TakesMedication));
+        lines.Add(("Travelled abroad (3 months)", YesNo(a.TravelledAbroad, a.TravelDetail), a.TravelledAbroad));
+        lines.Add(("Tattoo, surgery or dental (6 months)", YesNo(a.RecentProcedure), a.RecentProcedure));
+    }
+    else
+    {
+        lines.Add(("Patient", r!.Recipient.FullName, false));
+        lines.Add(("Needs", Format.Blood(r.BloodType), false));
+        lines.Add(("Priority", r.Priority.ToString(), r.Priority == RequestPriority.Urgent));
+        lines.Add(("Last donation", r.Donor.LastDonationDate == null ? "Never donated" : Format.ShortDay(r.Donor.LastDonationDate.Value), false));
+    }
+}
+<dialog class="checkout appt-dialog" data-open aria-labelledby="drawTitle">
+  <!-- One form. Every button at the end sends it to its own action. -->
+  <form class="checkout-inner" method="post" asp-action="Finish" asp-route-id="@d.Id">
+    <header class="ap-head">
+      <div class="ap-avatar" aria-hidden="true">@Format.Initials(d.DonorName)</div>
+      <div class="ap-head-text">
+        <span class="ap-kicker">@(a != null ? "Donation appointment · " + a.Id : "Patient request · " + r!.Id)</span>
+        <h2 id="drawTitle">@d.DonorName</h2>
+        <div class="ap-head-tags"><span class="ap-blood">@Format.Blood(d.BloodType)</span><partial name="_DrawPill" model="d.Status" /></div>
+      </div>
+      <a class="checkout-close" data-close asp-action="Index" aria-label="Close">×</a>
+    </header>
+
+    <div class="ap-body">
+      @if (finishing)
+      {
+        <section class="ap-card">
+          <div class="ap-card-head"><h3 class="ap-sec-title">Result of the draw</h3></div>
+          <div class="ap-decide">
+            <div class="ap-units wide" role="radiogroup" aria-labelledby="drawUnits">
+              <span class="ap-option-text"><b id="drawUnits">Units taken from the donor</b><small>The hospital sees this number.</small></span>
+              <div class="ap-units-list">
+                @for (int n = 1; n <= DrawRules.MaxUnits; n++)
+                {
+                  <label><input type="radio" name="units" value="@n" required checked="@(d.Units == n)"><span>@Format.Units(n)</span></label>
+                }
+              </div>
+            </div>
+            <label class="ap-field wide"><span class="ap-label">Note to the hospital <small class="field-hint">optional</small></span><textarea name="note" rows="2" maxlength="300" placeholder="e.g. The donor felt well after the donation.">@d.Note</textarea></label>
+          </div>
+        </section>
+      }
+      else if (failing)
+      {
+        <section class="ap-card">
+          <div class="ap-card-head"><h3 class="ap-sec-title">Couldn't draw the blood</h3></div>
+          <div class="ap-decide">
+            <label class="ap-field wide ap-reason"><span class="ap-label">Reason <small class="field-hint">shown to the hospital</small></span><textarea name="note" rows="3" minlength="3" maxlength="300" required autofocus placeholder="e.g. The donor's blood pressure is low today."></textarea></label>
+          </div>
+        </section>
+      }
+      else if (d.Status == DrawStatus.Drawn)
+      {
+        <div class="ap-summary-done done"><b>@Format.Units(d.Units ?? 0)</b> · <span>@Format.Friendly(d.FinishedAt!.Value)</span>@if (d.Note != null) {<br><span translate="no">@d.Note</span>}</div>
+      }
+      else if (d.Status == DrawStatus.Failed)
+      {
+        <div class="ap-summary-done closed"><span>Reason:</span> <b translate="no">@d.Note</b></div>
+      }
+      else if (!d.IsActive)
+      {
+        <div class="ap-summary-done closed">The hospital closed this visit.</div>
+      }
+
+      <section class="ap-card">
+        <div class="ap-card-head"><h3 class="ap-sec-title">@(a != null ? "Health answers" : "The patient")</h3>
+          @if (a != null)
+          {
+            <span class="ap-verdict @(review ? "review" : "ok")">@(review ? "! Needs review" : "✓ All good")</span>
+          }
+        </div>
+        <ul class="ap-answers">
+          @foreach (var x in lines)
+          {
+            <li class="@(x.Warning ? "warn" : "")"><i aria-hidden="true">@(x.Warning ? "!" : "✓")</i><span>@x.Question</span><b>@x.Answer</b></li>
+          }
+        </ul>
+      </section>
+      @if (a == null && (waiting || drawing))
+      {
+        <p class="ap-cap warn">This donor came without a booked visit, so there are no health answers. Please ask the donor first.</p>
+      }
+    </div>
+
+    <footer class="ap-dialog-actions">
+      @if (failing)
+      {
+        <a class="secondary-button" asp-action="Index" asp-route-open="@d.Id">← Back</a>
+        <button class="primary-button ap-danger-fill" asp-action="Fail" asp-route-id="@d.Id">Tell the hospital</button>
+      }
+      else if (finishing)
+      {
+        @if (drawing)
+        {
+          <a class="secondary-button danger" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
+        }
+        <button class="primary-button" asp-action="Finish" asp-route-id="@d.Id">@(drawing ? "✓ Blood drawn, tell the hospital" : "Save changes")</button>
+      }
+      else if (waiting)
+      {
+        <a class="secondary-button danger" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="fail">Couldn't draw…</a>
+        <button class="primary-button go" asp-action="Start" asp-route-id="@d.Id">Start the draw</button>
+      }
+      else
+      {
+        @if (canCorrect)
+        {
+          <a class="secondary-button" asp-action="Index" asp-route-open="@d.Id" asp-route-answer="finish">Correct the result</a>
+        }
+        <a class="primary-button" asp-action="Index">Close</a>
+      }
+    </footer>
+  </form>
+</dialog>

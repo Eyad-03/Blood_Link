@@ -1,0 +1,26 @@
+@* The short facts under the name of the current donor. *@
+@model BloodDraw
+@{
+    var a = Model.Appointment;      // a booked visit: we have the health answers
+    var r = Model.BloodRequest;     // a walk-in for a patient: no health answers
+}
+@if (a != null)
+{
+  <p class="dr-sub">@("Booked visit · " + Format.Hour(a.ConfirmedTime))</p>
+  <div class="dr-facts">
+    <span><small>Age</small> <b>@(a.Age + " years")</b></span>
+    <span><small>Weight</small> <b>@(a.WeightKg.ToString("0.#") + " kg")</b></span>
+    <span><small>Last donation</small> <b>@(a.LastDonationDate == null ? "Never donated" : Format.ShortDay(a.LastDonationDate.Value))</b></span>
+    <span><small>Health answers</small> <b class="@(a.EligibilityState == EligibilityState.Review ? "warn" : "ok")">@(a.EligibilityState == EligibilityState.Review ? "! Needs review" : "✓ All good")</b></span>
+  </div>
+}
+else
+{
+  <p class="dr-sub">Walk-in · for a patient</p>
+  <div class="dr-facts">
+    <span><small>Patient</small> <b>@r!.Recipient.FullName</b></span>
+    <span><small>Priority</small> <b>@r.Priority</b></span>
+    <span><small>Last donation</small> <b>@(r.Donor.LastDonationDate == null ? "Never donated" : Format.ShortDay(r.Donor.LastDonationDate.Value))</b></span>
+    <span><small>Health answers</small> <b class="warn">! Ask the donor</b></span>
+  </div>
+}

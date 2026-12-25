@@ -5,7 +5,7 @@
     ViewData["Section"] = "walk-ins";
 
     var now = DateTime.Now;
-    var onTheWay = Model.All.Where(r => r.Status == BloodRequestStatus.Accepted).ToList();
+    var onTheWay = Model.All.Where(r => Model.GroupOf(r) == "Accepted").ToList();
     int today = onTheWay.Count(r => r.RespondedAt?.ToLocalTime().Date == now.Date);
     int thisMonth = Model.All.Count(r => r.Status == BloodRequestStatus.Completed
         && r.CompletedAt?.ToLocalTime().Year == now.Year && r.CompletedAt?.ToLocalTime().Month == now.Month);
@@ -15,8 +15,10 @@
     {
         ("All", "All", Model.All.Count),
         ("Accepted", "On the way", onTheWay.Count),
-        ("Completed", "Donated", Model.Count(BloodRequestStatus.Completed)),
-        ("Cancelled", "Didn't come", Model.Count(BloodRequestStatus.Cancelled))
+        ("WithDoctor", "With the doctor", Model.Count("WithDoctor")),
+        ("Ready", "Ready to confirm", Model.Count("Ready")),
+        ("Completed", "Donated", Model.Count("Completed")),
+        ("Cancelled", "Closed", Model.Count("Cancelled"))
     };
 }
 <section class="page-section" id="walk-ins">
@@ -32,7 +34,7 @@
 
   <section class="panel table-panel records-table-panel">
     <div class="panel-heading">
-      <div><span class="section-kicker">FROM PATIENT REQUESTS</span><h2>Donors <span class="small-count">@Model.Rows.Count</span></h2><p>Open a donor when they arrive, then confirm the donation.</p></div>
+      <div><span class="section-kicker">FROM PATIENT REQUESTS</span><h2>Donors <span class="small-count">@Model.Rows.Count</span></h2><p>When a donor arrives, assign a doctor. Then confirm the donation.</p></div>
       <form asp-action="Index" method="get">
         <input type="hidden" name="status" value="@Model.Status">
         <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Search donor, patient or ID…" aria-label="Search">
@@ -45,11 +47,14 @@
       }
     </div></div>
     <div class="table-wrap"><table>
-      <thead><tr><th>REQUEST</th><th>DONOR</th><th>BLOOD</th><th>FOR PATIENT</th><th>PRIORITY</th><th>ACCEPTED</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <thead><tr><th>REQUEST</th><th>DONOR</th><th>BLOOD</th><th>FOR PATIENT</th><th>PRIORITY</th><th>ACCEPTED</th><th>DOCTOR</th><th>STATUS</th><th>ACTION</th></tr></thead>
       <tbody>
         @foreach (var r in Model.Rows)
         {
           bool waiting = r.Status == BloodRequestStatus.Accepted;
+          var draw = Model.DrawOf(r);                          // its doctor (null = not yet)
+          bool ready = waiting && DrawRules.IsDrawn(draw);     // the doctor finished
+          bool needsDoctor = waiting && !ready && !DrawRules.WithDoctor(draw);
           <tr>
             <td><span class="request-id">@r.Id</span></td>
             <td><b>@r.Donor.FullName</b><small class="cell-subtext">@r.Donor.Phone</small></td>
@@ -57,15 +62,34 @@
             <td><b>@r.Recipient.FullName</b><small class="cell-subtext">@r.Recipient.Phone</small></td>
             <td><span class="priority @r.Priority.ToString().ToLower()">@r.Priority</span></td>
             <td><b>@Format.Friendly(r.RespondedAt!.Value)</b></td>
-            <td><partial name="_WalkInStatus" model="r.Status" /></td>
+            <td>
+              @if (draw != null)
+              {
+                <b>@draw.Doctor.FullName</b>
+              }
+              else
+              {
+                <span class="dr-none">@(waiting ? "Not assigned" : "—")</span>
+              }
+            </td>
+            <td>
+              @if (draw != null && (waiting || draw.Status == DrawStatus.Failed))
+              {
+                <partial name="_DrawPill" model="draw.Status" />
+              }
+              else
+              {
+                <partial name="_WalkInStatus" model="r.Status" />
+              }
+            </td>
             <td><div class="record-actions">
-              <a class="record-action @(waiting ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">@(waiting ? "Manage" : "View")</a>
+              <a class="record-action @(ready ? "go" : needsDoctor ? "review" : "print")" asp-action="Index" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-open="@r.Id">@(ready ? "Confirm" : needsDoctor ? "Assign" : waiting ? "Manage" : "View")</a>
             </div></td>
           </tr>
         }
         @if (Model.Rows.Count == 0)
         {
-          <tr><td colspan="8" class="empty-records">No walk-in donors here yet.</td></tr>
+          <tr><td colspan="9" class="empty-records">No walk-in donors here yet.</td></tr>
         }
       </tbody>
     </table></div>

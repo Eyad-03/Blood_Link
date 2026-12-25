@@ -108,7 +108,7 @@ namespace BloodLink.Controllers
                 if (r.Status != BloodRequestStatus.Accepted) text = $"{type} · request #{r.Id}";
                 if (r.Status == BloodRequestStatus.Declined) title = $"{donor} declined your request";
                 if (r.Status == BloodRequestStatus.Completed) title = $"Donation completed by {donor}";
-                if (r.Status == BloodRequestStatus.Cancelled) title = $"{donor} didn't come to the hospital";
+                if (r.Status == BloodRequestStatus.Cancelled) title = $"The donation from {donor} didn't take place";
                 bool bad = r.Status == BloodRequestStatus.Declined || r.Status == BloodRequestStatus.Cancelled;
 
                 items.Add(new NotificationItem

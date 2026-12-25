@@ -69,6 +69,14 @@
         menu.Add(new("grid", "Admin console", "Accounts, bookings, reports", "/Admin"));
         menu.Add(new("user", "My profile", "View your personal details", "/Account/Profile"));
     }
+    else if (User.IsInRole("Doctor"))
+    {
+        label = "Doctor";
+        links.Add(new("grid", "My donors", "", "/Doctor"));
+        links.Add(new("calendar", "Health events", "", "/Home/Ads"));
+        menu.Add(new("grid", "My donors", "The donors assigned to you", "/Doctor"));
+        menu.Add(new("user", "My account", "Your name, phone and password", "/Doctor/Account"));
+    }
     else if (User.IsInRole("ConferenceSupervisor"))
     {
         label = "Conference supervisor";

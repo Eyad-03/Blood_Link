@@ -1,0 +1,38 @@
+@model DoctorHistoryViewModel
+@{
+    Layout = "_DoctorLayout";
+    ViewData["Title"] = "My history";
+    ViewData["Section"] = "history";
+    int from = (Model.Page - 1) * DoctorHistoryViewModel.PageSize + 1;
+}
+<section class="page-section" id="my-history">
+  <div class="subpage-heading">
+    <div><span class="section-kicker">YOUR WORK</span><h1>My history</h1><p>Every donor you finished with, the newest first.</p></div>
+  </div>
+  <div class="metrics-grid record-metrics dr-three">
+    <article class="metric-card"><div class="metric-label">DONORS</div><div class="metric-value">@Model.Total</div><div class="metric-foot">Finished with you</div></article>
+    <article class="metric-card"><div class="metric-label">BLOOD DRAWN</div><div class="metric-value">@Model.Drawn</div><div class="metric-foot">Successful draws</div></article>
+    <article class="metric-card"><div class="metric-label">UNITS TAKEN</div><div class="metric-value">@Model.Units</div><div class="metric-foot">In all your draws</div></article>
+  </div>
+  <section class="panel table-panel records-table-panel">
+    <div class="panel-heading"><div><span class="section-kicker">HISTORY</span><h2>Finished donors <span class="small-count">@Model.Total</span></h2></div></div>
+    <partial name="_DrawsTable" model="Model.Rows" />
+    @if (Model.TotalPages > 1)
+    {
+      <div class="table-pages">
+        <span>Showing @from–@(from + Model.Rows.Count - 1) of @Model.Total</span>
+        <nav aria-label="History pages">
+          @if (Model.Page > 1)
+          {
+            <a aria-label="Previous page" asp-action="History" asp-route-page="@(Model.Page - 1)">‹</a>
+          }
+          <a class="active" aria-current="page" asp-action="History" asp-route-page="@Model.Page">@Model.Page</a>
+          @if (Model.Page < Model.TotalPages)
+          {
+            <a aria-label="Next page" asp-action="History" asp-route-page="@(Model.Page + 1)">›</a>
+          }
+        </nav>
+      </div>
+    }
+  </section>
+</section>

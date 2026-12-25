@@ -21,6 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/hospital.css" asp-append-version="true">
 <link rel="stylesheet" href="/css/hall-bookings.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/doctor.css" asp-append-version="true">
 @await RenderSectionAsync("Styles", required: false)
 <link rel="stylesheet" href="/css/chatbot.css" asp-append-version="true">
 <link rel="stylesheet" href="/css/assistant.css" asp-append-version="true">
@@ -48,6 +49,7 @@
   </nav>
   <div class="nav-caption management-caption">Management</div>
   <nav class="side-nav">
+    <a class="@Active("doctors")" href="/HospitalDoctors"><span><svg viewBox="0 0 24 24"><path d="M6 3H4v5a5 5 0 0010 0V3h-2M9 13v2.5a5 5 0 0010 0V13"/><circle cx="19" cy="11" r="2"/></svg></span> Doctors</a>
     <a class="@Active("hall-bookings")" href="/HallBookings"><span><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg></span> Hall bookings <b class="nav-count nav-count-soft @(side.HallsToPay > 0 ? "hb-nav-due" : "")">@side.HallsToPay</b></a>
     <a class="@Active("ads")" href="/HospitalAds"><span><svg viewBox="0 0 24 24"><path d="M3 10v4a1 1 0 001 1h3l6 4V5L7 9H4a1 1 0 00-1 1z"/><path d="M17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"/></svg></span> Advertisements <b class="nav-count nav-count-soft">@side.ActiveAds</b></a>
     <a class="@Active("profile")" href="/Hospital/Profile"><span><svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M10 10h4M12 8v4"/></svg></span> Hospital profile</a>
